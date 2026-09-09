@@ -424,50 +424,20 @@ export function StakesPage() {
           </div>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Match</label>
-            {eligibleMatches.length ? (
-              <select
-                value={matchId}
-                onChange={(event) => setMatchId(event.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2"
-              >
-                {eligibleMatches.map((entry) => (
-                  <option key={entry.matchId} value={entry.matchId}>
-                    {entry.partnerName} ({entry.matchId.slice(0, 8)})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={matchId}
-                onChange={(e) => setMatchId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2"
-                placeholder="match id"
-              />
-            )}
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Your user ID</label>
-            <input
-              value={initiatorId}
-              onChange={(e) => setInitiatorId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2"
-              placeholder="initiator id"
-              readOnly={Boolean(summary?.user.id)}
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Counterpart user ID</label>
-            <input
-              value={counterpartId}
-              onChange={(e) => setCounterpartId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2"
-              placeholder="counterpart id"
-              readOnly={Boolean(selectedMatch)}
-            />
-          </div>
+        <div className="space-y-2">
+          <label htmlFor="stake-match" className="text-sm font-medium text-slate-700">Choose a match</label>
+          <select
+            id="stake-match"
+            value={matchId}
+            onChange={(event) => setMatchId(event.target.value)}
+            disabled={!eligibleMatches.length}
+            className="w-full rounded-xl border border-slate-200 px-3 py-3 text-base disabled:bg-slate-50 disabled:text-slate-500"
+          >
+            {!eligibleMatches.length && <option value="">No eligible matches yet</option>}
+            {eligibleMatches.map((entry) => (
+              <option key={entry.matchId} value={entry.matchId}>{entry.partnerName}</option>
+            ))}
+          </select>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

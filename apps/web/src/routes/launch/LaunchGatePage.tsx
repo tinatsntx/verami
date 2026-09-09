@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { checkLaunchStatus, type LaunchGeoInput, type LaunchStatusDecision } from "../../api/launch";
 import { fetchIntakeStatus } from "../../api/intakeStatus";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { ConnectionArtwork } from "../../components/ConnectionArtwork";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
@@ -422,10 +423,10 @@ export function LaunchGatePage() {
   }, [canOfferWaitlist, sessionUserId, view, waitlistPath]);
 
   return (
-    <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-3xl bg-white p-8 shadow-xl sm:p-12">
+    <main className="verami-canvas verami-form min-h-screen px-4 py-5 sm:px-8 sm:py-12">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_20px_70px_rgba(30,27,75,0.06)] sm:p-10">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Verami</span>
+          <div className="flex items-center gap-2"><img src="/media/verami/verami_logo_mark.svg" alt="" className="h-8 w-8" /><span className="text-lg font-semibold tracking-tight text-brand-900">verami</span></div>
           <button
             type="button"
             className="text-sm font-semibold text-brand-700 underline underline-offset-2"
@@ -435,7 +436,10 @@ export function LaunchGatePage() {
           </button>
         </div>
 
-        <MemberJourneyCard model={launchJourney} compact />
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-50/70 px-5 py-2">
+          <p className="max-w-40 text-sm font-medium leading-relaxed text-brand-900">A little intention.<br />A real connection.</p>
+          <ConnectionArtwork className="h-28 w-32 shrink-0 text-brand-600" />
+        </div>
 
         {view === "loading" && (
           <>
@@ -587,6 +591,10 @@ export function LaunchGatePage() {
             <p className="text-xs text-slate-500">If you already have an account, use the login link above.</p>
           </>
         )}
+        <details className="mt-2 border-t border-slate-200 pt-4">
+          <summary className="cursor-pointer py-2 text-sm font-medium text-slate-600">How Verami works</summary>
+          <div className="mt-3"><MemberJourneyCard model={launchJourney} compact /></div>
+        </details>
       </div>
     </main>
   );

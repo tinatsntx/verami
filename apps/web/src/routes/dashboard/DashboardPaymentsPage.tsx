@@ -41,7 +41,7 @@ export function DashboardPaymentsPage() {
     nextAction: {
       label: "Open Date Stakes",
       detail: "Use stakes only once a conversation is warm enough to move toward a real plan.",
-      href: "/stakes",
+        href: "/dashboard/stakes",
     },
   });
 
@@ -145,7 +145,7 @@ export function DashboardPaymentsPage() {
             Manage membership
           </Link>
           <Link
-            to="/stakes"
+              to="/dashboard/stakes"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
             Date Stakes

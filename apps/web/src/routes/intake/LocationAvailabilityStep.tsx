@@ -758,6 +758,7 @@ export function LocationAvailabilityStep() {
             id="travel"
             name="travel"
             type="number"
+            inputMode="numeric"
             min={0}
             max={MAX_TRAVEL_MILES}
             className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.willingToTravelKm"] ? "border-red-500" : "border-slate-300"}`}
@@ -777,7 +778,7 @@ export function LocationAvailabilityStep() {
               updateDraft("location", { willingToTravelKm: km });
             }}
           />
-          <p className="text-xs text-slate-500">We convert miles to kilometers behind the scenes so matching stays consistent.</p>
+          <p className="text-xs text-slate-500">Choose a distance that feels realistic for meeting in person.</p>
           {fieldErrors["location.willingToTravelKm"] && (
             <p className="text-sm text-red-600" role="alert">
               {fieldErrors["location.willingToTravelKm"]}
@@ -800,7 +801,7 @@ export function LocationAvailabilityStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );

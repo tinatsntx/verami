@@ -212,7 +212,7 @@ export function ReviewConsentStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canSubmit || submitStatus === "submitting"}
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );

@@ -1,96 +1,77 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { CalendarDaysIcon, ChatBubbleLeftRightIcon, Cog6ToothIcon, CreditCardIcon, HeartIcon, HomeIcon, LockClosedIcon, ShieldCheckIcon, Squares2X2Icon, UserCircleIcon } from "@heroicons/react/24/outline";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { DashboardConciergeWidget } from "./DashboardConciergeWidget";
 
-type NavItem = {
-  to: string;
-  label: string;
-  end?: boolean;
-};
-
-const navItems: NavItem[] = [
-  { to: "/dashboard", label: "Overview", end: true },
-  { to: "/dashboard/profile", label: "Profile" },
-  { to: "/dashboard/messages", label: "Messages" },
-  { to: "/dashboard/matches", label: "Matches" },
-  { to: "/dashboard/stakes", label: "Date Stakes" },
-  { to: "/dashboard/verification", label: "Verification" },
-  { to: "/dashboard/payments", label: "Payments" },
-  { to: "/dashboard/privacy", label: "Privacy" },
-  { to: "/dashboard/settings", label: "Settings" },
+const navItems = [
+  { to: "/dashboard", label: "Home", icon: HomeIcon, end: true },
+  { to: "/dashboard/profile", label: "Profile", icon: UserCircleIcon },
+  { to: "/dashboard/messages", label: "Messages", icon: ChatBubbleLeftRightIcon },
+  { to: "/dashboard/matches", label: "Matches", icon: HeartIcon },
+  { to: "/dashboard/stakes", label: "Date Stakes", icon: CalendarDaysIcon },
+  { to: "/dashboard/verification", label: "Verification", icon: ShieldCheckIcon },
+  { to: "/dashboard/payments", label: "Payments", icon: CreditCardIcon },
+  { to: "/dashboard/privacy", label: "Privacy", icon: LockClosedIcon },
+  { to: "/dashboard/settings", label: "Settings", icon: Cog6ToothIcon },
 ];
-
-const mobileItems: NavItem[] = [
-  { to: "/dashboard", label: "Home", end: true },
-  { to: "/dashboard/profile", label: "Profile" },
-  { to: "/dashboard/messages", label: "Messages" },
-  { to: "/dashboard/matches", label: "Matches" },
-  { to: "/dashboard/stakes", label: "Stakes" },
-  { to: "/dashboard/settings", label: "Settings" },
-];
-
-function navClass(isActive: boolean): string {
-  return [
-    "inline-flex items-center rounded-xl px-3 py-2 text-sm font-semibold transition",
-    isActive
-      ? "bg-[var(--verami-color-primary)] text-white shadow-[0_8px_20px_rgba(79,70,229,0.35)]"
-      : "text-slate-700 hover:bg-white/70 hover:text-[var(--verami-color-primary)]",
-  ].join(" ");
-}
 
 export function DashboardLayout() {
+  const location = useLocation();
+  const moreActive = navItems.slice(4).some((item) => location.pathname.startsWith(item.to));
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(79,70,229,0.14),rgba(243,244,246,1)_42%),radial-gradient(circle_at_top_right,rgba(255,107,87,0.12),rgba(243,244,246,0.9)_45%)] pb-20 md:pb-8">
-      <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 md:px-6 md:py-8">
-        <aside className="hidden w-72 shrink-0 rounded-3xl border border-white/70 bg-white/75 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.08)] backdrop-blur md:block">
-          <Link to="/dashboard" className="mb-4 flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm">
-            <img src="/media/verami/verami_logo_mark.svg" alt="Verami" className="h-8 w-8" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Verami</p>
-              <p className="text-sm font-semibold text-slate-900">Client Hub</p>
-            </div>
+    <div className="verami-canvas min-h-screen pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-24">
+      <div className="mx-auto flex w-full max-w-7xl gap-7 px-4 py-5 md:px-6 md:py-8">
+        <aside className="sticky top-8 hidden h-fit w-60 shrink-0 rounded-3xl border border-slate-200/80 bg-white p-4 md:block">
+          <Link to="/dashboard" className="mb-6 flex items-center gap-2 px-3 py-2">
+            <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" />
+            <span className="text-xl font-semibold tracking-tight text-brand-900">verami</span>
           </Link>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Your account</p>
-          <nav className="flex flex-col gap-1">
+          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Your space</p>
+          <nav aria-label="Account navigation" className="flex flex-col gap-1">
             {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => navClass(isActive)}>
-                {item.label}
+              <NavLink key={item.to} to={item.to} end={item.end}
+                className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${isActive ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50"}`}>
+                <item.icon className="h-5 w-5" aria-hidden="true" />{item.label}
               </NavLink>
             ))}
           </nav>
         </aside>
-
-        <main className="min-w-0 flex-1">
-          <div className="mb-4 rounded-3xl border border-white/70 bg-white/80 px-5 py-4 shadow-[0_20px_60px_rgba(15,23,42,0.08)] backdrop-blur">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Verami Account</p>
-            <p className="text-lg font-semibold text-slate-900">Everything important in one place</p>
+        <main className="verami-form min-w-0 flex-1">
+          <div className="mb-5 flex min-h-11 items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <Link to="/dashboard" className="flex items-center gap-2">
+              <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-8 w-8 md:hidden" />
+              <span className="text-lg font-semibold tracking-tight text-brand-900 md:hidden">verami</span>
+              <span className="hidden text-sm text-slate-500 md:inline">Connection, with intention.</span>
+            </Link>
+            <Link to="/dashboard/settings" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm text-slate-600">
+              <Cog6ToothIcon className="h-4 w-4" aria-hidden="true" /> Account
+            </Link>
           </div>
           <Outlet />
         </main>
       </div>
-
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/70 bg-white/95 px-2 py-2 shadow-[0_-6px_30px_rgba(15,23,42,0.08)] backdrop-blur md:hidden">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-[60] border-t border-slate-200 bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(30,27,75,0.04)] md:hidden">
         <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
-          {mobileItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                [
-                  "inline-flex items-center justify-center rounded-lg px-2 py-2 text-xs font-semibold transition",
-                  isActive
-                    ? "bg-[var(--verami-color-primary)] text-white shadow-[0_6px_16px_rgba(79,70,229,0.35)]"
-                    : "text-slate-700 hover:bg-slate-100",
-                ].join(" ")
-              }
-            >
-              {item.label}
+          {navItems.slice(0, 4).map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end}
+              className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-500"}`}>
+              <item.icon className="h-5 w-5" aria-hidden="true" />{item.label}
             </NavLink>
           ))}
+          <details key={location.pathname} className="group relative">
+            <summary className={`flex min-h-14 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden ${moreActive ? "bg-brand-50 text-brand-700" : "text-slate-500"}`}>
+              <Squares2X2Icon className="h-5 w-5" aria-hidden="true" />More
+            </summary>
+            <div className="absolute bottom-[calc(100%+16px)] right-0 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+              {navItems.slice(4).map((item) => (
+                <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                  <item.icon className="h-5 w-5" aria-hidden="true" />{item.label}
+                </NavLink>
+              ))}
+            </div>
+          </details>
         </div>
       </nav>
-
       <DashboardConciergeWidget />
     </div>
   );

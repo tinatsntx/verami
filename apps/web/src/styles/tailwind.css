@@ -4,6 +4,35 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .verami-canvas {
+    background-color: #f8f7f4;
+    background-image: radial-gradient(ellipse at 90% 0%, #eeebfc 0, transparent 42%);
+  }
+
+  .verami-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+    min-width: 0;
+    min-height: 48px;
+    border-radius: 12px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .verami-form :is(button, a[role="button"]) { min-height: 44px; }
+
+  .verami-form :is(input, select, textarea, button, a):focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 3px;
+  }
+
+  .verami-form input:is([type="checkbox"], [type="radio"]) {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: #4f46e5;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light;

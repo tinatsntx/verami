@@ -2,11 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuthSession } from "../../hooks/useAuthSession";
+import { CommunicationPreferences } from "../../components/CommunicationPreferences";
 
 export function DashboardSettingsPage() {
   const { signOut } = useAuthSession();
-  const [emailNotices, setEmailNotices] = useState(true);
-  const [smsNotices, setSmsNotices] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
@@ -28,16 +27,7 @@ export function DashboardSettingsPage() {
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">Notifications</h2>
-        <div className="mt-3 space-y-2">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={emailNotices} onChange={(event) => setEmailNotices(event.target.checked)} />
-            Email notifications
-          </label>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={smsNotices} onChange={(event) => setSmsNotices(event.target.checked)} />
-            SMS notifications
-          </label>
-        </div>
+        <CommunicationPreferences />
       </article>
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
@@ -45,14 +35,14 @@ export function DashboardSettingsPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to="/dashboard/settings/credentials"
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+            className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-brand-600 hover:text-brand-600"
           >
             Trust & credentials
           </Link>
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:border-rose-400"
+            className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:border-rose-400"
           >
             Sign out
           </button>

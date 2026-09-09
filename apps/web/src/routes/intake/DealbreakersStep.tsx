@@ -177,7 +177,7 @@ export function DealbreakersStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );

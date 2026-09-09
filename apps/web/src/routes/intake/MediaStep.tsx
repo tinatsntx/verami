@@ -628,7 +628,7 @@ export function MediaStep() {
 
         <div className="space-y-2">
           <label htmlFor="photoUrl" className="block text-sm font-medium text-slate-700">
-            Add photo URL (private until launch)
+            Photo link (optional)
           </label>
           <div className="flex gap-2">
             <input
@@ -652,7 +652,7 @@ export function MediaStep() {
               Add
             </button>
           </div>
-          <p className="text-xs text-slate-500">Use a private link for now (Google Drive, Dropbox, etc.).</p>
+          <p className="text-xs text-slate-500">Use a direct image link, or upload photos from your phone in Profile after setup. This link is optional.</p>
           {photoError && (
             <p className="text-sm text-red-600" role="alert">
               {photoError}
@@ -850,24 +850,27 @@ export function MediaStep() {
                   ? "Generating..."
                   : selfieStatus === "rejected"
                     ? "Retake selfie"
-                    : "Generate QR code"}
+                    : "Prepare selfie camera"}
               </button>
               <p className="text-xs text-slate-500">
-                QR codes expire after 15 minutes. You can generate a new one anytime.
+                Continue on this device or scan a code with another phone. The link expires after 15 minutes.
               </p>
             </div>
             {selfieSession && (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-white bg-white p-4 text-center shadow-sm">
-                <QRCodeSVG value={selfieSession.captureUrl} size={180} />
-                <p className="text-sm text-slate-600">Open your phone camera and scan the QR to launch the capture page.</p>
                 <a
                   href={selfieSession.captureUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700"
                 >
-                  Open capture link
+                  Open camera on this device
                 </a>
+                <details className="w-full text-sm text-slate-600">
+                  <summary className="cursor-pointer py-3">Use another phone instead</summary>
+                  <div className="flex justify-center py-3"><QRCodeSVG value={selfieSession.captureUrl} size={180} /></div>
+                  <p className="text-sm">Scan this code with the other phone’s camera.</p>
+                </details>
               </div>
             )}
             <p className="text-xs text-slate-500">
@@ -985,7 +988,7 @@ export function MediaStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );

@@ -1,0 +1,35 @@
+# Mobile usability and UI audit — September 9, 2026
+
+The review used the live public website in the in-app browser and the actual web app locally with synthetic API responses for member screens. No real accounts, messages, photos, payments, or deletion requests were changed during testing.
+
+## Reproduced issues addressed
+
+| Issue | Result |
+| --- | --- |
+| The numeric birthday keyboard cannot type the required slashes; eight digits leave Continue disabled. | Eight digits are formatted automatically. Invalid dates and under-18 birthdays still block progression, with feedback after leaving the field. |
+| Saved height arriving after the first render leaves the height pickers empty. | Pickers restore the loaded height without replacing an edit in progress. |
+| Intake questions are several screens below repeated progress explanations. | Compact step navigation precedes the form; detailed guidance is available on demand. Navigation to a new step starts at the top. |
+| Sign-in and signup actions are buried below the journey overview. | Actions appear before optional explanations, with new connection artwork and clearer visual hierarchy. |
+| Many phone inputs and controls are small; age limits have no accessible names. | Scoped 16px inputs, larger touch controls, explicit age labels, and full-width primary actions. |
+| Six mobile links occupy a five-column footer; important account destinations are missing. | Four icon tabs plus More, which contains Stakes, Verification, Payments, Privacy, and Settings. |
+| The concierge panel has no explicit close action or short-screen height limit. | Added close control, a scrollable bounded panel, a labeled input, and Enter-to-send behavior. |
+| Selfie preparation leads phone users toward a QR code. | A direct same-device camera link comes first, with an optional QR disclosure for another phone. Existing verification gates remain intact. |
+| Notification switches reset after reload and never persist preferences. The public preference form posts to an unimplemented route. | Removed ineffective controls. Email preference changes are explicitly support-assisted; SMS opt-out instructions are shown. No notification preference backend was added. |
+| The public unsubscribe page claims success with a literal recipient placeholder, broken punctuation, and a nonexistent resubscribe route. | It now accurately explains that it cannot confirm subscription status and provides support guidance. |
+| Date Stakes asks members for technical match/user IDs. | Members choose an eligible match by name. IDs still come from the existing authenticated account and match data. Payment behavior is unchanged. |
+| “Save and return later” saves without leaving the screen. | Renamed the action “Save progress.” |
+
+## Browser coverage
+
+- Live public pages: launch gate, login, membership, preferences, unsubscribe, privacy, terms, SMS consent.
+- Local member app: Account, Basics, Location, Preferences, Boundaries, Photos & trust, Review, RCFA, Chemistry; dashboard overview, profile, messages, matches, Date Stakes, verification, payments, privacy, settings, credentials.
+- Checked narrow phone layouts (320px and 390px), a short 640×360 viewport for concierge containment, and desktop layout. The 320px More menu had no horizontal overflow; the short-screen concierge panel stayed between y=32 and y=216.
+- Confirmed the new selfie link appears after a synthetic session is prepared while Continue stays blocked pending review. Exercised step navigation and the More menu. Used empty match/conversation states; local API fixtures are not evidence of production backend behavior.
+- Automated web validation: 79 test files / 294 tests passed, including date entry, height restoration, navigation, camera handoff, and communication guidance. Web lint, typecheck, and production build passed.
+
+## Remaining verification and content work
+
+- Physical iPhone/Android keyboard, native camera, OAuth, real conversations, populated matches, and PayPal approval were not exercised against a real member account. Admin/operator screens were outside this member usability pass.
+- The live privacy page still says “Last updated: October 2024” and describes itself as an interim summary. Its policy content was not rewritten as part of the visual refresh.
+- Profile photo upload is available in Profile after setup. Intake still accepts optional photo links; the instructions now explain this limitation.
+- Email preference persistence requires a real backend implementation before notification switches can return.

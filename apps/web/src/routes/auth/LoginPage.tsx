@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { devSignIn, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { ConnectionArtwork } from "../../components/ConnectionArtwork";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { fetchSession } from "../../api/session";
 import { buildStaticMemberJourney, resolveMemberJourneyStepFromPath } from "../../lib/memberJourney";
@@ -222,21 +223,17 @@ export function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--verami-color-neutral-light)]">
-      <div className="mx-auto flex min-h-screen w-full max-w-6xl items-stretch px-4 py-10 sm:px-8">
-        <div className="grid w-full overflow-hidden rounded-3xl bg-white shadow-2xl lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="flex flex-col justify-between gap-10 bg-white p-8 sm:p-12">
+    <main className="verami-canvas min-h-screen">
+      <div className="mx-auto flex min-h-screen w-full max-w-5xl items-center px-4 py-5 sm:px-8 sm:py-12">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_20px_70px_rgba(30,27,75,0.06)] lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="flex flex-col justify-center gap-6 bg-white p-6 sm:p-10">
             <div className="space-y-3">
-              <span className="inline-flex items-center rounded-full border border-brand-200 bg-brand-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
-                Verami
-              </span>
-              <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Log into your account</h1>
+              <Link to="/launch-gate" aria-label="Verami home" className="mb-6 inline-flex min-h-11 items-center gap-2"><img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" /><span className="text-xl font-semibold tracking-tight text-brand-900">verami</span></Link>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Your next chapter starts here.</h1>
               <p className="text-sm text-slate-600 sm:text-base">
-                Continue with Google or Apple to pick up at the right member step instead of guessing where Verami will send you next.
+                Create your account or sign in. We’ll pick up right where you belong.
               </p>
             </div>
-
-            <MemberJourneyCard model={loginJourney} compact />
 
             <div className="space-y-4">
               {sessionLoading && forceShowLogin && (
@@ -300,7 +297,7 @@ export function LoginPage() {
               )}
             </div>
 
-            <div className="text-xs text-slate-400">
+            <div className="text-xs leading-relaxed text-slate-500">
               By continuing you agree to Verami&apos;s{" "}
               <Link className="text-brand-600 hover:underline" to="/terms">
                 terms
@@ -311,15 +308,17 @@ export function LoginPage() {
               </Link>
               .
             </div>
+            <details className="border-t border-slate-200 pt-3">
+              <summary className="cursor-pointer py-2 text-sm font-medium text-slate-600">What happens after sign-in?</summary>
+              <div className="mt-3"><MemberJourneyCard model={loginJourney} compact /></div>
+            </details>
           </section>
 
-          <section className="relative overflow-hidden bg-brand-900 px-8 py-12 text-white sm:px-12">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_#4f46e5,_#1e1b4b_55%,_#0b1020_100%)]" />
-            <div className="absolute -left-20 top-10 h-48 w-48 rounded-full bg-brand-500/30 blur-3xl" />
-            <div className="absolute bottom-0 right-0 h-64 w-64 rounded-full bg-accent-500/20 blur-[120px]" />
+          <section className="relative overflow-hidden bg-[#252345] px-6 py-8 text-white sm:px-10 lg:py-12">
             <div className="relative flex h-full flex-col justify-between gap-6">
               <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-brand-200">Members</p>
+                <ConnectionArtwork className="mx-auto hidden w-full max-w-64 text-brand-200 lg:block" />
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-200">Connection, with intention</p>
                 <h2 className="text-2xl font-semibold leading-tight text-white sm:text-3xl">
                   Make every introduction feel intentional.
                 </h2>
@@ -328,7 +327,7 @@ export function LoginPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/10 p-4 text-xs text-white/80">
-                Secure OAuth sign-in. Your provider may share account details as described in our Privacy Policy.
+                Your sign-in provider may share account details as described in our Privacy Policy.
               </div>
             </div>
           </section>

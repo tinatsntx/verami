@@ -40,8 +40,8 @@ export function SmsConsentPage() {
         <h3>How to opt in</h3>
         <ul>
           <li>
-            <strong>In-app:</strong> Settings → Notifications → “Concierge via SMS” (toggle) and confirm your phone
-            number.
+            <strong>Account verification:</strong> During account setup, enter your phone number and agree to
+            verification texts before requesting a code.
           </li>
           <li>
             <strong>By text:</strong> Send <code>START</code> to <strong>(682) 297-4757</strong>.

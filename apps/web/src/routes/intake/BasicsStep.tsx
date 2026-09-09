@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { GENDER_IDENTITY_OPTIONS, RELATIONSHIP_STYLE_OPTIONS, SEXUAL_ORIENTATION_OPTIONS } from "../../constants/identity";
@@ -81,6 +81,10 @@ function formatCmToMetric(value: number | undefined): string {
 function formatBirthdateForInput(value: string | undefined): string {
   if (!value) return "";
   const trimmed = value.trim();
+  const digitsMatch = /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
+  if (digitsMatch) {
+    return `${digitsMatch[1]} / ${digitsMatch[2]} / ${digitsMatch[3]}`;
+  }
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
   if (!isoMatch) {
     return trimmed;
@@ -119,6 +123,16 @@ export function BasicsStep() {
   const [metricHeight, setMetricHeight] = useState(() => formatCmToMetric(draft.basics.heightCm));
   const [heightInputError, setHeightInputError] = useState<string | null>(null);
   const [showUnderageStop, setShowUnderageStop] = useState(false);
+  const [birthdateTouched, setBirthdateTouched] = useState(false);
+  const heightEdited = useRef(false);
+
+  useEffect(() => {
+    // Saved drafts can arrive after the first render. Do not overwrite an edit in progress.
+    if (!heightEdited.current) {
+      setImperialHeight(formatCmToImperial(draft.basics.heightCm));
+      setMetricHeight(formatCmToMetric(draft.basics.heightCm));
+    }
+  }, [draft.basics.heightCm]);
 
   const dobResult = useMemo(() => evaluateBirthdate(draft.basics.birthdate), [draft.basics.birthdate]);
   const hasBirthdate = dobResult.status === "valid";
@@ -144,6 +158,7 @@ export function BasicsStep() {
   };
 
   const applyImperialHeight = (field: keyof ImperialHeight, rawValue: string) => {
+    heightEdited.current = true;
     setHeightInputError(null);
     const nextHeight = { ...imperialHeight, [field]: rawValue };
     setImperialHeight(nextHeight);
@@ -153,6 +168,7 @@ export function BasicsStep() {
   };
 
   const applyMetricHeight = (rawValue: string) => {
+    heightEdited.current = true;
     setHeightInputError(null);
     setMetricHeight(rawValue);
     const parsed = parseMetricHeight(rawValue);
@@ -268,7 +284,11 @@ export function BasicsStep() {
     );
   }
 
-  const birthdateError = fieldErrors["basics.birthdate"];
+  const birthdateError = fieldErrors["basics.birthdate"] || (birthdateTouched
+    ? dobResult.status === "underage"
+      ? "You must be 18+ to join Verami."
+      : dobResult.status !== "valid" ? "Enter a valid birthday as month, day, and four-digit year." : undefined
+    : undefined);
   const heightError = heightInputError ?? fieldErrors["basics.heightCm"];
 
   return (
@@ -309,7 +329,9 @@ export function BasicsStep() {
               name="birthdate"
               type="text"
               inputMode="numeric"
+              autoComplete="bday"
               placeholder="MM / DD / YYYY"
+              aria-describedby={`birthdate-help${birthdateError ? " birthdate-error" : ""}`}
               aria-invalid={birthdateError ? "true" : undefined}
               className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
                 birthdateError ? "border-red-500" : "border-slate-300"
@@ -317,13 +339,14 @@ export function BasicsStep() {
               value={formatBirthdateForInput(draft.basics.birthdate)}
               onChange={(event) => {
                 setShowUnderageStop(false);
-                updateDraft("basics", { birthdate: event.target.value });
+                updateDraft("basics", { birthdate: formatBirthdateForInput(event.target.value) });
               }}
+              onBlur={() => setBirthdateTouched(true)}
             />
-            <p className="text-xs text-slate-500">Verami is 18+ only.</p>
+            <p id="birthdate-help" className="text-xs text-slate-500">Type 8 digits: month, day, then year. We add the slashes. Ages 18+.</p>
             <p className="text-xs text-slate-500">We show your age — not your birthday.</p>
             {birthdateError && (
-              <p className="text-sm text-red-600" role="alert">
+              <p id="birthdate-error" className="text-sm text-red-600" role="alert">
                 {birthdateError}
               </p>
             )}
@@ -525,7 +548,7 @@ export function BasicsStep() {
         disableNext={!canContinue}
         nextLabel="Save and continue"
         backLabel="Back"
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );

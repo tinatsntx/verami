@@ -28,13 +28,13 @@ export function WizardNavigation({
 }: WizardNavigationProps) {
   return (
     <div className="mt-8 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             className={clsx(
-              "rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
+              "min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
               disableBack && "cursor-not-allowed opacity-60",
             )}
             disabled={disableBack}
@@ -46,20 +46,21 @@ export function WizardNavigation({
           <button
             type="button"
             onClick={onSave}
-            className="rounded-md border border-transparent bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+            disabled={saving}
+            className="min-h-11 rounded-xl border border-transparent bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-60"
           >
             {saving ? "Saving..." : saveLabel}
           </button>
         )}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="order-first flex items-center gap-3 sm:order-last">
         {endSlot}
         {onNext && (
           <button
             type="submit"
             onClick={onNext}
             className={clsx(
-              "rounded-md bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
+              "min-h-12 w-full rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:w-auto",
               disableNext && "cursor-not-allowed bg-slate-300 text-slate-500 shadow-none hover:bg-slate-300",
             )}
             disabled={disableNext || saving}

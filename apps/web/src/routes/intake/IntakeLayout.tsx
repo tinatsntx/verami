@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { setLocalIntakeProgress } from "../../api/intakeStatus";
 import { SignedInBar } from "../../components/SignedInBar";
@@ -57,6 +57,10 @@ export function IntakeLayout() {
   const intakeProgress = buildIntakeProgressModel((currentStep || intakeSteps[0].id) as IntakeFlowStepId);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [location.pathname]);
+
+  useEffect(() => {
     const step = intakeSteps.find((item) => location.pathname.startsWith(item.path));
     if (step) {
       setCurrentStep(step.id);
@@ -75,27 +79,26 @@ export function IntakeLayout() {
   }, [location.pathname, navigate, setCurrentStep, userEmail, userId]);
 
   return (
-    <div className="min-h-screen bg-[var(--verami-color-neutral-light)]">
-      <div className="mx-auto max-w-5xl px-6 py-10">
-        <header className="mb-8 space-y-4">
-          <div className="flex items-center gap-3">
+    <div className="verami-canvas min-h-screen">
+      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-10">
+        <header className="mb-6 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
             <img
               src="/media/verami/verami_logo_mark.svg"
               alt="Verami logo"
-              className="h-10 w-10 rounded-[2px] bg-white p-2 shadow-sm"
+              className="h-9 w-9"
             />
-            <span className="text-sm font-semibold uppercase tracking-wide text-brand-600">Verami Concierge</span>
+            <span className="text-lg font-semibold tracking-tight text-brand-900">verami</span>
+            </div>
+            <Link to="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">Your account →</Link>
           </div>
-          <h1 className="text-3xl font-bold text-neutral-900">Tell us what partnership looks like for you</h1>
-          <p className="max-w-3xl text-neutral-700">
-            Your core profile is saved as you go, so you can leave and pick up where you stopped. RCFA Quick follows
-            with 44 short, neutral items to improve matching context. We use your answers for matching, verification,
-            and member support as described in our Privacy Policy.
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600">Your next chapter</p>
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl">Let’s get to know you.</h1>
+          <p className="max-w-xl text-sm leading-relaxed text-slate-600">
+            A little about you. A clearer picture of who fits. Your profile is saved as you go, so you can come back anytime.
           </p>
         </header>
-        <div className="mb-4">
-          <SignedInBar />
-        </div>
         {alertMessages.length > 0 && (
           <div
             role="alert"
@@ -132,13 +135,24 @@ export function IntakeLayout() {
           </div>
         )}
         <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} />
-        <div className="mb-6 space-y-4">
-          <MemberJourneyCard model={intakeJourney} compact />
-          <IntakeProgressCard model={intakeProgress} />
-        </div>
-        <main className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <main className="verami-form rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_32px_rgba(30,27,75,0.04)] sm:p-8">
           <Outlet />
         </main>
+        <details className="mt-5 rounded-2xl border border-slate-200 bg-white/60 p-4">
+          <summary className="cursor-pointer py-1 text-sm font-medium text-slate-600">Your progress & what comes next</summary>
+          <div className="mt-4 space-y-4">
+            <MemberJourneyCard model={intakeJourney} compact />
+            <IntakeProgressCard model={intakeProgress} />
+          </div>
+        </details>
+        <details className="mt-3 rounded-2xl border border-slate-200 bg-white/60 p-4">
+          <summary className="cursor-pointer py-1 text-sm font-medium text-slate-600">Signed-in account</summary>
+          <div className="mt-3"><SignedInBar /></div>
+        </details>
+        <p className="px-2 py-5 text-xs leading-relaxed text-slate-500">
+          RCFA Quick follows with 44 neutral, non-diagnostic items. We use your answers for matching, verification,
+          and member support as described in our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+        </p>
       </div>
     </div>
   );

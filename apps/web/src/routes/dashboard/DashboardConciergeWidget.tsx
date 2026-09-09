@@ -212,14 +212,17 @@ export function DashboardConciergeWidget() {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="fixed bottom-24 right-4 z-40 inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 md:bottom-6"
+        aria-expanded={open}
+        aria-controls="dashboard-concierge"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-900 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-800 md:bottom-6"
       >
         Ask Verami
       </button>
 
       {open ? (
-        <section className="fixed bottom-40 right-4 z-50 w-[min(92vw,22rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl md:bottom-20">
+        <section id="dashboard-concierge" aria-label="Verami Concierge" className="verami-form fixed bottom-[calc(9rem+env(safe-area-inset-bottom))] right-4 z-50 max-h-[calc(100dvh-11rem-env(safe-area-inset-bottom))] w-[min(calc(100vw-2rem),24rem)] overflow-y-auto overscroll-contain rounded-2xl border border-brand-100 bg-white p-4 shadow-2xl md:bottom-20 md:max-h-[calc(100dvh-7rem)]">
           <header className="mb-2">
+            <button type="button" aria-label="Close concierge" onClick={() => setOpen(false)} className="float-right ml-2 flex h-11 w-11 items-center justify-center rounded-full bg-slate-50 text-xl text-slate-600">×</button>
             <p className="text-sm font-semibold text-slate-900">Verami Concierge</p>
             <p className="text-xs text-slate-500">
               Tell me what you want help with—profile, messages, or planning.
@@ -275,22 +278,22 @@ export function DashboardConciergeWidget() {
             </div>
           ) : null}
 
-          <div className="mt-2 flex gap-2">
+          <form className="mt-2 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (canSend) void runSend(input, "coach"); }}>
             <input
+              aria-label="Message to Verami Concierge"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-2 py-2 text-xs text-slate-800 outline-none focus:border-slate-500"
+              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-800 outline-none focus:border-brand-500"
               placeholder="Ask Verami Concierge…"
             />
             <button
-              type="button"
+              type="submit"
               disabled={!canSend}
-              onClick={() => void runSend(input, "coach")}
               className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               Send
             </button>
-          </div>
+          </form>
           {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </section>
       ) : null}

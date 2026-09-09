@@ -804,7 +804,7 @@ export function AccountStep() {
             saving={saving}
             disableNext={!canContinue}
             backLabel="Back"
-            saveLabel="Save and return later"
+            saveLabel="Save progress"
           />
         </form>
       </div>

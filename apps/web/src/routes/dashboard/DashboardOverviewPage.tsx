@@ -10,6 +10,7 @@ import { ConversationMomentumCard } from '../../components/member/ConversationMo
 import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
+import { ConnectionArtwork } from '../../components/ConnectionArtwork';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { NextStepCard } from '../../components/member/NextStepCard';
 import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
@@ -500,12 +501,13 @@ export function DashboardOverviewPage() {
 
   return (
     <section className="space-y-4">
-      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--verami-color-primary)]">
+      <header className="relative overflow-hidden rounded-3xl bg-[#252345] p-6 sm:p-8">
+        <ConnectionArtwork className="pointer-events-none absolute -right-10 -top-8 h-56 w-64 text-brand-200 opacity-20" />
+        <p className="relative mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand-200">
           Account Home
         </p>
-        <h1 className="text-2xl font-semibold text-slate-900">Your Verami Hub</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="relative text-2xl font-semibold tracking-tight text-white">Your Verami Hub</h1>
+        <p className="relative mt-2 max-w-lg text-sm leading-relaxed text-brand-100">
           Everything you need to date intentionally—profile, matches, messages, and help.
         </p>
       </header>

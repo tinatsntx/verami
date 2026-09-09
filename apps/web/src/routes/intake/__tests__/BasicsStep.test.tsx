@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,6 +107,39 @@ describe("BasicsStep height", () => {
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
     expect(draft.basics.heightCm).toBeUndefined();
     expect(navigate).toHaveBeenCalled();
+  });
+
+  it("restores height when a saved draft arrives after the initial render", () => {
+    const { rerender } = render(<BasicsStep />);
+    draft.basics.heightCm = 168;
+    rerender(<BasicsStep />);
+    expect(screen.getByLabelText("Feet", { exact: true })).toHaveValue("5");
+    expect(screen.getByLabelText("Inches", { exact: true })).toHaveValue("6");
+  });
+
+  it.each(["02141989", "02/14/1989", "1989-02-14"])("accepts birthday entry %s and saves an ISO date", async (value) => {
+    const { rerender } = render(<BasicsStep />);
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value } });
+    rerender(<BasicsStep />);
+    expect(screen.getByRole("button", { name: "Save and continue" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(draft.basics.birthdate).toBe("1989-02-14");
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it.each(["02311989", "02142020", "021419", "13011989"])("blocks invalid or underage birthday %s and accepts a correction", async (value) => {
+    const { rerender } = render(<BasicsStep />);
+    const input = screen.getByLabelText("Date of birth");
+    fireEvent.change(input, { target: { value } });
+    rerender(<BasicsStep />);
+    fireEvent.blur(input);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save and continue" })).toBeDisabled();
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "02141989" } });
+    rerender(<BasicsStep />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save and continue" })).toBeEnabled();
   });
 
   it("rejects an out-of-range metric height and accepts a correction", async () => {

@@ -32,7 +32,7 @@ export function MemberJourneyCard({ model, className = "", compact = false }: Me
   return (
     <article
       className={[
-        "rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]",
+        "rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm",
         className,
       ]
         .join(" ")
@@ -46,14 +46,16 @@ export function MemberJourneyCard({ model, className = "", compact = false }: Me
         {model.nextAction?.href ? (
           <Link
             to={model.nextAction.href}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+            className="inline-flex min-h-11 items-center rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 hover:border-brand-400"
           >
             {model.nextAction.label}
           </Link>
         ) : null}
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <details className="mt-4">
+        <summary className="cursor-pointer py-2 text-sm font-medium text-slate-500">View all {model.steps.length} stages</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {model.steps.map((step) => (
           <div
             key={step.id}
@@ -81,7 +83,8 @@ export function MemberJourneyCard({ model, className = "", compact = false }: Me
             {!compact ? <p className="mt-1 text-xs text-slate-600">{step.summary}</p> : null}
           </div>
         ))}
-      </div>
+        </div>
+      </details>
 
       {model.nextAction?.detail ? (
         <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">

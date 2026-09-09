@@ -31,20 +31,20 @@ export function SignedInBar() {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 max-w-full items-center gap-3">
           {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+            <img src={avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
           ) : (
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
               {initials}
             </div>
           )}
-          <div className="flex flex-col text-xs">
+          <div className="flex min-w-0 flex-col text-xs">
             <span className="uppercase tracking-wide text-slate-400">Signed in as</span>
-            <span className="text-sm font-semibold text-slate-900">{email}</span>
+            <span className="break-all text-sm font-semibold text-slate-900">{email}</span>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/dashboard"
             className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300"

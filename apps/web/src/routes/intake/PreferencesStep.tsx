@@ -164,13 +164,16 @@ export function PreferencesStep() {
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Preferences</legend>
 
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-slate-700">Preferred age range</label>
-          <div className="flex items-center gap-2">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-slate-700">Preferred age range</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <label htmlFor="ageMin" className="min-w-0 space-y-1 text-sm text-slate-600">
+              <span className="text-sm">Minimum age</span>
             <input
               id="ageMin"
               name="ageMin"
               type="number"
+              inputMode="numeric"
               min={18}
               max={99}
               aria-invalid={fieldErrors["preferences.ageMin"] ? "true" : undefined}
@@ -182,11 +185,14 @@ export function PreferencesStep() {
                 })
               }
             />
-            <span className="text-sm text-slate-500">to</span>
+            </label>
+            <label htmlFor="ageMax" className="min-w-0 space-y-1 text-sm text-slate-600">
+              <span className="text-sm">Maximum age</span>
             <input
               id="ageMax"
               name="ageMax"
               type="number"
+              inputMode="numeric"
               min={18}
               max={99}
               aria-invalid={fieldErrors["preferences.ageMax"] ? "true" : undefined}
@@ -198,13 +204,14 @@ export function PreferencesStep() {
                 })
               }
             />
+            </label>
           </div>
           {(fieldErrors["preferences.ageMin"] || fieldErrors["preferences.ageMax"]) && (
             <p className="text-sm text-red-600" role="alert">
               {fieldErrors["preferences.ageMin"] ?? fieldErrors["preferences.ageMax"]}
             </p>
           )}
-        </div>
+        </fieldset>
 
         <div className="space-y-2">
           <span className="block text-sm font-medium text-slate-700">Values you'd love to share</span>
@@ -339,7 +346,7 @@ export function PreferencesStep() {
         nextLabel="Save and continue"
         onSave={() => saveDraft()}
         saving={saving}
-        saveLabel="Save and return later"
+        saveLabel="Save progress"
       />
     </form>
   );
