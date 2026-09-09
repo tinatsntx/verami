@@ -11,6 +11,7 @@ const PRONOUN_OPTIONS = ["she/her", "he/him", "they/them", "she/they", "he/they"
 
 type IdentityField = "genderIdentities" | "sexualOrientations" | "relationshipStyles";
 type HeightUnit = "imperial" | "metric";
+type ImperialHeight = { feet: string; inches: string };
 
 type IdentityDraft = {
   genderIdentities: string[];
@@ -36,14 +37,11 @@ function ensureAdded(list: string[], value: string): string[] {
   return list.some((item) => valueKey(item) === key) ? list : [...list, value.trim()];
 }
 
-function parseImperialHeight(input: string): number | null {
-  const trimmed = input.trim();
-  if (!trimmed.length) return null;
-  const match = /^([3-8])\s*(?:'|ft)?\s*([0-9]{1,2})?\s*(?:"|in)?$/i.exec(trimmed);
-  if (!match) return null;
-  const feet = Number(match[1]);
-  const inches = match[2] ? Number(match[2]) : 0;
-  if (!Number.isFinite(feet) || !Number.isFinite(inches) || inches < 0 || inches > 11) {
+function parseImperialHeight(input: ImperialHeight): number | null {
+  if (!input.feet || !input.inches) return null;
+  const feet = Number(input.feet);
+  const inches = Number(input.inches);
+  if (!Number.isInteger(feet) || feet < 3 || feet > 8 || !Number.isInteger(inches) || inches < 0 || inches > 11) {
     return null;
   }
   const cm = Math.round(feet * 30.48 + inches * 2.54);
@@ -63,14 +61,14 @@ function parseMetricHeight(input: string): number | null {
   return value;
 }
 
-function formatCmToImperial(value: number | undefined): string {
+function formatCmToImperial(value: number | undefined): ImperialHeight {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    return "";
+    return { feet: "", inches: "" };
   }
   const totalInches = Math.round(value / 2.54);
   const feet = Math.floor(totalInches / 12);
   const inches = totalInches % 12;
-  return `${feet}'${inches}"`;
+  return { feet: String(feet), inches: String(inches) };
 }
 
 function formatCmToMetric(value: number | undefined): string {
@@ -145,39 +143,30 @@ export function BasicsStep() {
     reset("");
   };
 
-  const applyHeightInput = (unit: HeightUnit, rawValue: string) => {
+  const applyImperialHeight = (field: keyof ImperialHeight, rawValue: string) => {
     setHeightInputError(null);
-    if (unit === "imperial") {
-      setImperialHeight(rawValue);
-    } else {
-      setMetricHeight(rawValue);
-    }
+    const nextHeight = { ...imperialHeight, [field]: rawValue };
+    setImperialHeight(nextHeight);
+    const parsed = parseImperialHeight(nextHeight);
+    updateDraft("basics", { heightCm: parsed ?? undefined });
+    setMetricHeight(formatCmToMetric(parsed ?? undefined));
+  };
 
-    if (!rawValue.trim().length) {
-      updateDraft("basics", { heightCm: undefined });
-      return;
-    }
-
-    const parsed = unit === "imperial" ? parseImperialHeight(rawValue) : parseMetricHeight(rawValue);
-    if (parsed !== null) {
-      updateDraft("basics", { heightCm: parsed });
-      if (unit === "imperial") {
-        setMetricHeight(String(parsed));
-      } else {
-        setImperialHeight(formatCmToImperial(parsed));
-      }
-    } else {
-      updateDraft("basics", { heightCm: undefined });
-    }
+  const applyMetricHeight = (rawValue: string) => {
+    setHeightInputError(null);
+    setMetricHeight(rawValue);
+    const parsed = parseMetricHeight(rawValue);
+    updateDraft("basics", { heightCm: parsed ?? undefined });
+    setImperialHeight(formatCmToImperial(parsed ?? undefined));
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const activeHeightInput = heightUnit === "imperial" ? imperialHeight : metricHeight;
-    if (activeHeightInput.trim().length) {
-      const parsed = heightUnit === "imperial" ? parseImperialHeight(activeHeightInput) : parseMetricHeight(activeHeightInput);
+    const hasHeightInput = heightUnit === "imperial" ? imperialHeight.feet || imperialHeight.inches : metricHeight.trim();
+    if (hasHeightInput) {
+      const parsed = heightUnit === "imperial" ? parseImperialHeight(imperialHeight) : parseMetricHeight(metricHeight);
       if (parsed === null) {
-        setHeightInputError("Enter a valid height.");
+        setHeightInputError(heightUnit === "imperial" ? "Select both feet and inches, or leave both blank." : "Enter a valid height.");
         return;
       }
       updateDraft("basics", { heightCm: parsed });
@@ -364,50 +353,80 @@ export function BasicsStep() {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="height">
+        <fieldset className="space-y-2">
+          <legend className="block text-sm font-medium text-slate-700">
             Height (optional)
-          </label>
+          </legend>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
             <button
               type="button"
               className={`rounded-full border px-3 py-1 ${heightUnit === "imperial" ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600"}`}
-              onClick={() => setHeightUnit("imperial")}
+              onClick={() => { setHeightUnit("imperial"); setHeightInputError(null); }}
+              aria-pressed={heightUnit === "imperial"}
             >
-              ft/in
+              Feet and inches
             </button>
             <span>|</span>
             <button
               type="button"
               className={`rounded-full border px-3 py-1 ${heightUnit === "metric" ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600"}`}
-              onClick={() => setHeightUnit("metric")}
+              onClick={() => { setHeightUnit("metric"); setHeightInputError(null); }}
+              aria-pressed={heightUnit === "metric"}
             >
               cm
             </button>
           </div>
-          <input
-            id="height"
-            name="height"
-            type="text"
-            inputMode="numeric"
-            placeholder={heightUnit === "imperial" ? `e.g., 5'11"` : "e.g., 180"}
-            aria-invalid={heightError ? "true" : undefined}
-            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
-              heightError ? "border-red-500" : "border-slate-300"
-            }`}
-            value={heightUnit === "imperial" ? imperialHeight : metricHeight}
-            onChange={(event) => applyHeightInput(heightUnit, event.target.value)}
-          />
+          {heightUnit === "imperial" ? (
+            <div className="grid grid-cols-2 gap-3">
+              {(["feet", "inches"] as const).map((field) => (
+                <div key={field} className="space-y-1">
+                  <label htmlFor={`height-${field}`} className="block text-sm font-medium text-slate-700">
+                    {field === "feet" ? "Feet" : "Inches"}
+                  </label>
+                  <select
+                    id={`height-${field}`}
+                    name={`height-${field}`}
+                    aria-invalid={heightError ? "true" : undefined}
+                    aria-describedby={heightError ? "height-error" : undefined}
+                    className={`min-h-11 w-full rounded-md border px-3 py-2 text-base shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${heightError ? "border-red-500" : "border-slate-300"}`}
+                    value={imperialHeight[field]}
+                    onChange={(event) => applyImperialHeight(field, event.target.value)}
+                  >
+                    <option value="">Select</option>
+                    {Array.from({ length: field === "feet" ? 6 : 12 }, (_, index) => field === "feet" ? index + 3 : index).map((value) => (
+                      <option key={value} value={value}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <label htmlFor="height" className="block text-sm font-medium text-slate-700">Centimeters</label>
+              <input
+                id="height"
+                name="height"
+                type="text"
+                inputMode="numeric"
+                placeholder="e.g., 180"
+                aria-invalid={heightError ? "true" : undefined}
+                aria-describedby={heightError ? "height-error" : undefined}
+                className={`min-h-11 w-full rounded-md border px-3 py-2 text-base shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${heightError ? "border-red-500" : "border-slate-300"}`}
+                value={metricHeight}
+                onChange={(event) => applyMetricHeight(event.target.value)}
+              />
+            </div>
+          )}
           <p className="text-xs text-slate-500">Self-reported. Used for matching.</p>
           <p className="text-xs text-slate-500">
             We use your birthday to confirm you&apos;re 18+ and to show your age. We use height to improve match fit.
           </p>
           {heightError && (
-            <p className="text-sm text-red-600" role="alert">
+            <p id="height-error" className="text-sm text-red-600" role="alert">
               {heightError}
             </p>
           )}
-        </div>
+        </fieldset>
 
         <div className="space-y-2">
           <span className="block text-sm font-medium text-slate-700">How do you describe your gender identity?</span>
