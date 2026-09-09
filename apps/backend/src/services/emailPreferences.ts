@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
-import sg from '@sendgrid/mail';
+import { MailService } from '@sendgrid/mail';
 import type { EmailPreference, Prisma } from '../prismaClient';
 import { prisma } from '../db/prisma';
 import { readStableRuntimeSecret } from '../config/runtimeSecrets';
@@ -325,8 +325,12 @@ export async function sendOptionalEmail(input: {
         if (!process.env.SENDGRID_API_KEY) return 'unavailable';
         const url = buildUnsubscribeUrl(row);
         const footer = `Verami · 539 W. Commerce St #3769, Dallas, TX 75208\nUnsubscribe: ${url}\nPrivacy: https://intake.verami.app/privacy`;
-        sg.setApiKey(process.env.SENDGRID_API_KEY);
-        await sg.send({
+        const mailer = new MailService();
+        mailer.setApiKey(process.env.SENDGRID_API_KEY);
+        // Abort the provider request before the consent transaction's deadline.
+        // A separate client avoids changing verification/recovery mail settings.
+        mailer.setTimeout(10000);
+        await mailer.send({
           to: normalizePreferenceEmail(input.email),
           from: process.env.MAIL_FROM || 'no-reply@verami.app',
           replyTo: 'privacy@verami.app',

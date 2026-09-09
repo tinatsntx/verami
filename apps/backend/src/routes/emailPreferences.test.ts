@@ -24,8 +24,8 @@ import {
   fetchExportDownloadPayload,
 } from '../services/accountDeletionService';
 
-const mail = vi.hoisted(() => ({ send: vi.fn().mockResolvedValue(undefined), setApiKey: vi.fn() }));
-vi.mock('@sendgrid/mail', () => ({ default: mail }));
+const mail = vi.hoisted(() => ({ send: vi.fn().mockResolvedValue(undefined), setApiKey: vi.fn(), setTimeout: vi.fn() }));
+vi.mock('@sendgrid/mail', () => ({ default: mail, MailService: vi.fn(() => mail) }));
 process.env.JWT_SECRET = 'test-jwt-secret';
 process.env.EMAIL_PREFERENCES_IDENTITY_SECRET = 'qa-identity-secret-only-not-for-production';
 process.env.EMAIL_UNSUBSCRIBE_SECRET = 'qa-unsubscribe-secret-only-not-for-production';
@@ -222,6 +222,7 @@ describeDb('email preferences against isolated Postgres', () => {
     expect(await sendOptionalEmail(input)).toBe('suppressed');
     await updateAccountEmailPreferences(userId, { product: true });
     expect(await sendOptionalEmail(input)).toBe('sent');
+    expect(mail.setTimeout).toHaveBeenCalledWith(10000);
     expect(mail.send).toHaveBeenCalledWith(
       expect.objectContaining({
         text: expect.stringContaining('539 W. Commerce St #3769'),
