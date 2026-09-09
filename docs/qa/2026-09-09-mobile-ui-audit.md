@@ -30,6 +30,14 @@ The review used the live public website in the in-app browser and the actual web
 ## Remaining verification and content work
 
 - Physical iPhone/Android keyboard, native camera, OAuth, real conversations, populated matches, and PayPal approval were not exercised against a real member account. Admin/operator screens were outside this member usability pass.
-- The live privacy page still says “Last updated: October 2024” and describes itself as an interim summary. Its policy content was not rewritten as part of the visual refresh.
+- Follow-up implementation replaces the interim policy on the intake app, landing site, and static fallback with one versioned policy source; both biometric notices are reconciled. Terms remain outside this change.
 - Profile photo upload is available in Profile after setup. Intake still accepts optional photo links; the instructions now explain this limitation.
-- Email preference persistence requires a real backend implementation before notification switches can return.
+- Follow-up implementation adds HMAC-keyed email preferences, scoped consent backfill, public unsubscribe, filtered waitlist exports with recipient links, and account export/deletion integration. Product marketing defaults off; no campaign was created.
+
+## Email and privacy follow-up verification
+
+- Additive migration applied to the separate free Render database `verami-email-preferences-qa-20260909`, initialized from the previous schema. No live member database was used for tests.
+- 17 focused backend/database checks passed, including deletion, cancellation, re-registration, token rotation/revocation, export filtering, and mocked optional email delivery. Remote database runs used a 30-second test timeout.
+- Broader backend checks: 496 tests passed, 19 database suites skipped in the no-database run. Web checks: 299 tests passed.
+- Local browser used the actual web app with synthetic account/API fixtures. Saved choices survived reload; 320px controls had no horizontal overflow. Public unsubscribe required an action and signed-out preferences provided sign-in guidance.
+- Privacy parity is checked in CI with `node scripts/sync-privacy.cjs --check`. Deployment verification is recorded after rollout; local fixtures do not establish production preference persistence.

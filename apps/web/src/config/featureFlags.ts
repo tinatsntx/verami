@@ -1,6 +1,8 @@
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 const FALSY = new Set(["0", "false", "no", "off"]);
 
+export const FEATURE_EMAIL_PREFERENCES_ENABLED = readBooleanEnv("VITE_FEATURE_EMAIL_PREFERENCES_ENABLED", false);
+
 function readBooleanEnv(key: string, defaultValue: boolean): boolean {
   if (typeof import.meta === "undefined" || typeof (import.meta as any).env === "undefined") {
     return defaultValue;

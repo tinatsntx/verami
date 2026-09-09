@@ -1,4 +1,5 @@
 import express from "express";
+import { exportWaitlistContacts } from "../services/emailPreferences";
 import crypto from "crypto";
 import rateLimit from "express-rate-limit";
 import {
@@ -2913,31 +2914,7 @@ router.get(
   validateResource({ query: waitlistContactListQuerySchema }),
   asyncHandler(async (req, res) => {
     const limit = (req.query as unknown as z.infer<typeof waitlistContactListQuerySchema>).limit;
-    const rows = await prisma.waitlistEntry.findMany({
-      where: {
-        email: { not: null },
-        emailConsentAt: { not: null },
-      },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: limit + 1,
-      select: {
-        createdAt: true,
-        email: true,
-        intent: true,
-        emailConsentAt: true,
-        source: true,
-        zip: true,
-      },
-    });
-    const truncated = rows.length > limit;
-    const items = rows.slice(0, limit).map((row) => ({
-      email: row.email,
-      intent: row.intent,
-      zip: row.zip,
-      source: row.source,
-      joinedAt: row.createdAt.toISOString(),
-      consentedAt: row.emailConsentAt?.toISOString() ?? null,
-    }));
+    const { items, truncated } = await exportWaitlistContacts(limit);
 
     res.json({
       ok: true,

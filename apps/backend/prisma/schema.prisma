@@ -1425,6 +1425,7 @@ model WaitlistEntry {
   phoneKey       String?  @unique @map("phone_key")
   intent         String?
   emailConsentAt DateTime? @map("email_consent_at")
+  emailSuppressedAt DateTime? @map("email_suppressed_at")
   source         String?
   ip             String?
   userAgent      String?  @map("user_agent")
@@ -1546,6 +1547,21 @@ model AccountDataExportJob {
 
   @@index([userId, requestedAt], map: "idx_account_data_export_user_requested")
   @@map("account_data_export_jobs")
+}
+
+// Address-independent consent and suppression; deliberately survives account deletion.
+model EmailPreference {
+  emailHash String @id @map("email_hash")
+  launch Boolean @default(false)
+  product Boolean @default(false)
+  launchConsentAt DateTime? @map("launch_consent_at")
+  productConsentAt DateTime? @map("product_consent_at")
+  source String
+  noticeVersion String @map("notice_version")
+  tokenVersion Int @default(1) @map("token_version")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("email_preferences")
 }
 
 model RetentionJobRun {

@@ -45,6 +45,7 @@ import { reportsRouter } from "./routes/reports";
 import { router as safetySignals } from "./routes/safetySignals";
 import { router as rcfa } from "./routes/rcfa";
 import { accountDeletionRouter } from "./routes/accountDeletion";
+import { emailPreferencesRouter, emailUnsubscribeRouter } from "./routes/emailPreferences";
 import { router as photos } from "./routes/photos";
 import { publicRouter as calendarPublic, router as calendar } from "./routes/calendar";
 import { agentRouter } from "./routes/agent";
@@ -129,6 +130,7 @@ export function createApp(): Express {
     });
 
     const csrfExemptPaths = new Set<string>([
+      "/v1/email-preferences/unsubscribe",
       "/v1/launch/geo-check",
       "/v1/launch/waitlist",
       "/v1/invites/validate",
@@ -239,6 +241,8 @@ export function createApp(): Express {
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
   app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
+  app.use("/v1/account", authGuard, emailPreferencesRouter);
+  app.use("/v1/email-preferences", emailUnsubscribeRouter);
   app.use("/v1", authGuard, trackActivity, launchGate, feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);

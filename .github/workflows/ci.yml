@@ -42,6 +42,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Privacy policy parity
+        run: node scripts/sync-privacy.cjs --check
+
       - name: Build packages
         run: npm run build:packages
 

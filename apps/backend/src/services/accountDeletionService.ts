@@ -7,6 +7,7 @@ import { isMembershipActive } from "./membershipService";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 import { finishRetentionJobRun, purgeUserSensitiveArtifacts } from "./retentionOps";
 import { hashDeletedIdentity } from "./deletedIdentity";
+import { suppressEmailForDeletion, ensureEmailPreference, serializeEmailPreference } from "./emailPreferences";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
@@ -238,6 +239,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
 
     try {
       const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${request.userId}::uuid FOR UPDATE`;
         const current = await tx.accountDeletionRequest.findUnique({
           where: { id: request.id },
           select: { status: true, userId: true, metadata: true },
@@ -254,6 +256,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           select: { email: true },
         });
         const deletionMetadata = ensureDeletedIdentityMetadata(current.metadata, deletingUser?.email);
+        if (deletingUser?.email) await suppressEmailForDeletion(tx, deletingUser.email, true);
 
         await tx.accountDeletionRequest.update({
           where: { id: request.id },
@@ -537,71 +540,75 @@ export async function fetchAccountDeletionState(userId: string): Promise<Account
 
 export async function requestAccountDeletion(userId: string, reason?: string, force = false): Promise<AccountDeletionState> {
   await processDueAccountDeletionRequests();
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      planStatus: true,
-      membershipActiveUntil: true,
-      email: true,
-    },
-  });
-  if (!user) {
-    throw new AppError(404, "not_found", "Account not found.");
-  }
-
-  const existing = await prisma.accountDeletionRequest.findFirst({
-    where: {
-      userId,
-      status: { in: ["pending", "in_progress"] },
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      status: true,
-      force: true,
-      requestedAt: true,
-      executableAt: true,
-      startedAt: true,
-      completedAt: true,
-      cancelledAt: true,
-      blockedAt: true,
-    },
-  });
-  if (existing) {
-    return serializeState(user, existing);
-  }
-
-  const now = new Date();
-  const graceAt = force ? now : new Date(now.getTime() + getGraceDays() * 24 * 60 * 60 * 1000);
-  const membershipAccessEnd = resolveMembershipAccessEndDate(user);
-  const executableAt = graceAt.getTime() > membershipAccessEnd.getTime() ? graceAt : membershipAccessEnd;
-
-  const created = await prisma.accountDeletionRequest.create({
-    data: {
-      userId,
-      status: "pending",
-      reason: reason?.trim().length ? reason.trim() : null,
-      force,
-      requestedAt: now,
-      executableAt,
-      metadata: {
-        deletedIdentityHash: hashDeletedIdentity(user.email),
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        email: true,
       },
-    },
-    select: {
-      id: true,
-      status: true,
-      force: true,
-      requestedAt: true,
-      executableAt: true,
-      startedAt: true,
-      completedAt: true,
-      cancelledAt: true,
-      blockedAt: true,
-    },
-  });
+    });
+    if (!user) {
+      throw new AppError(404, "not_found", "Account not found.");
+    }
 
-  return serializeState(user, created);
+    const existing = await tx.accountDeletionRequest.findFirst({
+      where: {
+        userId,
+        status: { in: ["pending", "in_progress"] },
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        status: true,
+        force: true,
+        requestedAt: true,
+        executableAt: true,
+        startedAt: true,
+        completedAt: true,
+        cancelledAt: true,
+        blockedAt: true,
+      },
+    });
+    await suppressEmailForDeletion(tx, user.email);
+    if (existing) {
+      return serializeState(user, existing);
+    }
+
+    const now = new Date();
+    const graceAt = force ? now : new Date(now.getTime() + getGraceDays() * 24 * 60 * 60 * 1000);
+    const membershipAccessEnd = resolveMembershipAccessEndDate(user);
+    const executableAt = graceAt.getTime() > membershipAccessEnd.getTime() ? graceAt : membershipAccessEnd;
+
+    const created = await tx.accountDeletionRequest.create({
+      data: {
+        userId,
+        status: "pending",
+        reason: reason?.trim().length ? reason.trim() : null,
+        force,
+        requestedAt: now,
+        executableAt,
+        metadata: {
+          deletedIdentityHash: hashDeletedIdentity(user.email),
+        },
+      },
+      select: {
+        id: true,
+        status: true,
+        force: true,
+        requestedAt: true,
+        executableAt: true,
+        startedAt: true,
+        completedAt: true,
+        cancelledAt: true,
+        blockedAt: true,
+      },
+    });
+
+    return serializeState(user, created);
+  });
 }
 
 export async function cancelAccountDeletionRequest(userId: string): Promise<AccountDeletionState> {
@@ -652,6 +659,7 @@ export async function cancelAccountDeletionRequest(userId: string): Promise<Acco
 }
 
 function buildExportPayload(input: {
+  communicationPreferences: ReturnType<typeof serializeEmailPreference>;
   user: {
     id: string;
     email: string;
@@ -730,6 +738,7 @@ function buildExportPayload(input: {
 }) {
   return {
     generatedAt: new Date().toISOString(),
+    communicationPreferences: input.communicationPreferences,
     user: {
       id: input.user.id,
       email: input.user.email,
@@ -932,6 +941,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
   const expiresAt = new Date(now.getTime() + getExportTtlDays() * 24 * 60 * 60 * 1000);
   const downloadToken = randomBytes(24).toString("hex");
   const payload = buildExportPayload({
+    communicationPreferences: serializeEmailPreference(await ensureEmailPreference(user.email)),
     user,
     profile: user.profile,
     intakeDraft: user.intakeDraft,
