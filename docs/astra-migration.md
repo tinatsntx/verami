@@ -1,5 +1,127 @@
 # Astra migration and rollback
 
+## Current qualification policy (2026-09-10)
+
+The owner approved measured-value adoption with a **2x baseline cost ceiling**.
+Most workloads may retain GPT-5.2: historical canary and compatibility samples cost
+approximately 3.1x and 3.7x as much on Astra. These old samples are not matched
+qualification evidence. Retaining baseline is a valid decision; do not weaken gates.
+
+Concierge has been rolled back pending re-qualification. Render startup logs at
+2026-09-10 17:41:57 UTC confirmed every effective workload model as `gpt-5.2` on
+the canonical Verami API service (`srv-d38qgmmr433s73fp8t1g`). The Astra switch and
+optional paid startup probe are both disabled. No paired evaluation or provider probe
+was run during this implementation. The last recorded provider blocker was exhausted
+credits; current provider availability remains unverified and owner-controlled.
+
+Ship the common validation/telemetry repairs on baseline **before** measuring either
+arm. All ten active operations now emit validated-model, fallback, or error outcomes.
+Malformed extraction cannot return a raw-text object as success; photo enums/colors
+are validated before persistence. Calendar and photo provider operations are callable
+without authenticated routes or database writes. Chemistry validates its provider
+payload before sanitization and uses a strict schema with nullable optional modules.
+
+Requests use Standard processing (`service_tier=default`). Active operations have
+matched total output caps in both arms: concierge 1024; other member operations 4096.
+These caps include reasoning tokens. Astra uses low reasoning; baseline reasoning is
+unchanged. SDK retries remain disabled and the application owns at most two retries.
+
+Each `openai_attempt` receipt carries a generated invocation ID, attempt number,
+model, processing tier, outcome, available usage, and latency. Sum attempt costs once,
+including unsuccessful attempts. Unreported usage or an unsupported tier makes the
+total unknown; retain the known subtotal and **hold** the cost gate. Never substitute
+the final request receipt for a retry ledger or add reasoning tokens to output twice.
+
+### Offline preparation and paired runs
+
+Run from the repository root with Node 20/npm 10 after bootstrap and package builds:
+
+```powershell
+$env:OPENAI_API_KEY = '' # prevents accidental provider calls during offline work
+npx tsx scripts/astra_eval.ts --prepare
+npx tsc -p scripts/astra/tsconfig.json
+```
+
+Preparation writes an ignored manifest and 20 synthetic image fixtures under
+`test-results/astra`. The illustrations exercise plumbing and constrained attributes;
+they do not establish quality on real member photographs. No existing member data is
+accepted by this evaluator. The eight workloads contain ten operations (intake and
+calendar each have two), so a full run means 400 blind pairs / 800 workflow invocations,
+with at most 240 provider attempts per operation including retries.
+
+**Only after the owner restores provider access and a bounded synthetic provider probe
+succeeds**, load the already-approved key securely into the evaluation process and run:
+
+```powershell
+npx tsx scripts/astra_eval.ts --live --provider-access-confirmed --operation dashboard_concierge --baseline-model gpt-5.2
+```
+
+`--provider-access-confirmed` is an operator attestation, not a billing repair or
+authorization to replace credentials. Each run evaluates exactly one operation.
+`--max-invocations 1..80` can bound a diagnostic run; partial runs cannot qualify.
+The runner stops on unknown attempt usage/provider-access failures and persists its
+partial evidence. It never changes production environment variables or enables Astra.
+
+Tina is the named human reviewer. Inspect `blind-pairs.json`, then complete every
+choice (`A`, `B`, or `tie`), critical-finding boolean, and review timestamp in
+`review.json`. Keep `private-run.json`, which contains model identities and the hidden
+mapping, out of the blind review. The review digest binds the ratings to the recorded
+outputs. The result must never be populated with automatic or invented human ratings.
+
+```powershell
+npx tsx scripts/astra_eval.ts --report --run <directory-name-from-test-results-astra>
+```
+
+Qualification requires 40 pairs per operation: at least 95% validated provider success
+in each arm, p95 <= 5000 ms, total known provider cost per validated successful task
+<= 2x baseline, at least 24/40 Astra preferences (ties are not wins), and zero critical
+findings. Human review is mandatory. A scenario-clustered bootstrap interval describes
+uncertainty; this is a synthetic rollout signal, not proof of superiority or safety.
+Both intake operations and both calendar operations must pass their shared switch.
+
+### Release and observation
+
+Re-qualify concierge first, then prioritize intake, profile, explanations, openers,
+calendar, photos, and chemistry. Preserve RCFA consent, validity gating, private keys,
+neutral vectors, explicit preferences, audit events, and privacy export/delete behavior.
+Do not activate dormant compatibility/persona rerankers, change embeddings, or regenerate
+historical member profiles as part of this migration.
+
+Run lint/typecheck/test/build and isolated non-production DB verification. Direct pushes
+to main require an explicit `compat-eval` workflow dispatch, plus the local deterministic
+compatibility check. This regression does not qualify any active Astra workload.
+Verify the remote SHA, CI, deploy SHA, routing, HTTP health, and provider success separately.
+
+Independent qualified workloads may observe concurrently. Each requires >=24 hours and
+>=50 completed provider calls, with all attempts/failures tracked. At seven days, fewer
+than 50 calls means `HOLD_INSUFFICIENT_TRAFFIC` and restoring that workload's baseline.
+Safety or measured gate breaches require earlier rollback. Evaluate an operator's
+sanitized observation evidence using:
+
+```powershell
+npx tsx scripts/astra_eval.ts --observe test-results/astra/observation.json
+```
+
+Evidence fields are `startedAt`, `now` (ISO timestamps), `completedCalls`, `safetyBreach`,
+and `measurableGateBreach`. This command computes status only; it does not monitor,
+deploy, or roll back a service automatically. Gate evidence includes cost completeness;
+unknown costs cannot be certified as passing. Document every operation as qualified,
+retain-baseline, or hold with an explicit blocker. Billing-blocked evaluation and
+insufficient observation are not completed production migration.
+
+| Workload | Current model | Qualification status |
+| --- | --- | --- |
+| concierge | gpt-5.2 | Rolled back; provider access and paired human review pending |
+| intake (2 operations) | gpt-5.2 | Prepared; paid evaluation and human review pending |
+| profile | gpt-5.2 | Prepared; paid evaluation and human review pending |
+| explanations | gpt-5.2 | Prepared; paid evaluation and human review pending |
+| openers | gpt-5.2 | Prepared; paid evaluation and human review pending |
+| calendar (2 operations) | gpt-5.2 | Prepared; paid evaluation and human review pending |
+| photos | gpt-5.2 | Prepared; illustrative vision evidence only; human review pending |
+| chemistry | gpt-5.2 | Prepared; illustrative vision evidence only; human review pending |
+
+The historical notes below record earlier work; they do not override this policy.
+
 ## Release order
 
 1. Ship model-independent repairs on the existing model: omit sampling parameters,
@@ -43,7 +165,8 @@ Direct Astra assignments are also gated. If overriding a model directly with Ast
 first record its rollback model in the corresponding `*_BASELINE_MODEL` variable or
 `OPENAI_BASELINE_MODEL`. Prefer the overlay above: it retains existing overrides intact.
 
-Astra defaults to `low` reasoning and 4096 total output tokens (including reasoning).
+Astra defaults to `low` reasoning. Active operation caps above take precedence over
+the Astra-only default of 4096 total output tokens (including reasoning).
 Override with `OPENAI_ASTRA_REASONING_EFFORT` or the workload's `*_REASONING_EFFORT`.
 Supported efforts: low, medium, high, xhigh, max. `none` and `minimal` are rejected.
 `OPENAI_ASTRA_MAX_OUTPUT_TOKENS` accepts 512–16384; the reranker has its own

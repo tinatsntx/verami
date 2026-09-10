@@ -51,6 +51,13 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Astra offline evaluation tooling
+        env:
+          OPENAI_API_KEY: ''
+        run: |
+          npx tsc -p scripts/astra/tsconfig.json
+          npx tsx scripts/astra_eval.ts --prepare
+
       - name: Wait for Postgres
         run: |
           for i in {1..30}; do
