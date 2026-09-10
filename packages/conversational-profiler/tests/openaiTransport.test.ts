@@ -1,4 +1,9 @@
-import { assertOpenAIResponse, getOpenAIReceipt, runOpenAIRequest } from '../src/openaiTransport';
+import {
+  assertOpenAIResponse,
+  getOpenAIReceipt,
+  openAIErrorReason,
+  runOpenAIRequest,
+} from '../src/openaiTransport';
 
 describe('bounded OpenAI transport', () => {
   const originalEnv = process.env;
@@ -22,6 +27,40 @@ describe('bounded OpenAI transport', () => {
     await jest.runAllTimersAsync();
     await assertion;
     expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    { status: 429, code: 'insufficient_quota' },
+    { status: 429, error: { code: 'insufficient_quota' } },
+    { status: 429, type: 'insufficient_quota' },
+  ])('does not retry exhausted quota or expose provider error messages', async (error) => {
+    const request = jest.fn().mockRejectedValue({ ...error, message: 'private secret' });
+    await expect(runOpenAIRequest({ ...args, request })).rejects.toMatchObject(error);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(openAIErrorReason(error)).toBe('quota_exhausted');
+    expect(console.info).toHaveBeenCalledWith(
+      'openai_request',
+      expect.objectContaining({ reason: 'quota_exhausted', attempts: 1 }),
+    );
+    expect(JSON.stringify((console.info as jest.Mock).mock.calls)).not.toContain('private secret');
+  });
+
+  it('keeps ordinary and unknown 429 responses classified as rate limits', () => {
+    expect(openAIErrorReason({ status: 429, code: 'rate_limit_exceeded' })).toBe('rate_limited');
+    expect(openAIErrorReason({ status: 429 })).toBe('rate_limited');
+  });
+
+  it.each([
+    'credit_balance_exhausted',
+    'organization_spend_limit_exceeded',
+    'project_spend_limit_exceeded',
+    'organization_usage_limit_exceeded',
+  ])('reports the specific allowed billing category %s without retrying', async (code) => {
+    const error = { status: 429, code, type: 'insufficient_quota' };
+    const request = jest.fn().mockRejectedValue(error);
+    await expect(runOpenAIRequest({ ...args, request })).rejects.toMatchObject(error);
+    expect(openAIErrorReason(error)).toBe(code);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('aborts the underlying request and rejects at the total deadline', async () => {
@@ -89,7 +128,11 @@ describe('bounded OpenAI transport', () => {
       runOpenAIRequest({ ...args, request, validate: assertOpenAIResponse }),
     ).rejects.toMatchObject({ reason: 'incomplete' });
     expect(getOpenAIReceipt(response)?.usage?.outputTokens).toBe(240);
-    const failure = await runOpenAIRequest({ ...args, request, validate: assertOpenAIResponse }).catch((error) => error);
+    const failure = await runOpenAIRequest({
+      ...args,
+      request,
+      validate: assertOpenAIResponse,
+    }).catch((error) => error);
     expect(getOpenAIReceipt(failure)?.usage?.outputTokens).toBe(240);
     expect(console.info).toHaveBeenCalledWith(
       'openai_request',

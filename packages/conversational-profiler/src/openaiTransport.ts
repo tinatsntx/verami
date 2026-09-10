@@ -24,6 +24,12 @@ export class OpenAIRequestError extends Error {
 
 const receipts = new WeakMap<object, OpenAIReceipt>();
 const retryableStatuses = new Set([408, 409, 429, 500, 502, 503, 504]);
+const billingFailureCodes = new Set([
+  'credit_balance_exhausted',
+  'organization_spend_limit_exceeded',
+  'project_spend_limit_exceeded',
+  'organization_usage_limit_exceeded',
+]);
 
 function boundedInteger(
   value: string | undefined,
@@ -47,7 +53,15 @@ export function openAIErrorReason(error: unknown): string {
   if (item.name === 'AbortError' || item.name === 'APIUserAbortError') return 'aborted';
   if (item.status === 400) return 'invalid_request';
   if (item.status === 401 || item.status === 403) return 'provider_access';
-  if (item.status === 429) return 'rate_limited';
+  if (item.status === 429) {
+    // The SDK exposes provider codes at the top level; support nested error fixtures too.
+    const code = item.code ?? record(item.error).code;
+    if (billingFailureCodes.has(code)) return code;
+    const type = item.type ?? record(item.error).type;
+    return code === 'insufficient_quota' || type === 'insufficient_quota'
+      ? 'quota_exhausted'
+      : 'rate_limited';
+  }
   return 'provider_error';
 }
 
@@ -139,7 +153,9 @@ function retryDelay(error: unknown, attempt: number): number {
 function canRetry(error: unknown): boolean {
   if (error instanceof OpenAIRequestError) return false;
   const item = record(error);
-  if (openAIErrorReason(error) === 'aborted') return false;
+  const reason = openAIErrorReason(error);
+  if (['aborted', 'quota_exhausted'].includes(reason) || billingFailureCodes.has(reason))
+    return false;
   if (retryableStatuses.has(item.status)) return true;
   return (
     ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN'].includes(item.code) ||

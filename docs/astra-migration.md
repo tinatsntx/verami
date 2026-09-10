@@ -178,3 +178,11 @@ startup, including restarts. Production activation is verified separately from t
 source document: exact deploy SHA, healthy `/health/meta`, effective concierge model,
 successful provider probe, and passing CI are required. Setting
 `OPENAI_ASTRA_ENABLED=false` restores baseline routing.
+
+The first production activation on `356173f` confirmed Astra routing and healthy HTTP
+service, but its fixed provider probe received HTTP 429. Do not treat routing configuration
+as provider success. Transport diagnostics now distinguish `insufficient_quota` as
+`quota_exhausted` (not retried) from ordinary `rate_limited` errors. Only sanitized
+categories are logged, including distinct credit-balance and project/organization
+spend/usage-limit codes when supplied. Billing, spend limits, or replacement production credentials
+remain owner-controlled; never silently copy a locally provisioned key into production.
