@@ -15,6 +15,7 @@ import { RcfaStep } from "./routes/intake/RcfaStep";
 import { ChemistryStep } from "./routes/intake/ChemistryStep";
 import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
+import { NativeSignInPage } from "./routes/auth/NativeSignInPage";
 import { LoginPage } from "./routes/auth/LoginPage";
 import { DashboardLayout } from "./routes/dashboard/DashboardLayout";
 import { DashboardOverviewPage } from "./routes/dashboard/DashboardOverviewPage";
@@ -64,6 +65,7 @@ export function App() {
             <Route path="/launch-gate" element={<LaunchGatePage />} />
             <Route path="/not-live-here-yet" element={<LaunchGuardPage />} />
             <Route path="/waitlist" element={<WaitlistPage />} />
+            <Route path="/native/sign-in" element={<NativeSignInPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>

@@ -956,6 +956,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       : null,
   });
 
+  const nativeSessions = await prisma.nativeSession.findMany({ where: { userId }, select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } });
   const job = await prisma.accountDataExportJob.create({
     data: {
       userId,
@@ -963,7 +964,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       requestedAt: now,
       expiresAt,
       downloadToken,
-      payload: payload as any,
+      payload: { ...payload, nativeSessions } as any,
     },
     select: {
       id: true,

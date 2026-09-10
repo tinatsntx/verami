@@ -15,6 +15,7 @@ import { requireStepUpVerification } from "./middleware/requireStepUpVerificatio
 import { trackUserActivity } from "./middleware/trackUserActivity";
 import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
+import { nativeAuthRouter } from "./routes/nativeAuth";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
 import { router as onboarding } from "./routes/onboarding";
@@ -130,6 +131,10 @@ export function createApp(): Express {
     });
 
     const csrfExemptPaths = new Set<string>([
+      // Proof-bearing native endpoints do not use browser cookies.
+      "/v1/auth/native/exchange",
+      "/v1/auth/native/refresh",
+      "/v1/auth/native/logout",
       "/v1/email-preferences/unsubscribe",
       "/v1/launch/geo-check",
       "/v1/launch/waitlist",
@@ -198,6 +203,7 @@ export function createApp(): Express {
 
   app.use("/health", health);
   app.use("/healthz", health);
+  app.use("/v1/auth/native", nativeAuthRouter);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
   app.use("/onboarding", authGuard, trackActivity, launchGate, onboarding);

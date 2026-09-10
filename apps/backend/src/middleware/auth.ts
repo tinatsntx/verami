@@ -180,6 +180,13 @@ const verifyBearerToken = async (token: string, secrets: string[]): Promise<Auth
   if (!userId) {
     return null;
   }
+  if (typeof payload !== "string" && (payload.tokenUse === "native-access" || payload.nativeSessionId !== undefined)) {
+    if (process.env.NATIVE_AUTH_ENABLED !== "true" || payload.tokenUse !== "native-access" ||
+        typeof payload.nativeSessionId !== "string" || !UUID_PATTERN.test(payload.nativeSessionId) ||
+        payload.iss !== "verami" || payload.aud !== "verami-ios") return null;
+    const nativeSession = await prisma.nativeSession.findUnique({ where: { id: payload.nativeSessionId } });
+    if (!nativeSession || nativeSession.userId !== userId || nativeSession.revokedAt || nativeSession.expiresAt <= new Date()) return null;
+  }
   const normalizedEmail = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
   let resolvedRoles = roles ?? [];
   if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
