@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 /** Shared, bounded transport policy. Receipts never contain prompts or user data. */
 export type OpenAIUsage = {
   inputTokens: number;
@@ -11,6 +13,19 @@ export type OpenAIReceipt = {
   model: string;
   responseId: string | null;
   attempts: number;
+  latencyMs: number;
+  usage: OpenAIUsage | null;
+  attemptReceipts?: OpenAIAttemptReceipt[];
+};
+
+export type OpenAIAttemptReceipt = {
+  invocationId: string;
+  attempt: number;
+  model: string;
+  responseId: string | null;
+  serviceTier: string | null;
+  outcome: 'completed' | 'failed';
+  reason: string | null;
   latencyMs: number;
   usage: OpenAIUsage | null;
 };
@@ -126,7 +141,7 @@ function safeLabel(value: string): string {
 export function logOpenAIOutcome(
   tag: string,
   model: string,
-  source: 'model' | 'fallback',
+  source: 'model' | 'fallback' | 'error',
   reason: string | null,
 ): void {
   console.info('openai_workflow', {
@@ -171,10 +186,14 @@ export async function runOpenAIRequest<T extends object>(args: {
   timeoutMs?: number;
   /** Streaming cannot safely replay after emitting output. */
   retry?: boolean;
+  /** Requested processing tier, used only when the provider omits its actual tier. */
+  serviceTier?: string;
   validate?: (response: T) => void;
   request: (signal: AbortSignal) => Promise<T>;
 }): Promise<T> {
   const startedAt = Date.now();
+  const invocationId = randomUUID();
+  const attemptReceipts: OpenAIAttemptReceipt[] = [];
   const timeoutMs =
     args.timeoutMs ?? boundedInteger(process.env.OPENAI_REQUEST_TIMEOUT_MS, 12000, 1000, 120000);
   const controller = new AbortController();
@@ -199,8 +218,31 @@ export async function runOpenAIRequest<T extends object>(args: {
     for (;;) {
       if (controller.signal.aborted) throw controller.signal.reason;
       attempts += 1;
+      const attemptStartedAt = Date.now();
+      let attemptResponse: T | undefined;
+      const finishAttempt = (error?: unknown) => {
+        const response = attemptResponse ?? record(error).response ?? error;
+        const entry: OpenAIAttemptReceipt = {
+          invocationId,
+          attempt: attempts,
+          model: safeLabel(record(response).model ?? args.model),
+          responseId:
+            typeof record(response).id === 'string' ? safeLabel(record(response).id) : null,
+          serviceTier:
+            typeof record(response).service_tier === 'string'
+              ? safeLabel(record(response).service_tier)
+              : (args.serviceTier ?? null),
+          outcome: error === undefined ? 'completed' : 'failed',
+          reason: error === undefined ? null : openAIErrorReason(error),
+          latencyMs: Date.now() - attemptStartedAt,
+          usage: openAIUsage(response),
+        };
+        attemptReceipts.push(entry);
+        console.info('openai_attempt', { tag: safeLabel(args.tag), ...entry });
+      };
       try {
         const response = await Promise.race([args.request(controller.signal), aborted]);
+        attemptResponse = response;
         if (controller.signal.aborted) throw controller.signal.reason;
         const receipt = {
           model: record(response).model ?? args.model,
@@ -208,12 +250,15 @@ export async function runOpenAIRequest<T extends object>(args: {
           attempts,
           latencyMs: Date.now() - startedAt,
           usage: openAIUsage(response),
+          attemptReceipts,
         };
         receipts.set(response, receipt);
         lastReceipt = receipt;
         lastUsage = receipt.usage;
         args.validate?.(response);
+        finishAttempt();
         console.info('openai_request', {
+          invocationId,
           tag: safeLabel(args.tag),
           model: safeLabel(receipt.model),
           outcome: 'completed',
@@ -223,6 +268,7 @@ export async function runOpenAIRequest<T extends object>(args: {
         });
         return response;
       } catch (error) {
+        finishAttempt(controller.signal.aborted ? controller.signal.reason : error);
         if (controller.signal.aborted) throw controller.signal.reason;
         if (attempts > maxRetries || !canRetry(error)) throw error;
         const delay = retryDelay(error, attempts - 1);
@@ -243,18 +289,17 @@ export async function runOpenAIRequest<T extends object>(args: {
     }
   } catch (error) {
     if (error && typeof error === 'object') {
-      receipts.set(
-        error,
-        lastReceipt ?? {
-          model: args.model,
-          responseId: null,
-          attempts,
-          latencyMs: Date.now() - startedAt,
-          usage: null,
-        },
-      );
+      receipts.set(error, {
+        model: args.model,
+        responseId: lastReceipt?.responseId ?? null,
+        attempts,
+        latencyMs: Date.now() - startedAt,
+        usage: lastReceipt?.usage ?? null,
+        attemptReceipts,
+      });
     }
     console.info('openai_request', {
+      invocationId,
       tag: safeLabel(args.tag),
       model: safeLabel(args.model),
       outcome: 'failed',

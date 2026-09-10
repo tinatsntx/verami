@@ -1,4 +1,4 @@
-import type { OpenAIReceipt, OpenAIUsage } from './openaiTransport';
+import type { OpenAIAttemptReceipt, OpenAIReceipt, OpenAIUsage } from './openaiTransport';
 
 // Standard short-context USD / million tokens. Estimates, not provider billing receipts.
 // Source checked 2026-09-09: https://developers.openai.com/api/docs/pricing
@@ -36,6 +36,33 @@ export function estimateOpenAIResponseCost(
 }
 
 export function estimateOpenAIWorkflowCost(receipt: OpenAIReceipt | null): number | null {
+  if (receipt?.attemptReceipts) {
+    if (receipt.attemptReceipts.length !== receipt.attempts) return null;
+    return estimateOpenAIAttemptsCost(receipt.attemptReceipts).totalUsd;
+  }
   // Failed/retried attempts may have unreported billable tokens. Do not pretend they cost zero.
   return receipt?.attempts === 1 ? estimateOpenAIResponseCost(receipt.model, receipt.usage) : null;
+}
+
+/** Missing usage/tier is unknown, including failures and requests canceled in flight. */
+export function estimateOpenAIAttemptsCost(attempts: readonly OpenAIAttemptReceipt[]): {
+  knownSubtotalUsd: number;
+  unknownAttempts: number;
+  totalUsd: number | null;
+} {
+  let knownSubtotalUsd = 0;
+  let unknownAttempts = 0;
+  const seen = new Set<string>();
+  for (const attempt of attempts) {
+    const key = `${attempt.invocationId}:${attempt.attempt}`;
+    if (seen.has(key)) throw new Error('Duplicate OpenAI attempt receipt');
+    seen.add(key);
+    const cost =
+      attempt.serviceTier === 'default'
+        ? estimateOpenAIResponseCost(attempt.model, attempt.usage)
+        : null;
+    if (cost === null) unknownAttempts += 1;
+    else knownSubtotalUsd += cost;
+  }
+  return { knownSubtotalUsd, unknownAttempts, totalUsd: unknownAttempts ? null : knownSubtotalUsd };
 }

@@ -55,6 +55,13 @@ const TAG_WORKLOAD: Record<string, OpenAIWorkload> = {
   why_this_could_work: 'explanations',
 };
 
+/** Matched, model-independent limits for the active member-product operations. */
+export function openAIOperationOutputBudget(tag: string): number | undefined {
+  if (tag === 'dashboard_concierge') return 1024;
+  const workload = TAG_WORKLOAD[tag];
+  return workload && !['compatibility', 'rerank'].includes(workload) ? 4096 : undefined;
+}
+
 export function openAIReasoning(
   model: string,
   tag: string,

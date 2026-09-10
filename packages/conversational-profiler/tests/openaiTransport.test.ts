@@ -27,6 +27,30 @@ describe('bounded OpenAI transport', () => {
     await jest.runAllTimersAsync();
     await assertion;
     expect(request).toHaveBeenCalledTimes(3);
+    const entries = (console.info as jest.Mock).mock.calls
+      .filter(([name]) => name === 'openai_attempt')
+      .map(([, entry]) => entry);
+    expect(entries.map((entry) => entry.attempt)).toEqual([1, 2, 3]);
+    expect(new Set(entries.map((entry) => entry.invocationId)).size).toBe(1);
+    expect(entries.every((entry) => entry.usage === null)).toBe(true);
+  });
+
+  it('preserves a failed attempt alongside the successful retry without inventing usage', async () => {
+    const response = { output_text: 'ready', usage: { input_tokens: 10, output_tokens: 5 } };
+    const request = jest
+      .fn()
+      .mockRejectedValueOnce({ status: 503 })
+      .mockResolvedValueOnce(response);
+    const result = runOpenAIRequest({ ...args, serviceTier: 'default', request });
+    await jest.runAllTimersAsync();
+    const receipt = getOpenAIReceipt(await result);
+    expect(receipt?.attemptReceipts).toHaveLength(2);
+    expect(receipt?.attemptReceipts?.[0]).toMatchObject({ outcome: 'failed', usage: null });
+    expect(receipt?.attemptReceipts?.[1]).toMatchObject({
+      outcome: 'completed',
+      serviceTier: 'default',
+      usage: { inputTokens: 10 },
+    });
   });
 
   it.each([
@@ -85,6 +109,9 @@ describe('bounded OpenAI transport', () => {
       runOpenAIRequest({ ...args, signal: controller.signal, request }),
     ).rejects.toMatchObject({ reason: 'aborted' });
     expect(request).not.toHaveBeenCalled();
+    expect(
+      (console.info as jest.Mock).mock.calls.filter(([name]) => name === 'openai_attempt'),
+    ).toHaveLength(0);
   });
 
   it('cancels retry backoff without leaving timers or starting another request', async () => {
@@ -134,6 +161,11 @@ describe('bounded OpenAI transport', () => {
       validate: assertOpenAIResponse,
     }).catch((error) => error);
     expect(getOpenAIReceipt(failure)?.usage?.outputTokens).toBe(240);
+    expect(getOpenAIReceipt(failure)?.attemptReceipts?.[0]).toMatchObject({
+      outcome: 'failed',
+      reason: 'incomplete',
+      usage: { outputTokens: 240 },
+    });
     expect(console.info).toHaveBeenCalledWith(
       'openai_request',
       expect.objectContaining({ outcome: 'failed', outputTokens: 240 }),

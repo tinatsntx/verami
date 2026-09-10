@@ -1,4 +1,8 @@
-import { openAIReasoning, openAIOutputBudget } from '@duet/conversational-profiler';
+import {
+  openAIReasoning,
+  openAIOutputBudget,
+  openAIOperationOutputBudget,
+} from '@duet/conversational-profiler';
 import OpenAI from 'openai';
 import {
   assertOpenAIResponse,
@@ -87,7 +91,11 @@ function requestBody(args: CreateResponseArgs) {
     model: args.model,
     input: args.input as any,
     instructions: args.instructions ?? undefined,
-    max_output_tokens: args.maxOutputTokens ?? openAIOutputBudget(args.model),
+    max_output_tokens:
+      args.maxOutputTokens ??
+      openAIOperationOutputBudget(args.tag) ??
+      openAIOutputBudget(args.model),
+    service_tier: 'default',
     reasoning: openAIReasoning(args.model, args.tag),
     store: false,
     tools: args.tools as any,
@@ -112,6 +120,7 @@ export async function createResponse(args: CreateResponseArgs): Promise<any> {
   if (!client) throw new Error('OPENAI_API_KEY is not set.');
   return runOpenAIRequest({
     ...args,
+    serviceTier: 'default',
     validate: (response) => assertOpenAIResponse(response, Boolean(args.jsonSchema)),
     request: (signal) => client.responses.create(requestBody(args) as any, { signal }),
   });
@@ -129,6 +138,7 @@ export async function streamResponse(
   let textBuffer = '';
   const response = await runOpenAIRequest({
     ...args,
+    serviceTier: 'default',
     retry: false,
     validate: (result) => assertOpenAIResponse(result),
     request: async (signal) => {

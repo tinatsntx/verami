@@ -127,6 +127,7 @@ describe('openaiClient', () => {
         {
           model: 'test-model',
           input: args.input,
+          service_tier: 'default',
           max_output_tokens: undefined,
           reasoning: undefined,
           store: false,

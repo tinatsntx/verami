@@ -32,11 +32,13 @@ export async function createJsonResponse(args: CreateJsonResponseArgs): Promise<
   const client = getOpenAIClient();
   return runOpenAIRequest({
     ...args,
+    serviceTier: 'default',
     validate: (response) => assertOpenAIResponse(response, true),
     request: (signal) =>
       client.responses.create(
         {
           model: args.model,
+          service_tier: 'default',
           input: args.input,
           max_output_tokens: args.maxOutputTokens ?? openAIOutputBudget(args.model),
           reasoning: openAIReasoning(args.model, args.tag),
