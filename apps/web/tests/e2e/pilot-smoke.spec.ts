@@ -8,6 +8,8 @@ test.describe("Pilot intake smoke", () => {
     const userId = "user-pilot-1";
     let phoneVerified = false;
     let intakeSubmitted = false;
+    let releaseDraft: () => void = () => undefined;
+    const draftReady = new Promise<void>((resolve) => { releaseDraft = resolve; });
     await mockAuthenticatedUser(page, {
       userId,
       email: "pilot@example.com",
@@ -58,8 +60,9 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await context.route(apiPath("/v1/intake/draft(?:\\?.*)?"), (route) => {
+    await context.route(apiPath("/v1/intake/draft(?:\\?.*)?"), async (route) => {
       if (fulfillPreflight(route)) return;
+      await draftReady;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
@@ -225,10 +228,16 @@ test.describe("Pilot intake smoke", () => {
     await page.waitForResponse("**/api/auth/session");
     await expect(page.getByRole("heading", { name: "You’re in the Texas beta." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+    const draftRequest = page.waitForRequest(apiPath("/v1/intake/draft(?:\\?.*)?"));
     await page.goto("/intake/account");
     await expect(page.getByRole("heading", { name: "Verify your contact info" })).toBeVisible();
+    await draftRequest;
+    const phoneInput = page.getByRole("textbox", { name: /Phone number/i });
+    await expect(phoneInput).toBeDisabled();
+    releaseDraft();
+    await expect(phoneInput).toBeEnabled();
 
-    await page.getByRole("textbox", { name: /Phone number/i }).fill("2125551010");
+    await phoneInput.fill("2125551010");
     await page.getByLabel("I consent to Verami sending one-time passcodes to verify this phone number.").check();
     await page.getByRole("button", { name: "Send code" }).click();
 

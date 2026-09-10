@@ -601,7 +601,7 @@ export function AccountStep() {
         </div>
 
         <form className="space-y-8" onSubmit={handleSubmit}>
-          <fieldset className="space-y-4">
+          <fieldset className="space-y-4" disabled={loadingDraft}>
             <legend className="text-lg font-semibold text-slate-900">Email address</legend>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <label htmlFor="email" className="block text-sm font-medium text-slate-700">
@@ -643,7 +643,7 @@ export function AccountStep() {
             </div>
           </fieldset>
 
-          <fieldset className="space-y-4">
+          <fieldset className="space-y-4" disabled={loadingDraft}>
             <legend className="text-lg font-semibold text-slate-900">Phone number</legend>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm text-slate-600">

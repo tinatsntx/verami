@@ -181,8 +181,10 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         }
 
         if (!saved) {
-          setDraft(emptyAccountDraft);
           authenticatedDraftReadyKeyRef.current = authenticatedDraftKey;
+          // A late empty response must render the ready state even when the
+          // initial empty draft and auth-loading state have not changed.
+          setDraft({ ...emptyAccountDraft });
           return;
         }
 
