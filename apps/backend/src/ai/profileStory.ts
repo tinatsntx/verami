@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import type { IntakeSubmitInput } from '../schemas/intake';
 import { PROFILE_STORY_PROMPT } from './intakePrompts';
 import { shouldUseStub } from './openai';
@@ -40,11 +41,7 @@ export const generateProfileStory: GenerateProfileStory = async ({ intake }) => 
     return generateProfileStoryStub({ intake });
   }
 
-  const model =
-    process.env.OPENAI_PROFILE_MODEL?.trim() ||
-    process.env.OPENAI_MODEL?.trim() ||
-    process.env.OPENAI_COMPAT_MODEL?.trim() ||
-    'gpt-5.2';
+  const model = resolveOpenAIModel("profile");
 
   try {
     const resp = await createResponse({

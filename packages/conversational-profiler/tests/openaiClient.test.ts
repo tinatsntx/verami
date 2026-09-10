@@ -128,6 +128,8 @@ describe('openaiClient', () => {
           model: 'test-model',
           input: args.input,
           max_output_tokens: undefined,
+          reasoning: undefined,
+          store: false,
           text: {
             format: {
               type: 'json_schema',

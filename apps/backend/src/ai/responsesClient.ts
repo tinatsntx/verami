@@ -1,3 +1,4 @@
+import { openAIReasoning, openAIOutputBudget } from '@duet/conversational-profiler';
 import OpenAI from 'openai';
 import {
   assertOpenAIResponse,
@@ -86,7 +87,9 @@ function requestBody(args: CreateResponseArgs) {
     model: args.model,
     input: args.input as any,
     instructions: args.instructions ?? undefined,
-    max_output_tokens: args.maxOutputTokens,
+    max_output_tokens: args.maxOutputTokens ?? openAIOutputBudget(args.model),
+    reasoning: openAIReasoning(args.model, args.tag),
+    store: false,
     tools: args.tools as any,
     tool_choice: args.toolChoice as any,
     user: args.user,

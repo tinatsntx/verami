@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import { z } from 'zod';
 
 import { shouldUseStub } from '../ai/openai';
@@ -215,6 +216,7 @@ export async function generateDashboardConciergeReply(
   input: GenerateDashboardConciergeReplyInput,
 ): Promise<DashboardConciergeReply> {
   const startedAt = Date.now();
+  const model = resolveOpenAIModel("concierge");
   if (shouldUseStub()) {
     return {
       ...buildStubResponse(input.mode, input.text),
@@ -249,7 +251,7 @@ export async function generateDashboardConciergeReply(
   try {
     const completion = await createResponse({
       tag: 'dashboard_concierge',
-      model: process.env.OPENAI_MODEL?.trim() || 'gpt-5.2',
+      model: model,
       timeoutMs,
       jsonSchema: {
         name: 'dashboard_concierge',
@@ -277,7 +279,7 @@ export async function generateDashboardConciergeReply(
       if (!suggestions.length) {
         logOpenAIOutcome(
           'dashboard_concierge',
-          process.env.OPENAI_MODEL || 'gpt-5.2',
+          model,
           'fallback',
           'missing_suggestions',
         );
@@ -287,7 +289,7 @@ export async function generateDashboardConciergeReply(
           latencyMs: Date.now() - startedAt,
         };
       }
-      logOpenAIOutcome('dashboard_concierge', process.env.OPENAI_MODEL || 'gpt-5.2', 'model', null);
+      logOpenAIOutcome('dashboard_concierge', model, 'model', null);
       return {
         assistantText: response.assistantText,
         suggestions: suggestions.slice(0, 3),
@@ -297,7 +299,7 @@ export async function generateDashboardConciergeReply(
       };
     }
 
-    logOpenAIOutcome('dashboard_concierge', process.env.OPENAI_MODEL || 'gpt-5.2', 'model', null);
+    logOpenAIOutcome('dashboard_concierge', model, 'model', null);
     return {
       assistantText: response.assistantText,
       suggestions: response.suggestions,
@@ -309,7 +311,7 @@ export async function generateDashboardConciergeReply(
     const reason = openAIErrorReason(error);
     logOpenAIOutcome(
       'dashboard_concierge',
-      process.env.OPENAI_MODEL || 'gpt-5.2',
+      model,
       'fallback',
       reason,
     );

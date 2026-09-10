@@ -1,4 +1,4 @@
-import { DEFAULTS } from "../config/defaults";
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import {
   createResponse,
   getOpenAIClient,
@@ -7,12 +7,6 @@ import {
   shouldUseStub as shouldUseStubCheck,
   toResponseInput,
 } from "./responsesClient";
-
-const MODEL =
-  process.env.OPENAI_MODEL?.trim() ||
-  DEFAULTS.openAIModel ||
-  DEFAULTS.openAiModel ||
-  "gpt-5.2";
 
 export const openai = getOpenAIClient();
 export const shouldUseStub = shouldUseStubCheck;
@@ -225,7 +219,7 @@ export async function conciergeChat(
   try {
     const response = await createResponse({
       tag: "concierge_chat",
-      model: MODEL,
+      model: resolveOpenAIModel("intake"),
       input: toResponseInput(toInputMessages(messages, options?.memo)),
     });
     const content = getResponseOutputText(response);
@@ -258,7 +252,7 @@ export async function extractSnapshotFromTranscript(transcript: string) {
   try {
     const response = await createResponse({
       tag: "extract_snapshot",
-      model: MODEL,
+      model: resolveOpenAIModel("intake"),
       jsonSchema: {
         name: "intake_snapshot",
         schema: SNAPSHOT_SCHEMA as unknown as Record<string, unknown>,
@@ -311,7 +305,7 @@ export async function firstMessageOpeners(youName: string, themName: string, bri
   try {
     const response = await createResponse({
       tag: "first_message_openers",
-      model: MODEL,
+      model: resolveOpenAIModel("openers"),
       jsonSchema: {
         name: "first_message_openers",
         schema: OPENERS_SCHEMA as unknown as Record<string, unknown>,
@@ -353,7 +347,7 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
   try {
     const response = await createResponse({
       tag: "draft_intro_plan",
-      model: MODEL,
+      model: resolveOpenAIModel("calendar"),
       jsonSchema: {
         name: "intro_plan",
         schema: INTRO_PLAN_SCHEMA as unknown as Record<string, unknown>,
@@ -399,7 +393,7 @@ export async function whyThisCouldWork(you: any, them: any) {
   try {
     const response = await createResponse({
       tag: "why_this_could_work",
-      model: MODEL,
+      model: resolveOpenAIModel("explanations"),
       input: toResponseInput([
         {
           role: "system",

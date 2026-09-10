@@ -1,9 +1,9 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import { createHash } from "crypto";
 
 import sharp from "sharp";
 import { z } from "zod";
 
-import { DEFAULTS } from "../config/defaults";
 import { createResponse, parseResponseJson, shouldUseStub } from "../ai/responsesClient";
 import { downloadProfilePhotoBytes, normalizeProfilePhotoStorageKey } from "./profilePhotoStorage";
 
@@ -339,11 +339,7 @@ function resolveChemistryV2Provider(): "auto" | "openai" | "stub" {
 }
 
 function resolveChemistryV2Model(): string {
-  const configured = process.env.CHEMISTRY_V2_MODEL?.trim();
-  if (configured?.length) {
-    return configured;
-  }
-  return process.env.OPENAI_MODEL?.trim() || DEFAULTS.openAIModel || DEFAULTS.openAiModel || "gpt-5.2";
+  return resolveOpenAIModel("chemistry");
 }
 
 function chemistryV2ProviderMaxImages(): number {

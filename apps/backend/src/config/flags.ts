@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 const truthyValues = new Set(['1', 'true', 'yes', 'on']);
 const falsyValues = new Set(['0', 'false', 'no', 'off']);
 
@@ -43,7 +44,7 @@ export function getRerankTopK(): number {
 }
 
 export function getRerankModel(): string {
-  return getStr('RERANK_MODEL', 'gpt-5.2');
+  return resolveOpenAIModel("rerank");
 }
 
 export function getEmbeddingsModel(): string {

@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "./openaiModels";
 import { createJsonResponse, getResponseOutputText } from "./openaiClient";
 
 export type RelationshipStatus =
@@ -309,10 +310,7 @@ Return a single JSON object with this shape (no extra commentary):
 async function callLLM(
   messages: { role: "system" | "user" | "assistant"; content: string }[]
 ): Promise<string> {
-  const model =
-    process.env.OPENAI_MODEL?.trim() ||
-    process.env.OPENAI_COMPAT_MODEL?.trim() ||
-    "gpt-5.2";
+  const model = resolveOpenAIModel("compatibility");
 
   const resp = await createJsonResponse({
     tag: "compatibility_llm",

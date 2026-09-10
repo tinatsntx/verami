@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import { Router } from "express";
 import { prisma } from "../db/prisma";
 import crypto from "crypto";
@@ -448,7 +449,7 @@ router.post("/suggest", async (req, res) => {
       if (!process.env.OPENAI_API_KEY) return [];
       const resp = await createResponse({
         tag: "calendar_suggest",
-        model: process.env.OPENAI_MODEL || "gpt-5.2",
+        model: resolveOpenAIModel("calendar"),
         jsonSchema: {
           name: "calendar_suggestions",
           schema: {

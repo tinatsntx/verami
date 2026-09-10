@@ -1,3 +1,4 @@
+import { openAIReasoning, openAIOutputBudget } from './openaiModels';
 import OpenAI from 'openai';
 import { assertOpenAIResponse, responseOutputText, runOpenAIRequest } from './openaiTransport';
 
@@ -37,7 +38,9 @@ export async function createJsonResponse(args: CreateJsonResponseArgs): Promise<
         {
           model: args.model,
           input: args.input,
-          max_output_tokens: args.maxOutputTokens,
+          max_output_tokens: args.maxOutputTokens ?? openAIOutputBudget(args.model),
+          reasoning: openAIReasoning(args.model, args.tag),
+          store: false,
           text: {
             format: {
               type: 'json_schema',

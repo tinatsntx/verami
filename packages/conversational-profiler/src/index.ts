@@ -1,5 +1,6 @@
 export * from './types';
 export * from './openaiTransport';
+export * from './openaiModels';
 export * from './profileState';
 export * from './questionBank';
 export * from './informationGain';

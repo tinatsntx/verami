@@ -1,3 +1,4 @@
+import { resolveOpenAIModel } from "@duet/conversational-profiler";
 import { Router, type RequestHandler } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
@@ -51,7 +52,7 @@ router.post("/analyze-url", photoAnalyzeLimiter, validate(photoAnalyzeSchema), a
   try {
     const resp = await createResponse({
       tag: "photo_analyze",
-      model: process.env.OPENAI_MODEL || "gpt-5.2",
+      model: resolveOpenAIModel("photos"),
       jsonSchema: {
         name: "photo_tags",
         schema: {
