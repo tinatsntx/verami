@@ -882,7 +882,6 @@ async function generateOpenAIChemistryInsights(input: {
       schema: chemistryProviderOutputSchema,
       strict: true,
     },
-    temperature: 0.1,
     metadata: {
       feature: "chemistry_v2",
       provider: OPENAI_PROVIDER_NAME,

@@ -52,7 +52,6 @@ router.post("/analyze-url", photoAnalyzeLimiter, validate(photoAnalyzeSchema), a
     const resp = await createResponse({
       tag: "photo_analyze",
       model: process.env.OPENAI_MODEL || "gpt-5.2",
-      temperature: 0,
       jsonSchema: {
         name: "photo_tags",
         schema: {

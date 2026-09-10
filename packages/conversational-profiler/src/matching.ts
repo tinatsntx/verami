@@ -317,7 +317,6 @@ async function callLLM(
   const resp = await createJsonResponse({
     tag: "compatibility_llm",
     model,
-    temperature: 0,
     schemaName: "compatibility_result",
     schema: {
       type: "object",

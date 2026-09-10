@@ -226,7 +226,6 @@ export async function conciergeChat(
     const response = await createResponse({
       tag: "concierge_chat",
       model: MODEL,
-      temperature: 0.4,
       input: toResponseInput(toInputMessages(messages, options?.memo)),
     });
     const content = getResponseOutputText(response);
@@ -260,7 +259,6 @@ export async function extractSnapshotFromTranscript(transcript: string) {
     const response = await createResponse({
       tag: "extract_snapshot",
       model: MODEL,
-      temperature: 0,
       jsonSchema: {
         name: "intake_snapshot",
         schema: SNAPSHOT_SCHEMA as unknown as Record<string, unknown>,
@@ -314,7 +312,6 @@ export async function firstMessageOpeners(youName: string, themName: string, bri
     const response = await createResponse({
       tag: "first_message_openers",
       model: MODEL,
-      temperature: 0.7,
       jsonSchema: {
         name: "first_message_openers",
         schema: OPENERS_SCHEMA as unknown as Record<string, unknown>,
@@ -357,7 +354,6 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
     const response = await createResponse({
       tag: "draft_intro_plan",
       model: MODEL,
-      temperature: 0.6,
       jsonSchema: {
         name: "intro_plan",
         schema: INTRO_PLAN_SCHEMA as unknown as Record<string, unknown>,
@@ -404,7 +400,6 @@ export async function whyThisCouldWork(you: any, them: any) {
     const response = await createResponse({
       tag: "why_this_could_work",
       model: MODEL,
-      temperature: 0.5,
       input: toResponseInput([
         {
           role: "system",

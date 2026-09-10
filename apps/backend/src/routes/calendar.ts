@@ -449,7 +449,6 @@ router.post("/suggest", async (req, res) => {
       const resp = await createResponse({
         tag: "calendar_suggest",
         model: process.env.OPENAI_MODEL || "gpt-5.2",
-        temperature: 0,
         jsonSchema: {
           name: "calendar_suggestions",
           schema: {

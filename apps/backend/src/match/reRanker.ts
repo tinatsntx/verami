@@ -1,7 +1,17 @@
-import { buildPersonaPrompt, formatRerankInstruction } from "../ai/matchmakerPersona";
-import { createResponse, getOpenAIClient, parseResponseJson, toResponseInput } from "../ai/responsesClient";
-import { getMaxExplanationTokens, getRerankModel, getRerankTopK } from "../config/flags";
-import type { MatchAnalysis, MatchContext } from "./matchingEngine";
+import { buildPersonaPrompt, formatRerankInstruction } from '../ai/matchmakerPersona';
+import {
+  createResponse,
+  getOpenAIClient,
+  parseResponseJson,
+  toResponseInput,
+} from '../ai/responsesClient';
+import {
+  getMaxExplanationTokens,
+  getRerankMaxOutputTokens,
+  getRerankModel,
+  getRerankTopK,
+} from '../config/flags';
+import type { MatchAnalysis, MatchContext } from './matchingEngine';
 
 export type PersonaRerankItem = {
   id: string;
@@ -30,13 +40,13 @@ function clampScore(value: number): number {
 function sanitizeStringList(value: unknown, limit = 4): string[] {
   if (!Array.isArray(value)) return [];
   const deduped = value
-    .filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+    .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
     .map((entry) => entry.trim());
   return Array.from(new Set(deduped)).slice(0, limit);
 }
 
 function trimText(value: string | null | undefined, limit = 280): string | undefined {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
   return trimmed.length <= limit ? trimmed : `${trimmed.slice(0, limit - 1)}…`;
@@ -61,7 +71,7 @@ function toCandidatePayload(analysis: MatchAnalysis) {
   }
 
   const breakdown = analysis.breakdown;
-  if (typeof breakdown.distanceKm === "number") {
+  if (typeof breakdown.distanceKm === 'number') {
     payload.distanceKm = Math.round(breakdown.distanceKm * 10) / 10;
   }
   payload.deterministicBreakdown = {
@@ -75,7 +85,7 @@ function toCandidatePayload(analysis: MatchAnalysis) {
     const lifestyle = analysis.candidate.lifestyle;
     (Object.keys(lifestyle) as Array<keyof typeof lifestyle>).forEach((key) => {
       const value = lifestyle[key];
-      if (typeof value === "string" && value !== "open") {
+      if (typeof value === 'string' && value !== 'open') {
         filtered[key] = value;
       }
     });
@@ -119,7 +129,7 @@ function toSeekerPayload(context: MatchContext) {
     payload.lifestyle = context.lifestyle;
   }
 
-  if (typeof context.maxDistanceKm === "number") {
+  if (typeof context.maxDistanceKm === 'number') {
     payload.maxDistanceKm = context.maxDistanceKm;
   }
 
@@ -128,19 +138,19 @@ function toSeekerPayload(context: MatchContext) {
 
 function extractJson(content: string): PersonaRerankResult | null {
   const trimmed = content.trim();
-  const withoutFence = trimmed.replace(/^```json\s*/i, "").replace(/```$/i, "");
+  const withoutFence = trimmed.replace(/^```json\s*/i, '').replace(/```$/i, '');
 
   try {
     const parsed = JSON.parse(withoutFence);
-    if (!parsed || typeof parsed !== "object") {
+    if (!parsed || typeof parsed !== 'object') {
       return null;
     }
 
     const rawItems = Array.isArray((parsed as any).items) ? (parsed as any).items : [];
     const items: PersonaRerankItem[] = rawItems
       .map((item: any) => {
-        const id = typeof item.id === "string" ? item.id : "";
-        const score = Number.parseFloat(String(item.score ?? "0"));
+        const id = typeof item.id === 'string' ? item.id : '';
+        const score = Number.parseFloat(String(item.score ?? '0'));
         return {
           id,
           score: clampScore(score),
@@ -150,19 +160,23 @@ function extractJson(content: string): PersonaRerankResult | null {
       })
       .filter((item: PersonaRerankItem) => item.id.length > 0);
 
-    const narrative = typeof (parsed as any).narrative === "string" ? (parsed as any).narrative.trim() : undefined;
+    const narrative =
+      typeof (parsed as any).narrative === 'string' ? (parsed as any).narrative.trim() : undefined;
 
     return {
       items,
       narrative: narrative && narrative.length > 0 ? narrative : undefined,
     };
   } catch (error) {
-    console.warn("persona_rerank_parse_failed", error);
+    console.warn('persona_rerank_parse_failed', error);
     return null;
   }
 }
 
-export async function reRankWithPersona({ seeker, analyses }: PersonaRerankInput): Promise<PersonaRerankResult | null> {
+export async function reRankWithPersona({
+  seeker,
+  analyses,
+}: PersonaRerankInput): Promise<PersonaRerankResult | null> {
   if (!getOpenAIClient()) {
     return null;
   }
@@ -179,56 +193,55 @@ export async function reRankWithPersona({ seeker, analyses }: PersonaRerankInput
 
   try {
     const response = await createResponse({
-      tag: "persona_rerank",
+      tag: 'persona_rerank',
       model: getRerankModel(),
-      temperature: 0.2,
-      maxOutputTokens: getMaxExplanationTokens(),
+      maxOutputTokens: getRerankMaxOutputTokens(),
       jsonSchema: {
-        name: "persona_rerank",
+        name: 'persona_rerank',
         schema: {
-          type: "object",
+          type: 'object',
           additionalProperties: false,
-          required: ["items"],
+          required: ['items', 'narrative'],
           properties: {
             items: {
-              type: "array",
+              type: 'array',
               items: {
-                type: "object",
+                type: 'object',
                 additionalProperties: false,
-                required: ["id", "score"],
+                required: ['id', 'score', 'reasons', 'conflicts'],
                 properties: {
-                  id: { type: "string" },
-                  score: { type: "number" },
-                  reasons: { type: "array", items: { type: "string" } },
-                  conflicts: { type: "array", items: { type: "string" } },
+                  id: { type: 'string' },
+                  score: { type: 'number' },
+                  reasons: { type: 'array', items: { type: 'string' } },
+                  conflicts: { type: 'array', items: { type: 'string' } },
                 },
               },
             },
-            narrative: { type: "string" },
+            narrative: { type: ['string', 'null'] },
           },
         },
       },
       input: toResponseInput([
         {
-          role: "system",
+          role: 'system',
           content: buildPersonaPrompt(seeker.context),
         },
         {
-          role: "user",
-          content: `${formatRerankInstruction()}\n\nPAYLOAD:\n${JSON.stringify(payload)}`,
+          role: 'user',
+          content: `${formatRerankInstruction()} Keep the narrative within approximately ${getMaxExplanationTokens()} tokens.\n\nPAYLOAD:\n${JSON.stringify(payload)}`,
         },
       ]),
     });
 
     const json = parseResponseJson<PersonaRerankResult>(response);
-    const text = json ? JSON.stringify(json) : "";
+    const text = json ? JSON.stringify(json) : '';
     if (!text) {
       return null;
     }
 
     return extractJson(text);
   } catch (error) {
-    console.warn("persona_rerank_failed", error);
+    console.warn('persona_rerank_failed', error);
     return null;
   }
 }
