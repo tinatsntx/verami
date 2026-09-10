@@ -57,6 +57,23 @@ describe("admin route security headers and authorization", () => {
 
     expect(response.headers["cache-control"]).toBe("no-store");
   });
+
+  it.each(adminRoutePrefixes)("rejects another member's selfie without a direct URL fallback at %s", async (prefix) => {
+    vi.mocked(prisma.user.findUnique).mockImplementation((async (args: any) => ({
+      id: args.where.id,
+      selfieUrl: "https://media.example.com/selfies/other-user/private.jpg",
+    })) as any);
+    vi.spyOn(prisma.selfieVerificationSession, "findFirst").mockResolvedValue(null);
+
+    const response = await request(app)
+      .get(`${prefix}/selfies/target-user`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .expect(400);
+
+    expect(response.body).toEqual({ error: "selfie_needs_reupload" });
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
 });
 
 describeDb("admin auth and audit", () => {

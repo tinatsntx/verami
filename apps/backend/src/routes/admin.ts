@@ -1597,13 +1597,18 @@ router.get("/selfies/:userId", async (req, res) => {
 
   let lastMissingError: unknown = null;
   let lastHardError: unknown = null;
+  let needsReupload = false;
   for (const selfieKey of keyCandidates) {
     try {
-      const selfieBytes = await downloadSelfieBytes(selfieKey);
+      const selfieBytes = await downloadSelfieBytes(selfieKey, userId);
       res.setHeader("Content-Type", contentTypeFromSelfieKey(selfieKey));
       res.send(selfieBytes);
       return;
     } catch (error: any) {
+      if (error?.message === "selfie_needs_reupload") {
+        needsReupload = true;
+        continue;
+      }
       if (isSelfieBlobMissingError(error)) {
         lastMissingError = error;
         continue;
@@ -1611,6 +1616,10 @@ router.get("/selfies/:userId", async (req, res) => {
       lastHardError = error;
       continue;
     }
+  }
+
+  if (needsReupload) {
+    return res.status(400).json({ error: "selfie_needs_reupload" });
   }
 
   if (lastHardError && !lastMissingError) {

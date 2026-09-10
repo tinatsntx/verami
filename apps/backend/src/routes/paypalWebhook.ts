@@ -1,11 +1,21 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
+import { z } from "zod";
+import type { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { verifyPaypalWebhookSignature } from "../services/paypalClient.js";
 import { applyMembershipStatus } from "../services/membershipService";
 import { resolveMembershipSourceFromPlan } from "../services/membershipTier";
 import { deriveMembershipFromPaypalEvent } from "../services/paypalSubscriptionService.js";
+
+const paypalEventSchema = z
+  .object({
+    id: z.string().min(1),
+    event_type: z.string().min(1),
+    resource: z.record(z.any()).optional(),
+  })
+  .passthrough();
 
 export async function paypalWebhookHandler(req: Request, res: Response) {
   try {
@@ -16,8 +26,21 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
           ? req.body
           : JSON.stringify(req.body ?? {});
 
-    const event = JSON.parse(rawBody);
-    const eventId = String(event?.id ?? "").trim();
+    let parsedBody: unknown;
+    try {
+      parsedBody = JSON.parse(rawBody || "{}");
+    } catch {
+      return res.status(400).json({ ok: false, error: "invalid_json" });
+    }
+
+    const parsed = paypalEventSchema.safeParse(parsedBody);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: "invalid_payload" });
+    }
+
+    const event = parsed.data;
+    const payload = parsedBody as Prisma.InputJsonObject;
+    const eventId = event.id.trim();
     const payloadHash = crypto.createHash("sha256").update(rawBody, "utf8").digest("hex");
 
     if (!eventId) {
@@ -30,14 +53,18 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
     }
 
     const headers = req.headers;
+    const webhookId = process.env.PAYPAL_WEBHOOK_ID || "";
+    if (!webhookId) {
+      return res.status(500).json({ ok: false, error: "missing_webhook_id" });
+    }
     const verified = await verifyPaypalWebhookSignature({
       transmissionId: String(headers["paypal-transmission-id"] || ""),
       transmissionTime: String(headers["paypal-transmission-time"] || ""),
       certUrl: String(headers["paypal-cert-url"] || ""),
       authAlgo: String(headers["paypal-auth-algo"] || ""),
       transmissionSig: String(headers["paypal-transmission-sig"] || ""),
-      webhookId: process.env.PAYPAL_WEBHOOK_ID || "",
-      eventBody: event,
+      webhookId,
+      eventBody: payload,
     });
     if (!verified) {
       await prisma.paypalWebhookEvent.upsert({
@@ -47,12 +74,12 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
           eventType: event?.event_type ?? null,
           payloadHash,
           error: "invalid_signature",
-          payload: event,
+          payload,
         },
         update: {
           payloadHash,
           error: "invalid_signature",
-          payload: event,
+          payload,
         },
       });
       return res.status(400).json({ ok: false, error: "invalid_signature" });
@@ -75,14 +102,14 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
         payloadHash,
         processedAt: handled ? new Date() : null,
         error: handled ? null : errorMessage,
-        payload: event,
+        payload,
       },
       update: {
         eventType: event?.event_type ?? null,
         payloadHash,
         processedAt: handled ? new Date() : null,
         error: handled ? null : errorMessage,
-        payload: event,
+        payload,
       },
     });
 

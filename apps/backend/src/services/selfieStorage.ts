@@ -127,12 +127,25 @@ function assertSafeKey(key: string): string {
   return key;
 }
 
+export function normalizeSelfieKey(input: string, expectedUserId?: string): { key: string; legacy: boolean } {
+  const normalized = input.replace(/\\/g, "/").trim();
+  const marker = normalized.lastIndexOf("/selfies/");
+  const key = normalized.startsWith("selfies/")
+    ? normalized
+    : marker >= 0 ? normalized.slice(marker + 1) : "";
+  const match = /^selfies\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)$/.exec(key);
+  if (!match || key.includes("..") || (expectedUserId && match[1] !== expectedUserId)) {
+    throw new Error("selfie_needs_reupload");
+  }
+  return { key, legacy: input !== key };
+}
+
 export async function uploadSelfie(userId: string, file: Express.Multer.File): Promise<string> {
   const fallbackExt = path.extname(file.originalname) || ".jpg";
   const ext = deriveExtension(file.mimetype) ?? fallbackExt;
   const filename = `${Date.now()}-${randomUUID()}${ext}`;
   const key = safeKey(userId, filename);
-  const safe = assertSafeKey(key);
+  const { key: safe } = normalizeSelfieKey(key, userId);
   const provider = resolveStorageProvider();
 
   if (provider === "s3") {
@@ -161,8 +174,9 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
 
 export async function downloadSelfie(
   key: string,
+  expectedUserId?: string,
 ): Promise<{ data?: Buffer; contentType?: string; url?: string }> {
-  const safe = assertSafeKey(key);
+  const { key: safe } = normalizeSelfieKey(key, expectedUserId);
   const provider = resolveStorageProvider();
 
   if (provider === "s3") {
@@ -193,8 +207,8 @@ export async function downloadSelfie(
   return { data, contentType: mimeFromPath(fullPath) ?? "image/jpeg" };
 }
 
-export async function downloadSelfieBytes(key: string): Promise<Buffer> {
-  const safe = assertSafeKey(key);
+export async function downloadSelfieBytes(key: string, expectedUserId?: string): Promise<Buffer> {
+  const { key: safe } = normalizeSelfieKey(key, expectedUserId);
   const provider = resolveStorageProvider();
 
   if (provider === "s3") {
