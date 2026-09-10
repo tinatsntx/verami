@@ -1,4 +1,4 @@
-import { resolveOpenAIModel } from "@duet/conversational-profiler";
+import { resolveOpenAIModel, logOpenAIOutcome, openAIErrorReason, OpenAIRequestError } from "@duet/conversational-profiler";
 import { createHash } from "crypto";
 
 import sharp from "sharp";
@@ -182,7 +182,7 @@ export type ChemistryV2PairFit = {
   tokens: string[];
 };
 
-const chemistryProviderOutputSchema = {
+const chemistryProviderOutputSchemaBase = {
   type: "object",
   additionalProperties: false,
   required: ["confidence", "authenticity"],
@@ -241,6 +241,22 @@ const chemistryProviderOutputSchema = {
     },
   },
 } as const;
+
+// Responses strict schemas require every property; absent optional modules use null.
+function strictChemistrySchema(value: any): any {
+  if (Array.isArray(value)) return value.map(strictChemistrySchema);
+  if (!value || typeof value !== 'object') return value;
+  const schema = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, strictChemistrySchema(item)])) as any;
+  if (schema.type === 'object' && schema.properties) {
+    const required = new Set(schema.required ?? []);
+    schema.required = Object.keys(schema.properties);
+    for (const [key, item] of Object.entries(schema.properties) as [string, any][]) {
+      if (!required.has(key)) item.type = Array.from(new Set([...(Array.isArray(item.type) ? item.type : [item.type]), 'null']));
+    }
+  }
+  return schema;
+}
+const chemistryProviderOutputSchema = strictChemistrySchema(chemistryProviderOutputSchemaBase);
 
 const modulesSchema = z
   .object({
@@ -312,6 +328,31 @@ const insightsSchema = z
     exclusions: z.array(z.string().trim().min(1).max(64)).min(4).max(8),
   })
   .strict();
+
+const providerInsightsSchema = insightsSchema.omit({ version: true, provider: true, generatedAt: true, selectedPhotoIds: true, exclusions: true });
+
+function validateProviderInsights(value: Record<string, unknown> | null): Record<string, unknown> {
+  if (!value) throw new OpenAIRequestError('invalid_output');
+  const normalized = { ...value };
+  for (const key of ['visualAttraction', 'styleTrendFit', 'premiumPolishCues', 'bodyPresentation']) {
+    if (normalized[key] === null) delete normalized[key];
+  }
+  if (normalized.authenticity && typeof normalized.authenticity === 'object') {
+    normalized.authenticity = { ...normalized.authenticity };
+    if ((normalized.authenticity as any).confidencePenalty === null) delete (normalized.authenticity as any).confidencePenalty;
+  }
+  const parsed = providerInsightsSchema.safeParse(normalized);
+  if (!parsed.success) throw new OpenAIRequestError('invalid_output');
+  const data = parsed.data;
+  const allowed = (items: string[] | undefined, choices: readonly string[]) => !items || items.every(item => choices.includes(item));
+  if ((data.authenticity.confidencePenalty ?? 0) > 0.35 ||
+      !allowed(data.visualAttraction?.notes, CHEMISTRY_ALLOWED_VISUAL_NOTES) ||
+      !allowed(data.styleTrendFit?.aesthetics, CHEMISTRY_ALLOWED_AESTHETICS) ||
+      !allowed(data.styleTrendFit?.venueSignals, CHEMISTRY_ALLOWED_VENUE_SIGNALS) ||
+      !allowed(data.premiumPolishCues?.notes, CHEMISTRY_ALLOWED_PREMIUM_NOTES) ||
+      !allowed(data.bodyPresentation?.vibeTags, CHEMISTRY_ALLOWED_BODY_VIBES)) throw new OpenAIRequestError('invalid_output');
+  return data;
+}
 
 const sessionMetadataSchema = z
   .object({
@@ -884,10 +925,7 @@ async function generateOpenAIChemistryInsights(input: {
     },
   });
 
-  const parsed = parseResponseJson<Record<string, unknown>>(response);
-  if (!parsed) {
-    return null;
-  }
+  const parsed = validateProviderInsights(parseResponseJson<Record<string, unknown>>(response));
 
   const mergedAuthenticity = mergeAuthenticitySignals(
     heuristicAuthenticity,
@@ -1014,6 +1052,7 @@ export async function generateChemistryInsightsV2(input: {
   photos: ChemistryV2PhotoAnalysis[];
   providerPhotos?: ChemistryV2ProviderPhotoInput[];
 }): Promise<ChemistryInsightsV2> {
+  const model = resolveChemistryV2Model();
   if (shouldUseOpenAIProvider() && input.providerPhotos?.length) {
     try {
       const openaiInsights = await generateOpenAIChemistryInsights({
@@ -1023,14 +1062,15 @@ export async function generateChemistryInsightsV2(input: {
         providerPhotos: input.providerPhotos,
       });
       if (openaiInsights) {
+        logOpenAIOutcome('chemistry_v2_visual_profile', model, 'model', null);
         return openaiInsights;
       }
+      throw new OpenAIRequestError('empty_output');
     } catch (error) {
-      console.warn("[chemistry_v2] falling back to stub provider", {
-        provider: OPENAI_PROVIDER_NAME,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      logOpenAIOutcome('chemistry_v2_visual_profile', model, 'fallback', openAIErrorReason(error));
     }
+  } else {
+    logOpenAIOutcome('chemistry_v2_visual_profile', model, 'fallback', 'not_configured_or_no_photos');
   }
   return buildStubInsights(input);
 }

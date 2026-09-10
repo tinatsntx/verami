@@ -1,4 +1,5 @@
-import { resolveOpenAIModel } from "@duet/conversational-profiler";
+import { resolveOpenAIModel, logOpenAIOutcome, openAIErrorReason, OpenAIRequestError } from "@duet/conversational-profiler";
+import { snapshotOutput, openersOutput, introPlanOutput, validateWorkflowOutput } from './workflowOutput';
 import {
   createResponse,
   getOpenAIClient,
@@ -177,17 +178,6 @@ function fallbackBrief(theirName: string): string {
   );
 }
 
-function parseJsonOr<T>(value: string | null | undefined, fallback: T): T {
-  if (!value) {
-    return fallback;
-  }
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 export type ConciergeChatOptions = {
   memo?: string;
 };
@@ -212,25 +202,32 @@ export async function conciergeChat(
   options?: ConciergeChatOptions,
 ): Promise<string> {
   const replyFallback = stubConciergeReply(messages);
+  const model = resolveOpenAIModel('intake');
   if (shouldUseStub()) {
+    logOpenAIOutcome('concierge_chat', model, 'fallback', 'not_configured');
     return replyFallback;
   }
 
   try {
     const response = await createResponse({
       tag: "concierge_chat",
-      model: resolveOpenAIModel("intake"),
+      model,
       input: toResponseInput(toInputMessages(messages, options?.memo)),
     });
     const content = getResponseOutputText(response);
-    return content.length ? content : replyFallback;
-  } catch {
+    if (!content.length) throw new OpenAIRequestError('empty_output');
+    logOpenAIOutcome('concierge_chat', model, 'model', null);
+    return content;
+  } catch (error) {
+    logOpenAIOutcome('concierge_chat', model, 'fallback', openAIErrorReason(error));
     return replyFallback;
   }
 }
 
 export async function extractSnapshotFromTranscript(transcript: string) {
+  const model = resolveOpenAIModel('intake');
   if (shouldUseStub()) {
+    logOpenAIOutcome('extract_snapshot', model, 'fallback', 'not_configured');
     return {
       valuesMap: {
         intent: null,
@@ -252,7 +249,7 @@ export async function extractSnapshotFromTranscript(transcript: string) {
   try {
     const response = await createResponse({
       tag: "extract_snapshot",
-      model: resolveOpenAIModel("intake"),
+      model,
       jsonSchema: {
         name: "intake_snapshot",
         schema: SNAPSHOT_SCHEMA as unknown as Record<string, unknown>,
@@ -271,13 +268,11 @@ export async function extractSnapshotFromTranscript(transcript: string) {
       ]),
     });
 
-    const parsed = parseResponseJson<Record<string, unknown>>(response);
-    if (parsed) {
-      return parsed;
-    }
-    const raw = getResponseOutputText(response);
-    return parseJsonOr(raw, { raw: raw || "{}" });
-  } catch {
+    const parsed = validateWorkflowOutput(snapshotOutput, parseResponseJson(response));
+    logOpenAIOutcome('extract_snapshot', model, 'model', null);
+    return parsed;
+  } catch (error) {
+    logOpenAIOutcome('extract_snapshot', model, 'fallback', openAIErrorReason(error));
     return {
       valuesMap: {
         intent: null,
@@ -299,13 +294,15 @@ export async function extractSnapshotFromTranscript(transcript: string) {
 
 export async function firstMessageOpeners(youName: string, themName: string, brief: string) {
   const fallback = buildFallbackOpeners(themName);
+  const model = resolveOpenAIModel('openers');
   if (shouldUseStub()) {
+    logOpenAIOutcome('first_message_openers', model, 'fallback', 'not_configured');
     return fallback;
   }
   try {
     const response = await createResponse({
       tag: "first_message_openers",
-      model: resolveOpenAIModel("openers"),
+      model,
       jsonSchema: {
         name: "first_message_openers",
         schema: OPENERS_SCHEMA as unknown as Record<string, unknown>,
@@ -321,17 +318,17 @@ export async function firstMessageOpeners(youName: string, themName: string, bri
         },
       ]),
     });
-    const json = parseResponseJson<{ openers?: string[] }>(response) ?? {};
-    const cleaned = Array.isArray(json.openers)
-      ? json.openers.filter((item) => typeof item === "string" && item.trim().length).slice(0, 3)
-      : [];
-    return cleaned.length ? cleaned : fallback;
-  } catch {
+    const json = validateWorkflowOutput(openersOutput, parseResponseJson(response));
+    logOpenAIOutcome('first_message_openers', model, 'model', null);
+    return json.openers;
+  } catch (error) {
+    logOpenAIOutcome('first_message_openers', model, 'fallback', openAIErrorReason(error));
     return fallback;
   }
 }
 
 export async function draftIntroPlan(city: string, youName: string, themName: string, brief: string) {
+  const model = resolveOpenAIModel('calendar');
   const fallback = {
     opener: `Hey ${firstName(themName)}, want to meet for an easy coffee and walk?`,
     plan: {
@@ -342,12 +339,13 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
     },
   };
   if (shouldUseStub()) {
+    logOpenAIOutcome('draft_intro_plan', model, 'fallback', 'not_configured');
     return fallback;
   }
   try {
     const response = await createResponse({
       tag: "draft_intro_plan",
-      model: resolveOpenAIModel("calendar"),
+      model,
       jsonSchema: {
         name: "intro_plan",
         schema: INTRO_PLAN_SCHEMA as unknown as Record<string, unknown>,
@@ -365,35 +363,26 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
         },
       ]),
     });
-    const draft = parseResponseJson<{ opener?: string; plan?: { day?: string; window?: string; vibe?: string; area?: string } }>(
-      response,
-    );
-    if (!draft?.opener || !draft.plan) {
-      return fallback;
-    }
-    return {
-      opener: String(draft.opener).trim() || fallback.opener,
-      plan: {
-        day: draft.plan.day?.trim() || fallback.plan.day,
-        window: draft.plan.window?.trim() || fallback.plan.window,
-        vibe: draft.plan.vibe?.trim() || fallback.plan.vibe,
-        area: draft.plan.area?.trim() || fallback.plan.area,
-      },
-    };
-  } catch {
+    const draft = validateWorkflowOutput(introPlanOutput, parseResponseJson(response));
+    logOpenAIOutcome('draft_intro_plan', model, 'model', null);
+    return draft;
+  } catch (error) {
+    logOpenAIOutcome('draft_intro_plan', model, 'fallback', openAIErrorReason(error));
     return fallback;
   }
 }
 
 export async function whyThisCouldWork(you: any, them: any) {
   const briefFallback = fallbackBrief(them?.name || "your match");
+  const model = resolveOpenAIModel('explanations');
   if (shouldUseStub()) {
+    logOpenAIOutcome('why_this_could_work', model, 'fallback', 'not_configured');
     return briefFallback;
   }
   try {
     const response = await createResponse({
       tag: "why_this_could_work",
-      model: resolveOpenAIModel("explanations"),
+      model,
       input: toResponseInput([
         {
           role: "system",
@@ -410,8 +399,11 @@ export async function whyThisCouldWork(you: any, them: any) {
     });
 
     const content = getResponseOutputText(response);
-    return content.length ? content : briefFallback;
-  } catch {
+    if (!content.length) throw new OpenAIRequestError('empty_output');
+    logOpenAIOutcome('why_this_could_work', model, 'model', null);
+    return content;
+  } catch (error) {
+    logOpenAIOutcome('why_this_could_work', model, 'fallback', openAIErrorReason(error));
     return briefFallback;
   }
 }

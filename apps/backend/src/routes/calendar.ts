@@ -1,9 +1,9 @@
-import { resolveOpenAIModel } from "@duet/conversational-profiler";
+import { openAIErrorReason } from "@duet/conversational-profiler";
 import { Router } from "express";
 import { prisma } from "../db/prisma";
 import crypto from "crypto";
 import { DEFAULTS } from "../config/defaults";
-import { createResponse, parseResponseJson, toResponseInput } from "../ai/responsesClient";
+import { pickCalendarSuggestions } from "../ai/calendarSuggestions";
 import { asyncHandler } from "../middleware/errors";
 import {
   assertAuthenticatedAccountEmail,
@@ -444,68 +444,10 @@ router.post("/suggest", async (req, res) => {
       { day: weekendFallback(), window: "7-9 pm", vibe: Bvibe, area: Barea, why: "Popular evening window." }
     ];
 
-    // Try model-guided selection; strict JSON
-    async function modelPick(): Promise<any[]> {
-      if (!process.env.OPENAI_API_KEY) return [];
-      const resp = await createResponse({
-        tag: "calendar_suggest",
-        model: resolveOpenAIModel("calendar"),
-        jsonSchema: {
-          name: "calendar_suggestions",
-          schema: {
-            type: "object",
-            additionalProperties: false,
-            required: ["suggestions"],
-            properties: {
-              suggestions: {
-                type: "array",
-                items: {
-                  type: "object",
-                  additionalProperties: false,
-                  required: ["day", "window", "vibe", "area", "why"],
-                  properties: {
-                    day: { type: "string" },
-                    window: { type: "string" },
-                    vibe: { type: "string" },
-                    area: { type: "string" },
-                    why: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-        },
-        input: toResponseInput([
-          {
-            role: "system",
-            content:
-              "You are a scheduling assistant for a dating app. " +
-              "Pick the best 2-3 options that satisfy overlap between BOTH people's typical windows when provided. " +
-              "Prefer short travel and clear times. " +
-              "Rules: day must be one of Sun/Mon/Tue/Wed/Thu/Fri/Sat; window like '6-8 pm'; 'why' <= 20 words; keep area unchanged; never include sensitive traits.",
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              base: { day: Bday, window: Bwin, vibe: Bvibe, area: Barea },
-              yourWindows: yourWins,
-              theirWindows: theirWins,
-              candidates: cands,
-            }),
-          },
-        ]),
-      });
-      const obj = parseResponseJson<{ suggestions?: any[] }>(resp);
-      return Array.isArray(obj?.suggestions) ? obj.suggestions : [];
-    }
-
-    let chosen = await modelPick();
-
-    // Fallback: top 3 heuristics
-    if (!Array.isArray(chosen) || chosen.length === 0) {
-      chosen = cands.slice(0,3);
-    }
-
+    const chosen = await pickCalendarSuggestions({
+      base: { day: Bday, window: Bwin, vibe: Bvibe, area: Barea },
+      yourWindows: yourWins, theirWindows: theirWins, candidates: cands,
+    });
     // Sanitize & dedupe
     const validDay = new Set(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]);
     const seen = new Set<string>();
@@ -526,7 +468,7 @@ router.post("/suggest", async (req, res) => {
 
     return res.json({ ok: true, suggestions });
   } catch (err:any) {
-    console.error("calendar suggest error:", err?.message || err);
+    console.error("calendar suggest error", { reason: openAIErrorReason(err) });
     return res.status(500).json({ ok:false, error:"server error" });
   }
 });

@@ -222,6 +222,7 @@ export async function generateDashboardConciergeReply(
   const startedAt = Date.now();
   const model = resolveOpenAIModel('concierge');
   if (shouldUseStub()) {
+    logOpenAIOutcome('dashboard_concierge', model, 'fallback', 'stub_mode');
     return {
       ...buildStubResponse(input.mode, input.text),
       fallbackReason: 'stub_mode',
