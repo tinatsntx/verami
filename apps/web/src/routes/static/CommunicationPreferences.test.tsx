@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesPage } from './PreferencesPage';
@@ -57,7 +58,8 @@ describe('communication preferences', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(fetchEmailPreferences).not.toHaveBeenCalled();
   });
-  it('loads persisted choices and waits for confirmed save', async () => {
+  it('loads persisted choices, supports keyboard editing, and waits for confirmed save', async () => {
+    const user = userEvent.setup();
     let finish: (data: typeof initial) => void = () => undefined;
     vi.mocked(saveEmailPreferences).mockImplementation(
       () =>
@@ -67,8 +69,15 @@ describe('communication preferences', () => {
     );
     preferences();
     expect(await screen.findByRole('checkbox', { name: /launches near me/ })).toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Product news and offers' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+    await user.tab(); // Brand link.
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: /launches near me/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Product news and offers' })).toHaveFocus();
+    await user.keyboard(' ');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Save preferences' })).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(screen.queryByText('Your email preferences are saved.')).not.toBeInTheDocument();
     expect(saveEmailPreferences).toHaveBeenCalledWith({ launch: true, product: true });
     finish({ ...initial, product: true });

@@ -40,6 +40,7 @@ The review used the live public website in the in-app browser and the actual web
 - 17 focused backend/database checks passed, including deletion, cancellation, re-registration, token rotation/revocation, export filtering, and mocked optional email delivery. Remote database runs used a 30-second test timeout.
 - Broader backend checks: 496 tests passed, 19 database suites skipped in the no-database run. Web checks: 299 tests passed.
 - Local browser used the actual web app with synthetic account/API fixtures. Saved choices survived reload; 320px controls had no horizontal overflow. Public unsubscribe required an action and signed-out preferences provided sign-in guidance.
+- The preference save regression also exercises Tab navigation, Space to toggle a category, and Enter to submit; success remains absent until the persistence response resolves.
 - Privacy parity is checked in CI with `node scripts/sync-privacy.cjs --check`; local fixtures do not establish production preference persistence.
 
 ## Production rollout evidence
