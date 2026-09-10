@@ -1,0 +1,55 @@
+name: Verami
+options:
+  bundleIdPrefix: app.verami
+  deploymentTarget:
+    iOS: '18.0'
+  xcodeVersion: '26.0'
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    DEVELOPMENT_TEAM: ''
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    TARGETED_DEVICE_FAMILY: '1'
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  Verami:
+    type: application
+    platform: iOS
+    sources: [Verami]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.verami.ios
+        INFOPLIST_FILE: Verami/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Verami
+  VeramiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [VeramiTests]
+    dependencies: [{target: Verami}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  VeramiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [VeramiUITests]
+    dependencies: [{target: Verami}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Verami:
+    build:
+      targets:
+        Verami: all
+    test:
+      targets: [VeramiTests, VeramiUITests]
+      gatherCoverageData: true
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,125 @@
+import SwiftUI
+
+struct ConnectionsView: View {
+    @Environment(AppStore.self) private var store
+    @State private var search = ""
+    private var filtered: [Connection] { store.connections.filter { search.isEmpty || $0.partnerName.localizedCaseInsensitiveContains(search) } }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Eyebrow(text: "People, with possibility")
+                Text("Good conversations\nstart here.").font(.system(size: 37, design: .serif)).tracking(-1.2)
+                Text("Take your time. Be curious. Be yourself.").font(.subheadline).foregroundStyle(Palette.secondary)
+                if let error = store.error { ErrorNotice(message: error) { Task { await store.refresh() } } }
+                if filtered.isEmpty {
+                    EmptyState(icon: "bubble.left.and.bubble.right", title: search.isEmpty ? "Your next hello is ahead." : "No connections found", detail: search.isEmpty ? "Thoughtful introductions will appear here when they’re ready." : "Try another name.")
+                } else {
+                    SectionHeading(title: "Your connections", subtitle: "\(filtered.count) \(filtered.count == 1 ? "person" : "people") to get to know")
+                    ForEach(filtered) { connection in
+                        NavigationLink(value: connection) {
+                            HStack(alignment: .top, spacing: 15) {
+                                Avatar(name: connection.partnerName, size: 58)
+                                VStack(alignment: .leading, spacing: 7) {
+                                    HStack { Text(connection.partnerName).font(.headline); Spacer(); if connection.unread { Circle().fill(Palette.forest).frame(width: 8, height: 8).accessibilityLabel("Unread messages") } }
+                                    Text(connection.lastMessage?.text ?? connection.warmIntro?.headline ?? "A new introduction, just for you.").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                                    Text(connection.introWindowClosed ? "Conversation closed" : connection.lastMessage == nil ? "A new introduction" : "Continue your conversation").font(.caption).foregroundStyle(Palette.accent)
+                                }
+                            }.padding(20).card()
+                        }.buttonStyle(.plain).accessibilityIdentifier("connection-\(connection.id)")
+                    }
+                }
+            }.padding(24)
+        }.screen().navigationTitle("Connections").navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, prompt: "Find a connection")
+            .refreshable { await store.refresh() }
+            .navigationDestination(for: Connection.self) { ConnectionDetailView(connection: $0) }
+    }
+}
+
+struct ConnectionDetailView: View {
+    let connection: Connection
+    @Environment(AppStore.self) private var store
+    @State private var profile: Profile?
+    @State private var error: String?
+    @State private var loading = true
+    @State private var showReport = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 25) {
+                ProfileArtwork(profile: profile).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 26))
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.system(size: 39, design: .serif)).tracking(-1)
+                        if let location = profile?.location, !location.isEmpty { Label(location, systemImage: "mappin").font(.subheadline).foregroundStyle(Palette.secondary) }
+                    }
+                    Spacer()
+                    Image(systemName: "leaf").font(.title).foregroundStyle(Palette.secondary)
+                }
+                if let error { ErrorNotice(message: error) { Task { await load() } } }
+                if loading { ProgressView("Getting to know the details…") }
+                if let headline = profile?.headline?.nonEmpty { Text(headline).font(.system(.title2, design: .serif)).lineSpacing(4) }
+                if let bio = profile?.bio?.nonEmpty { Text(bio).font(.body).foregroundStyle(Palette.secondary).lineSpacing(5) }
+                if let intro = connection.warmIntro {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack { Image(systemName: "sparkle"); Eyebrow(text: "A note from your concierge") }
+                        Text("What brought you together").font(.system(.title2, design: .serif))
+                        ForEach(intro.whyThisCouldWork, id: \.self) { reason in Label { Text(reason).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "leaf").font(.caption) }.font(.subheadline).foregroundStyle(Palette.secondary) }
+                        Text("A starting point for getting to know each other.").font(.caption).foregroundStyle(Palette.secondary)
+                    }.padding(22).background(Palette.sage, in: RoundedRectangle(cornerRadius: 24))
+                }
+                if let values = profile?.snapshotSummary?.values, !values.isEmpty {
+                    SectionHeading(title: "What matters to \(connection.partnerName)")
+                    FlowPills(values: values)
+                }
+                if let plan = connection.plan, let date = plan.startsAt?.isoDate {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeading(title: "A little something to look forward to")
+                        Label(plan.activity ?? "Your date", systemImage: "calendar")
+                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                        if let venue = plan.venue { Text(venue).foregroundStyle(Palette.secondary) }
+                    }.padding(22).card()
+                }
+                NavigationLink { ConversationView(destination: .connection(connection)) } label: {
+                    Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(.white).background(Palette.forest, in: RoundedRectangle(cornerRadius: 18))
+                }.accessibilityIdentifier("openConversation")
+                Button("Report a concern") { showReport = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Palette.secondary)
+            }.padding(24)
+        }.screen().navigationTitle("Your introduction").navigationBarTitleDisplayMode(.inline)
+            .task { await load() }
+            .sheet(isPresented: $showReport) { ReportView(connection: connection) }
+    }
+    private func load() async {
+        loading = true; error = nil
+        defer { loading = false }
+        if store.isPreview { profile = PreviewContent.profile(for: connection); return }
+        do { let payload: ProfileEnvelope = try await store.api.request("/v1/me/matches/\(APIClient.segment(connection.id))/profile"); profile = payload.profile }
+        catch is CancellationError {} catch { self.error = error.localizedDescription }
+    }
+}
+
+struct ProfileArtwork: View {
+    let profile: Profile?
+    private var url: URL? {
+        guard let raw = profile?.photos.first else { return nil }
+        let path = raw.hasPrefix("profile-photos/") ? "/uploads/" + raw : raw
+        guard let url = URL(string: path, relativeTo: URL(string: "https://api.verami.app")!)?.absoluteURL, url.scheme == "https" else { return nil }
+        return url
+    }
+    var body: some View {
+        GeometryReader { proxy in
+            if let url {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { ConnectionArtwork() }
+                }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
+            } else {
+                ConnectionArtwork().overlay(alignment: .bottomLeading) {
+                    if let name = profile?.displayName { Text(name).font(.system(size: 70, weight: .regular, design: .serif)).tracking(-3).foregroundStyle(Palette.forest).padding(24).accessibilityHidden(true) }
+                }
+            }
+        }.accessibilityLabel(url == nil ? "Profile illustration" : "Profile photo")
+    }
+}
+struct FlowPills: View {
+    let values: [String]
+    var body: some View { ViewThatFits(in: .horizontal) { HStack { ForEach(values.prefix(3), id: \.self) { Pill(text: $0) } }; VStack(alignment: .leading) { ForEach(values, id: \.self) { Pill(text: $0) } } } }
+}
