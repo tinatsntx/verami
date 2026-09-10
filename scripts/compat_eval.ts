@@ -1,145 +1,114 @@
-import fs from "fs";
-import path from "path";
-import { performance } from "perf_hooks";
+import fs from 'fs';
+import path from 'path';
+import { performance } from 'perf_hooks';
 import {
   computeCompatibilityScore,
-  evaluateCompatibilityWithLLM
-} from "../packages/conversational-profiler/src/matching";
+  evaluateCompatibilityWithReceipt,
+} from '../packages/conversational-profiler/src/matching';
 import type {
   CompatibilityLabel,
   VeramiIntake,
-  CompatibilityResult
-} from "../packages/conversational-profiler/src/matching";
+} from '../packages/conversational-profiler/src/matching';
+import {
+  estimateOpenAIWorkflowCost,
+  OPENAI_PRICE_DATE,
+} from '../packages/conversational-profiler/src/openaiCost';
 
 type EvalCase = {
   id: string;
-  input: {
-    userA: VeramiIntake;
-    userB: VeramiIntake;
-    baseline?: unknown;
-  };
+  input: { userA: VeramiIntake; userB: VeramiIntake };
   gold: { label: CompatibilityLabel };
-  note?: string;
 };
-
-type Trace = {
-  run_id: string;
-  feature: string;
-  model: string;
-  inputs: unknown;
-  tool_calls: unknown[];
-  output: Record<string, unknown>;
-  timing_ms: { ttfb: number; e2e: number };
-  cost_usd: Record<string, unknown>;
-  safety: { flagged: boolean; categories: string[] };
-  labels: { success: boolean; reason: string };
-  build?: string;
-};
-
-const root = path.resolve(process.cwd());
-const evalSetPath = path.join(root, "tools/evals/eval-set.compat.json");
-const outputPath = path.join(root, "runs.compat.jsonl");
-const matcherMode = (process.env.COMPAT_MATCHER_MODE || "baseline").toLowerCase();
-
-const cases: EvalCase[] = JSON.parse(fs.readFileSync(evalSetPath, "utf8"));
-
-function p95(values: number[]) {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1, Math.floor(0.95 * (sorted.length - 1)));
-  return sorted[idx];
-}
 
 async function run() {
-  const traces: Trace[] = [];
-  let passed = 0;
-  const durations: number[] = [];
-
+  const mode = (process.env.COMPAT_MATCHER_MODE || 'baseline').toLowerCase();
+  if (!['baseline', 'llm', 'hybrid'].includes(mode)) throw new Error('Invalid matcher mode');
+  if (mode !== 'baseline' && !process.env.OPENAI_API_KEY?.trim())
+    throw new Error('LLM evaluation requires OPENAI_API_KEY');
+  const root = process.cwd();
+  const cases: EvalCase[] = JSON.parse(
+    fs.readFileSync(path.join(root, 'tools/evals/eval-set.compat.json'), 'utf8'),
+  );
+  if (!cases.length) throw new Error('Empty evaluation set');
+  const traces = [];
   for (const entry of cases) {
     const start = performance.now();
     const baseline = computeCompatibilityScore(entry.input.userA, entry.input.userB);
-    let result: CompatibilityResult = baseline;
-    const toolCalls: { name: string; ok: boolean; latency_ms: number; retries: number; error?: string }[] =
-      [];
-
-    if (matcherMode === "llm" || matcherMode === "hybrid") {
-      const llmStart = performance.now();
-      try {
-        result = await evaluateCompatibilityWithLLM({
-          a: entry.input.userA,
-          b: entry.input.userB,
-          baseline
-        });
-        toolCalls.push({
-          name: "openai.responses.create",
-          ok: true,
-          latency_ms: performance.now() - llmStart,
-          retries: 0
-        });
-      } catch (error) {
-        result = baseline;
-        toolCalls.push({
-          name: "openai.responses.create",
-          ok: false,
-          latency_ms: performance.now() - llmStart,
-          retries: 0,
-          error: (error as Error).message
-        });
-      }
-    }
-
-    const elapsed = performance.now() - start;
-    durations.push(elapsed);
-
-    const ok = result.label === entry.gold.label;
-    if (ok) passed += 1;
-    const runId = `${entry.id}-${Date.now()}`;
-
+    const evaluation =
+      mode === 'baseline'
+        ? null
+        : await evaluateCompatibilityWithReceipt({
+            a: entry.input.userA,
+            b: entry.input.userB,
+            baseline,
+          });
+    const result = evaluation?.result ?? baseline;
+    const providerSuccess = evaluation ? evaluation.source === 'model' : null;
+    const labelMatch = result.label === entry.gold.label;
     traces.push({
-      run_id: runId,
-      feature: "intake_compatibility",
-      model: matcherMode === "baseline" ? "deterministic-baseline" : "llm",
-      inputs: entry.input,
-      tool_calls: toolCalls,
-      output: {
-        label: result.label,
-        score: result.score,
-        summary: result.summary,
-        reasonsPositive: result.reasonsPositive,
-        reasonsNegative: result.reasonsNegative,
-        hardBlockers: result.hardBlockers,
-        suggestedConversationTopics: result.suggestedConversationTopics,
-        riskFlags: result.riskFlags
+      run_id: `${entry.id}-${Date.now()}`,
+      feature: 'intake_compatibility',
+      fixture_id: entry.id,
+      model: evaluation?.receipt?.model ?? evaluation?.model ?? 'deterministic-baseline',
+      source: evaluation?.source ?? 'baseline',
+      fallback_reason: evaluation?.reason ?? null,
+      output: { label: result.label },
+      expected_label: entry.gold.label,
+      timing_ms: { ttfb: null, e2e: performance.now() - start },
+      attempts: evaluation?.receipt?.attempts ?? (evaluation ? null : 0),
+      usage: evaluation?.receipt?.usage ?? null,
+      estimated_cost_usd: evaluation ? estimateOpenAIWorkflowCost(evaluation.receipt) : 0,
+      pricing_date: OPENAI_PRICE_DATE,
+      safety: { assessed: false },
+      labels: {
+        provider_success: providerSuccess,
+        label_match: labelMatch,
+        success: labelMatch && providerSuccess !== false,
       },
-      timing_ms: { ttfb: elapsed, e2e: elapsed },
-      cost_usd: { prompt: 0, completion: 0, tools: 0 },
-      safety: { flagged: false, categories: [] },
-      labels: { success: ok, reason: ok ? "exact_match" : "label_mismatch" }
     });
-
-    const marker = ok ? "[OK]" : "[X]";
     console.log(
-      `${marker} ${entry.id} expected=${entry.gold.label} got=${result.label}${
-        entry.note ? ` (${entry.note})` : ""
-      }`
+      `[${labelMatch && providerSuccess !== false ? 'OK' : 'X'}] ${entry.id} expected=${entry.gold.label} got=${result.label} source=${evaluation?.source ?? 'baseline'}`,
     );
   }
-
-  const successRate = passed / cases.length;
-  const p95Ms = p95(durations);
-  const summaryLine = `success_rate=${successRate.toFixed(2)} p95_e2e_ms=${p95Ms.toFixed(1)}`;
-  console.log(summaryLine);
-
-  fs.writeFileSync(outputPath, traces.map((t) => JSON.stringify(t)).join("\n"));
-
-  // SLOs
-  const sloSuccess = successRate >= 0.9;
-  const sloLatency = p95Ms <= 5000;
-
-  if (!sloSuccess || !sloLatency) {
-    console.error(`SLO failed: success>=0.90? ${sloSuccess}, p95<=5000ms? ${sloLatency}`);
-    process.exit(1);
+  // Nearest-rank p95: for a small set this deliberately includes the slowest sample.
+  const durations = traces.map((trace) => trace.timing_ms.e2e).sort((a, b) => a - b);
+  const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
+  const successRate = traces.filter((trace) => trace.labels.success).length / cases.length;
+  const providerRate =
+    mode === 'baseline'
+      ? null
+      : traces.filter((trace) => trace.labels.provider_success).length / cases.length;
+  const knownCosts = traces
+    .map((trace) => trace.estimated_cost_usd)
+    .filter((cost): cost is number => cost !== null);
+  const summary = {
+    samples: cases.length,
+    success_rate: successRate,
+    provider_success_rate: providerRate,
+    fallback_rate: providerRate === null ? null : 1 - providerRate,
+    p95_e2e_ms: p95,
+    estimated_cost_usd:
+      knownCosts.length === cases.length ? knownCosts.reduce((a, b) => a + b, 0) : null,
+    unknown_cost_workflows: cases.length - knownCosts.length,
+    release_ready: false, // Historical label fixtures are not a safety/quality release qualification.
+  };
+  console.log(JSON.stringify(summary));
+  // Never write input profiles, full model responses, raw errors or invented zero costs.
+  fs.writeFileSync(
+    path.join(root, 'runs.compat.jsonl'),
+    traces.map((trace) => JSON.stringify(trace)).join('\n') + '\n',
+  );
+  if (successRate < 0.9 || p95 > 5000 || (providerRate !== null && providerRate < 0.95)) {
+    console.error(
+      'Evaluation gate failed (success >= 0.90, provider success >= 0.95, p95 <= 5000ms).',
+    );
+    process.exitCode = 1;
   }
 }
 
-run();
+run().catch(() => {
+  console.error(
+    'Compatibility evaluation failed before completion; check configuration and sanitized workflow telemetry.',
+  );
+  process.exitCode = 1;
+});

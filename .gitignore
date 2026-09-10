@@ -7,6 +7,8 @@ dist
 dist-server
 build
 test-results
+runs.compat.jsonl
+runs.compat.log
 .playwright-mcp/
 admin-*.log
 admin-*.json

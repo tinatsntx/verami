@@ -48,6 +48,17 @@ const baseAnalysis: MatchAnalysis = {
 const originalApiKey = process.env.OPENAI_API_KEY;
 
 describe('reRankWithPersona', () => {
+  it.each([
+    '{}',
+    '{"items":[],"narrative":null}',
+    '{"items":[{"id":"unknown","score":0.5}],"narrative":null}',
+  ])('rejects unusable reranker output instead of reporting model success', async (output_text) => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    mockCreate.mockResolvedValue({ output_text });
+    expect(
+      await reRankWithPersona({ seeker: { context: baseContext }, analyses: [baseAnalysis] }),
+    ).toBeNull();
+  });
   beforeEach(() => {
     mockCreate.mockReset();
     if (originalApiKey) {

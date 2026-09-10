@@ -1,5 +1,6 @@
 import { resolveOpenAIModel } from "./openaiModels";
 import { createJsonResponse, getResponseOutputText } from "./openaiClient";
+import { getOpenAIReceipt, logOpenAIOutcome, openAIErrorReason, OpenAIRequestError, type OpenAIReceipt } from "./openaiTransport";
 
 export type RelationshipStatus =
   | "single_not_dating"
@@ -229,7 +230,34 @@ interface LLMCompatibilityPayload {
 export async function evaluateCompatibilityWithLLM(
   payload: LLMCompatibilityPayload
 ): Promise<CompatibilityResult> {
+  return (await evaluateCompatibilityWithReceipt(payload)).result;
+}
+
+export interface CompatibilityEvaluation {
+  result: CompatibilityResult;
+  source: "model" | "fallback";
+  reason: string | null;
+  model: string;
+  receipt: OpenAIReceipt | null;
+}
+
+function validCompatibility(value: unknown): value is CompatibilityResult {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.score === "number" && Number.isFinite(item.score) && item.score >= 0 && item.score <= 100
+    && ["great", "good", "mixed", "poor", "blocked"].includes(item.label as string)
+    && typeof item.summary === "string" && item.summary.trim().length > 0
+    && ["reasonsPositive", "reasonsNegative", "hardBlockers", "suggestedConversationTopics", "riskFlags"].every(
+      (key) => Array.isArray(item[key]) && (item[key] as unknown[]).every((entry) => typeof entry === "string")
+    );
+}
+
+/** A fallback remains usable, but must never count as a successful model evaluation. */
+export async function evaluateCompatibilityWithReceipt(
+  payload: LLMCompatibilityPayload
+): Promise<CompatibilityEvaluation> {
   const { a, b, baseline } = payload;
+  const model = resolveOpenAIModel("compatibility");
 
   const systemPrompt = `
 You are Verami, a human-first dating concierge.
@@ -281,38 +309,35 @@ Return a single JSON object with this shape (no extra commentary):
     )
   };
 
-  const responseText = await callLLM([
-    { role: "system", content: systemPrompt },
-    userPrompt
-  ]);
-
-  let parsed: CompatibilityResult;
+  let receipt: OpenAIReceipt | null = null;
   try {
-    parsed = JSON.parse(responseText) as CompatibilityResult;
-  } catch (err) {
+    const response = await callLLM([
+      { role: "system", content: systemPrompt },
+      userPrompt
+    ], model);
+    receipt = getOpenAIReceipt(response);
+    const text = getResponseOutputText(response);
+    if (!text) throw new OpenAIRequestError("empty_output");
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { throw new OpenAIRequestError("invalid_output"); }
+    if (!validCompatibility(parsed)) throw new OpenAIRequestError("invalid_output");
+    logOpenAIOutcome("compatibility_llm", model, "model", null);
+    return { result: parsed, source: "model", reason: null, model, receipt };
+  } catch (error) {
+    const reason = openAIErrorReason(error);
+    logOpenAIOutcome("compatibility_llm", model, "fallback", reason);
     return {
-      score: baseline?.score ?? 50,
-      label: baseline?.label ?? "mixed",
-      summary:
-        baseline?.summary ??
-        "We were unable to generate a detailed compatibility analysis, so this result falls back to a neutral baseline.",
-      reasonsPositive: baseline?.reasonsPositive ?? [],
-      reasonsNegative: baseline?.reasonsNegative ?? [],
-      hardBlockers: baseline?.hardBlockers ?? [],
-      suggestedConversationTopics: baseline?.suggestedConversationTopics ?? [],
-      riskFlags: baseline?.riskFlags ?? []
+      result: baseline ?? computeCompatibilityScore(a, b),
+      source: "fallback", reason, model, receipt: receipt ?? getOpenAIReceipt(error)
     };
   }
-
-  return parsed;
 }
 
 async function callLLM(
-  messages: { role: "system" | "user" | "assistant"; content: string }[]
-): Promise<string> {
-  const model = resolveOpenAIModel("compatibility");
-
-  const resp = await createJsonResponse({
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  model: string
+): Promise<any> {
+  return createJsonResponse({
     tag: "compatibility_llm",
     model,
     schemaName: "compatibility_result",
@@ -330,8 +355,8 @@ async function callLLM(
         "riskFlags",
       ],
       properties: {
-        score: { type: "number" },
-        label: { type: "string" },
+        score: { type: "number", minimum: 0, maximum: 100 },
+        label: { type: "string", enum: ["great", "good", "mixed", "poor", "blocked"] },
         summary: { type: "string" },
         reasonsPositive: { type: "array", items: { type: "string" } },
         reasonsNegative: { type: "array", items: { type: "string" } },
@@ -343,9 +368,4 @@ async function callLLM(
     input: messages,
   });
 
-  const content = getResponseOutputText(resp);
-  if (!content) {
-    throw new Error("LLM returned no content");
-  }
-  return content;
 }

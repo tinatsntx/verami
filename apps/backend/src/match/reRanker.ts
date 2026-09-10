@@ -12,6 +12,11 @@ import {
   getRerankTopK,
 } from '../config/flags';
 import type { MatchAnalysis, MatchContext } from './matchingEngine';
+import {
+  logOpenAIOutcome,
+  openAIErrorReason,
+  OpenAIRequestError,
+} from '@duet/conversational-profiler';
 
 export type PersonaRerankItem = {
   id: string;
@@ -168,7 +173,6 @@ function extractJson(content: string): PersonaRerankResult | null {
       narrative: narrative && narrative.length > 0 ? narrative : undefined,
     };
   } catch (error) {
-    console.warn('persona_rerank_parse_failed', error);
     return null;
   }
 }
@@ -177,7 +181,9 @@ export async function reRankWithPersona({
   seeker,
   analyses,
 }: PersonaRerankInput): Promise<PersonaRerankResult | null> {
+  const model = getRerankModel();
   if (!getOpenAIClient()) {
+    logOpenAIOutcome('persona_rerank', model, 'fallback', 'not_configured');
     return null;
   }
 
@@ -194,7 +200,7 @@ export async function reRankWithPersona({
   try {
     const response = await createResponse({
       tag: 'persona_rerank',
-      model: getRerankModel(),
+      model,
       maxOutputTokens: getRerankMaxOutputTokens(),
       jsonSchema: {
         name: 'persona_rerank',
@@ -236,12 +242,21 @@ export async function reRankWithPersona({
     const json = parseResponseJson<PersonaRerankResult>(response);
     const text = json ? JSON.stringify(json) : '';
     if (!text) {
-      return null;
+      throw new OpenAIRequestError('invalid_output');
     }
-
-    return extractJson(text);
+    const result = extractJson(text);
+    const expectedIds = new Set(shortlist.map((entry) => entry.candidate.id));
+    if (
+      !result?.items.length ||
+      result.items.some((item) => !expectedIds.has(item.id)) ||
+      new Set(result.items.map((item) => item.id)).size !== result.items.length
+    ) {
+      throw new OpenAIRequestError('invalid_output');
+    }
+    logOpenAIOutcome('persona_rerank', model, 'model', null);
+    return result;
   } catch (error) {
-    console.warn('persona_rerank_failed', error);
+    logOpenAIOutcome('persona_rerank', model, 'fallback', openAIErrorReason(error));
     return null;
   }
 }

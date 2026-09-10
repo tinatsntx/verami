@@ -89,11 +89,13 @@ describe('bounded OpenAI transport', () => {
       runOpenAIRequest({ ...args, request, validate: assertOpenAIResponse }),
     ).rejects.toMatchObject({ reason: 'incomplete' });
     expect(getOpenAIReceipt(response)?.usage?.outputTokens).toBe(240);
+    const failure = await runOpenAIRequest({ ...args, request, validate: assertOpenAIResponse }).catch((error) => error);
+    expect(getOpenAIReceipt(failure)?.usage?.outputTokens).toBe(240);
     expect(console.info).toHaveBeenCalledWith(
       'openai_request',
       expect.objectContaining({ outcome: 'failed', outputTokens: 240 }),
     );
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it.each([

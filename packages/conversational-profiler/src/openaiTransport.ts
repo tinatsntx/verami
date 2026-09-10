@@ -170,6 +170,7 @@ export async function runOpenAIRequest<T extends object>(args: {
     args.retry === false ? 0 : boundedInteger(process.env.OPENAI_RETRY_MAX, 2, 0, 2);
   let attempts = 0;
   let lastUsage: OpenAIUsage | null = null;
+  let lastReceipt: OpenAIReceipt | null = null;
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_, reject) => {
     onAbort = () => reject(controller.signal.reason);
@@ -193,6 +194,7 @@ export async function runOpenAIRequest<T extends object>(args: {
           usage: openAIUsage(response),
         };
         receipts.set(response, receipt);
+        lastReceipt = receipt;
         lastUsage = receipt.usage;
         args.validate?.(response);
         console.info('openai_request', {
@@ -224,6 +226,18 @@ export async function runOpenAIRequest<T extends object>(args: {
       }
     }
   } catch (error) {
+    if (error && typeof error === 'object') {
+      receipts.set(
+        error,
+        lastReceipt ?? {
+          model: args.model,
+          responseId: null,
+          attempts,
+          latencyMs: Date.now() - startedAt,
+          usage: null,
+        },
+      );
+    }
     console.info('openai_request', {
       tag: safeLabel(args.tag),
       model: safeLabel(args.model),

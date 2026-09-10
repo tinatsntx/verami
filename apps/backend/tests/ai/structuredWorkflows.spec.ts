@@ -22,6 +22,14 @@ function assertStrictObjects(schema: any): void {
 
 describe('strict workflow response contracts', () => {
   beforeEach(() => create.mockReset());
+  it('falls back on a profile with the wrong field types', async () => {
+    create.mockResolvedValue({ output_text: '{"summary":{"private":"data"},"tagline":null}' });
+    const result = await generateProfileStory({
+      intake: { basics: {}, location: { city: 'Austin' }, preferences: {} } as any,
+    });
+    expect(typeof result.summary).toBe('string');
+    expect(result.summary).not.toContain('private');
+  });
   it('accepts a nullable profile tagline and sends a valid strict schema', async () => {
     create.mockResolvedValue({ output_text: '{"summary":"A thoughtful profile.","tagline":null}' });
     const result = await generateProfileStory({ intake: {} as any });

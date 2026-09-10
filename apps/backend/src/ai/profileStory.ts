@@ -1,4 +1,9 @@
-import { resolveOpenAIModel } from "@duet/conversational-profiler";
+import { resolveOpenAIModel } from '@duet/conversational-profiler';
+import {
+  logOpenAIOutcome,
+  openAIErrorReason,
+  OpenAIRequestError,
+} from '@duet/conversational-profiler';
 import type { IntakeSubmitInput } from '../schemas/intake';
 import { PROFILE_STORY_PROMPT } from './intakePrompts';
 import { shouldUseStub } from './openai';
@@ -37,11 +42,11 @@ export const generateProfileStoryStub: GenerateProfileStory = async ({ intake })
 };
 
 export const generateProfileStory: GenerateProfileStory = async ({ intake }) => {
+  const model = resolveOpenAIModel('profile');
   if (shouldUseStub()) {
+    logOpenAIOutcome('profile_story', model, 'fallback', 'not_configured');
     return generateProfileStoryStub({ intake });
   }
-
-  const model = resolveOpenAIModel("profile");
 
   try {
     const resp = await createResponse({
@@ -65,14 +70,20 @@ export const generateProfileStory: GenerateProfileStory = async ({ intake }) => 
       ]),
     });
     const parsed = parseResponseJson<Partial<ProfileStory>>(resp);
-    if (parsed?.summary) {
+    if (
+      typeof parsed?.summary === 'string' &&
+      parsed.summary.trim() &&
+      (parsed.tagline === null || typeof parsed.tagline === 'string')
+    ) {
+      logOpenAIOutcome('profile_story', model, 'model', null);
       return {
         summary: parsed.summary,
         tagline: typeof parsed.tagline === 'string' ? parsed.tagline : undefined,
       };
     }
-    return generateProfileStoryStub({ intake });
+    throw new OpenAIRequestError('invalid_output');
   } catch (error) {
+    logOpenAIOutcome('profile_story', model, 'fallback', openAIErrorReason(error));
     return generateProfileStoryStub({ intake });
   }
 };

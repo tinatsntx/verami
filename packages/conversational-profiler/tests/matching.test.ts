@@ -1,6 +1,7 @@
 import {
   computeCompatibilityScore,
   evaluateCompatibilityWithLLM,
+  evaluateCompatibilityWithReceipt,
   VeramiIntake,
   CompatibilityResult,
 } from "../src/matching";
@@ -188,7 +189,7 @@ describe("matching", () => {
       expect(result.summary).toBe("Baseline summary.");
     });
 
-    it("throws an error if the LLM returns no content", async () => {
+    it("marks empty output as a fallback, never as provider success", async () => {
       mockCreateJsonResponse.mockResolvedValueOnce({ id: "mock-response" });
       mockGetResponseOutputText.mockReturnValueOnce(null);
 
@@ -197,9 +198,38 @@ describe("matching", () => {
         b: { ...defaultIntake, userId: "user-2" },
       };
 
-      await expect(evaluateCompatibilityWithLLM(payload)).rejects.toThrow(
-        "LLM returned no content"
-      );
+      expect(await evaluateCompatibilityWithReceipt(payload)).toMatchObject({
+        source: "fallback", reason: "empty_output"
+      });
+    });
+    it.each([
+      "not-json", "{}", '{"score":99}',
+      JSON.stringify({ ...validJSONResponse, score: 101 }),
+      JSON.stringify({ ...validJSONResponse, label: "excellent" }),
+      JSON.stringify({ ...validJSONResponse, reasonsPositive: [123] }),
+    ])("does not count malformed or invalid output as success", async (content) => {
+      mockCreateJsonResponse.mockResolvedValueOnce({});
+      mockGetResponseOutputText.mockReturnValueOnce(content);
+      const result = await evaluateCompatibilityWithReceipt({ a: defaultIntake, b: defaultIntake });
+      expect(result.source).toBe("fallback");
+      expect(result.reason).toBe("invalid_output");
+      expect(result.result).toEqual(computeCompatibilityScore(defaultIntake, defaultIntake));
+    });
+    it("keeps provider failure reasons sanitized and preserves baseline blockers", async () => {
+      mockCreateJsonResponse.mockRejectedValueOnce({ status: 400, message: "private profile" });
+      const b = { ...defaultIntake, relationshipGoal12Months: ["casual"] };
+      const a = { ...defaultIntake, relationshipGoal12Months: ["long-term"] };
+      const result = await evaluateCompatibilityWithReceipt({ a, b });
+      expect(result).toMatchObject({ source: "fallback", reason: "invalid_request", receipt: null });
+      expect(result.result.hardBlockers.length).toBeGreaterThan(0);
+      expect(JSON.stringify(result)).not.toContain("private profile");
+    });
+    it("reports valid model output separately from the baseline", async () => {
+      mockCreateJsonResponse.mockResolvedValueOnce({});
+      mockGetResponseOutputText.mockReturnValueOnce(JSON.stringify(validJSONResponse));
+      expect(await evaluateCompatibilityWithReceipt({ a: defaultIntake, b: defaultIntake })).toMatchObject({
+        source: "model", reason: null, result: validJSONResponse
+      });
     });
   });
 });

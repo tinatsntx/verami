@@ -72,6 +72,63 @@ Preserve RCFA validity gating, server-only scoring, neutral vectors, and explici
 boundaries. Do not change deployed models or claim a clean production baseline without
 inspecting the actual deployment configuration and sanitized usage logs.
 
+## Reproduce the checks
+
+Run `npm run build --workspace packages/conversational-profiler` first. Use Node 20/npm 10.
+For hermetic tests, explicitly set `OPENAI_API_KEY` to an empty string in the test process
+so Prisma's dotenv loading cannot activate the ignored backend key. Leave `DATABASE_URL`
+unset for DB-free checks; only use an isolated test database for DB-backed suites.
+
+- `npm run test`: all workspace suites; note any skipped DB suites.
+- `npx tsx scripts/compat_eval.ts`: deterministic baseline, no paid requests.
+- With a configured key and `COMPAT_MATCHER_MODE=llm`, run the same eval with an explicit
+  `OPENAI_COMPAT_MODEL`. Astra also needs `OPENAI_ASTRA_ENABLED=true`. The eval requires
+  90% combined label/provider success, 95% provider success, and p95 at most 5 seconds.
+  These historical 12 fixtures are regression checks, not a sufficient release set.
+- `npx tsx scripts/openai_canary.ts --live`: DB-free synthetic paid canaries, at most
+  20 requests with retries disabled. Default models: GPT-4o-mini, GPT-5.2, Astra, and
+  GPT-5.6 Luna. Use `OPENAI_CANARY_MODELS` to choose a subset. The script changes only
+  its process environment and writes sanitized results to `test-results/openai-canary.json`.
+  It exercises production profile/concierge/reranker schemas plus streaming/tool calls;
+  it does not qualify photo vision or calendar quality.
+
+The scripts do not auto-load credentials. Configure the caller's environment or explicitly
+preload dotenv using `node -r dotenv/config --import tsx scripts/openai_canary.ts --live
+dotenv_config_path=apps/backend/.env`. Never paste a key into shell history or tracked files.
+Do not run tests and Prisma generation concurrently on Windows: the engine DLL can be locked.
+
+### Synthetic canary evidence, 2026-09-09
+
+All five checks passed for each model on the existing SDK. Observed totals across the five
+calls (Standard token-price estimates, not an invoice):
+
+| Model | Passed | Total estimated USD | Slowest call |
+| --- | --- | --- | --- |
+| GPT-4o-mini | 5/5 | 0.000447 | 3.59 s |
+| GPT-5.2 | 5/5 | 0.012408 | 7.09 s |
+| GPT-6 Astra | 5/5 | 0.038890 | 7.30 s |
+| GPT-5.6 Luna | 5/5 | 0.000921 | 3.93 s |
+
+This is one synthetic sample per check and model, not a performance/quality ranking.
+No production model changes are justified by this sample alone. Keep Astra disabled
+until deployed baseline inspection, representative per-workload evaluation, human safety
+review, and explicit release approval are complete.
+
+The 12-case compatibility eval was also run with retries disabled:
+
+| Mode | Label matches | Provider success | p95 | Estimated total USD | Existing gates |
+| --- | --- | --- | --- | --- | --- |
+| Deterministic baseline | 11/12 | Not applicable | <1 ms | 0 | Pass |
+| GPT-5.2 | 8/12 | 12/12 | 9.39 s | 0.077583 | Fail |
+| Astra, low reasoning | 9/12 | 12/12 | 9.17 s | 0.284890 | Fail |
+
+Both provider paths returned validated output with no fallback; label agreement and latency
+failed the unchanged gates. These findings do not isolate a model regression or establish
+consumer matching quality. Do not lower thresholds or rewrite gold labels to enable rollout.
+Expand the reviewed fixture set, assess each workload's actual quality/safety requirements,
+and investigate the slowest cases before activating a candidate. The implementation leaves
+Astra disabled; the actual Render model configuration/log baseline has not been inspected.
+
 References: [model migration](https://developers.openai.com/api/docs/guides/latest-model),
 [strict schemas](https://developers.openai.com/api/docs/guides/structured-outputs#all-fields-must-be-required),
 [reasoning budgets](https://developers.openai.com/api/docs/guides/reasoning),
