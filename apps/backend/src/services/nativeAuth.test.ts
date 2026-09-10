@@ -43,6 +43,8 @@ describe('native PKCE', () => {
 describeDb('native sessions (isolated database)', () => {
   beforeEach(() => {
     process.env.NATIVE_AUTH_ENABLED = 'true';
+    process.env.JWT_SECRET = 'test-jwt-secret';
+    process.env.JWT_ACCESS_SECRET = 'test-jwt-secret';
   });
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: { in: users } } });
