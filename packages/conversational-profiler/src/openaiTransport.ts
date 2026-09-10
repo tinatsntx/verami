@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 /** Shared, bounded transport policy. Receipts never contain prompts or user data. */
 export type OpenAIUsage = {
   inputTokens: number;
@@ -192,7 +190,10 @@ export async function runOpenAIRequest<T extends object>(args: {
   request: (signal: AbortSignal) => Promise<T>;
 }): Promise<T> {
   const startedAt = Date.now();
-  const invocationId = randomUUID();
+  // Node 20 and browsers expose Web Crypto; no Node-only import in this shared bundle.
+  const invocationId = (
+    globalThis as unknown as { crypto: { randomUUID(): string } }
+  ).crypto.randomUUID();
   const attemptReceipts: OpenAIAttemptReceipt[] = [];
   const timeoutMs =
     args.timeoutMs ?? boundedInteger(process.env.OPENAI_REQUEST_TIMEOUT_MS, 12000, 1000, 120000);
