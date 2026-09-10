@@ -1,3 +1,4 @@
+import { excludedMemberIds } from "../services/memberBlocks";
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -2313,9 +2314,11 @@ dashboardRouter.get(
       selfieApproved: selfieStatus === 'approved',
     });
 
+    const excluded = await excludedMemberIds(userId);
     const matchRows = await prisma.match.findMany({
       where: {
         OR: [{ a: userId }, { b: userId }],
+        AND: [{ a: { notIn: excluded } }, { b: { notIn: excluded } }],
       },
       orderBy: { createdAt: 'desc' },
       take: 20,

@@ -1,3 +1,4 @@
+import { excludedMemberIds, memberPairIsBlocked, lockMemberPair } from "../services/memberBlocks";
 import { Router } from "express";
 import { z } from "zod";
 
@@ -736,6 +737,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       return;
     }
 
+    const excluded = new Set(await excludedMemberIds(seeker.id));
     const requestedLimit = limit ?? 20;
     const seekerChemistryInsights = (seeker as any).chemistryInsightsJson ?? null;
     const seekerTier = resolveMembershipTier({
@@ -788,6 +790,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       }
       res.json({
         ...cachedPayload,
+        items: cachedPayload.items.filter((item: any) => !excluded.has(item.id)),
         meta: buildMatchDropMeta(cadence, existingSlate.generatedAt, existingSlate.nextDropAt, true),
       });
       return;
@@ -808,7 +811,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     const ranker = getRankerForVariant(experiment.variant);
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
     const ranked = await ranker.rank(snapshots, rankerContext, requestedLimit);
-    const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
+    const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id && !excluded.has(entry.candidate.id));
     const rankedCandidateIds = rankedItems.map((entry) => entry.candidate.id);
     const queryableCandidateIds = rankedCandidateIds.filter((candidateId) => isUuidLike(candidateId));
 
@@ -1271,8 +1274,9 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
       return;
     }
 
+    const excluded = new Set(await excludedMemberIds(user.id));
     const dropCount = chemistryDropCount();
-    const items = payload.items.slice(0, dropCount).map((entry: any) => {
+    const items = payload.items.filter((item: any) => !excluded.has(item.id)).slice(0, dropCount).map((entry: any) => {
       const chemistryRerankApplied = Boolean(entry?.chemistryRerank?.applied);
       const existingWhy = Array.isArray(entry?.whyYoureSeeingThis)
         ? entry.whyYoureSeeingThis.filter((item: unknown) => typeof item === "string")
@@ -1472,9 +1476,11 @@ router.post(
       updateData.chatOpenedAt = null;
     }
 
-    match = await prisma.match.update({
-      where: { id: match.id },
-      data: updateData,
+    const consentMatchId = match.id;
+    match = await prisma.$transaction(async tx => {
+      await lockMemberPair(tx, viewer.id, target.id);
+      if (await memberPairIsBlocked(viewer.id, target.id, tx)) throw new Error("connection_unavailable");
+      return tx.match.update({ where: { id: consentMatchId }, data: updateData });
     });
 
     if (openedNow) {
@@ -1808,6 +1814,10 @@ router.post(
 
     const now = new Date();
     const sendResult = await prisma.$transaction(async (tx) => {
+      const otherMemberId = match.a === viewer.id ? match.b : match.a;
+      if (!otherMemberId) return { error: "not_part_of_match" as const };
+      await lockMemberPair(tx, viewer.id, otherMemberId);
+      if (await memberPairIsBlocked(viewer.id, otherMemberId, tx)) return { error: "chat_not_ready" as const };
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "matches" WHERE "id" = ${match.id}::uuid FOR UPDATE
       `;

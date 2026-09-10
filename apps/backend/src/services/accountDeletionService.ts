@@ -956,6 +956,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       : null,
   });
 
+  const memberBlocks = await prisma.memberBlock.findMany({ where: { blockerId: userId }, select: { blockedId: true, createdAt: true } });
   const nativeSessions = await prisma.nativeSession.findMany({ where: { userId }, select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } });
   const job = await prisma.accountDataExportJob.create({
     data: {
@@ -964,7 +965,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       requestedAt: now,
       expiresAt,
       downloadToken,
-      payload: { ...payload, nativeSessions } as any,
+      payload: { ...payload, nativeSessions, memberBlocks } as any,
     },
     select: {
       id: true,

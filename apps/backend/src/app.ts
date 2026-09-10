@@ -15,6 +15,8 @@ import { requireStepUpVerification } from "./middleware/requireStepUpVerificatio
 import { trackUserActivity } from "./middleware/trackUserActivity";
 import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
+import { memberBlocksRouter } from "./routes/memberBlocks";
+import { memberInteractionGuard } from "./middleware/memberInteraction";
 import { nativeAuthRouter } from "./routes/nativeAuth";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
@@ -235,8 +237,10 @@ export function createApp(): Express {
     launchGate,
     requireRcfaComplete(),
     stepUp,
+    memberInteractionGuard,
     matches,
   );
+  app.use("/v1/member-blocks", authGuard, memberBlocksRouter);
   app.use("/v1/reports", authGuard, trackActivity, launchGate, reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, safetySignals);
   app.use("/v1/verification", verification);
@@ -245,7 +249,7 @@ export function createApp(): Express {
   app.use("/v1/credentials", credentialsPublic);
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
-  app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
+  app.use("/v1/me", authGuard, trackActivity, launchGate, memberInteractionGuard, dashboardRouter);
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
   app.use("/v1/account", authGuard, emailPreferencesRouter);
   app.use("/v1/email-preferences", emailUnsubscribeRouter);
