@@ -34,7 +34,7 @@ async function main() {
   // Limit each run to at most 20 calls, no retries, and 12 seconds per call.
   process.env.OPENAI_RETRY_MAX = '0';
   process.env.OPENAI_REQUEST_TIMEOUT_MS = '12000';
-  process.env.DASHBOARD_CONCIERGE_TIMEOUT_MS = '12000';
+  process.env.CONCIERGE_REPLY_TIMEOUT_MS = '12000';
   process.env.OPENAI_ASTRA_ENABLED = 'true';
   process.env.OPENAI_ASTRA_WORKLOADS = '';
   process.env.OPENAI_ASTRA_REASONING_EFFORT = 'low';

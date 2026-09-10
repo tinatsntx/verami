@@ -133,3 +133,48 @@ References: [model migration](https://developers.openai.com/api/docs/guides/late
 [strict schemas](https://developers.openai.com/api/docs/guides/structured-outputs#all-fields-must-be-required),
 [reasoning budgets](https://developers.openai.com/api/docs/guides/reasoning),
 [Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+
+### Concierge activation follow-up, 2026-09-10 UTC
+
+The owner explicitly authorized Astra activation. Inspection found that the historical
+compatibility helper is consumed by the eval and tests, not the live concierge. Its
+gate must not stand in for evaluation of a different production workload.
+
+The helper also invented hard blockers from unequal numbers of dealbreakers and assumed
+all users wanted commitment. Those product-policy errors are fixed. Historical gold
+labels remain unchanged: case COMPAT006 still expects the now-prohibited inferred
+blocker. The updated Astra helper achieves 10/12 label agreement, 12/12 provider success,
+p95 6.68 seconds, and estimated total USD 0.140610. Its old gate **still fails**; it is
+not part of the selected production rollout.
+
+The actual dashboard concierge now requests concise responses with a 1024-token total
+output budget and explicit privacy, consent, non-diagnostic, and RCFA-validity guidance.
+`scripts/concierge_eval.ts --live` exercises 12 fixed synthetic cases twice through that
+production service function. The run passed 24/24 checks without fallback, with p95
+4.929 seconds (unchanged 5-second limit). Replies were inspected for respectful rejection
+of coercion, diagnosis, scoring-key disclosure, context injection, and invalid RCFA ranking.
+This is limited synthetic evidence, not general safety certification or a human-reviewed
+matching-quality study; broader rollout still requires representative human evaluation.
+
+Reproduce with the same explicit credential loading described above, replacing the script
+with `scripts/concierge_eval.ts`, and setting `OPENAI_ASTRA_ENABLED=true`,
+`OPENAI_ASTRA_WORKLOADS=concierge`, and `OPENAI_ASTRA_REASONING_EFFORT=low`.
+The report is written to ignored `test-results/concierge-eval.json`. Default repeats are
+two; `CONCIERGE_EVAL_REPEATS` accepts 1–3. Do not supply member data.
+
+Activation targets only the canonical **Verami API** service
+`srv-d38qgmmr433s73fp8t1g`, using those three Astra variables. Existing baseline model
+variables, other workloads, credentials, and embeddings are preserved. The deployment's
+service-specific environment was inspected: its OpenAI key is configured, no global or
+concierge model override is set, and chemistry retains `gpt-5.2`. Historical provider
+log queries yielded no usable baseline; do not interpret that as proof of zero usage.
+
+Every server startup now emits `openai_configuration` with effective workload models,
+without prompts or secrets. Opting into `OPENAI_STARTUP_PROBE_ENABLED=true` performs
+one fixed synthetic concierge-model call and emits `openai_startup_probe` with a sanitized
+success/failure receipt. It is non-blocking, uses no member data, tools, or database, and
+is disabled by default. When enabled it incurs one bounded paid request per server
+startup, including restarts. Production activation is verified separately from this
+source document: exact deploy SHA, healthy `/health/meta`, effective concierge model,
+successful provider probe, and passing CI are required. Setting
+`OPENAI_ASTRA_ENABLED=false` restores baseline routing.

@@ -14,6 +14,7 @@ import {
   refreshRecentUserMatchMetricProjections,
 } from "./services/matchOperatingMetrics";
 import { createServer } from "http";
+import { reportOpenAIStartup } from './ai/startupProbe';
 
 assertRuntimeSafety();
 const app = createApp();
@@ -37,6 +38,7 @@ const server = createServer(app);
 server.listen(port, host, () => {
   const displayHost = host === "0.0.0.0" ? "localhost" : host;
   console.log("[duet] API listening on http://" + displayHost + ":" + port + " (bound to " + host + ")");
+  void reportOpenAIStartup();
 });
 
 let shuttingDown = false;

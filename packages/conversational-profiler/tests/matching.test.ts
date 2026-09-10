@@ -71,6 +71,11 @@ describe("matching", () => {
       expect(result.score).toBe(90);
     });
 
+    it("does not overstate confidence from only two shared values", () => {
+      const a = { ...defaultUser, relationshipGoal12Months: ["serious"], partnerValues: ["honesty", "kindness"] };
+      expect(computeCompatibilityScore(a, { ...a, userId: "user-2" }).label).toBe("good");
+    });
+
     it("blocks when one wants serious and the other wants casual", () => {
       const a = {
         ...defaultUser,
@@ -88,7 +93,7 @@ describe("matching", () => {
       expect(result.hardBlockers[0]).toContain("serious");
     });
 
-    it("handles large dealbreaker asymmetry causing a hard blocker", () => {
+    it("does not invent a hard blocker from different numbers of dealbreakers", () => {
       const a = {
         ...defaultUser,
         dealbreakers: ["smoking", "pets", "kids", "distance"],
@@ -100,9 +105,8 @@ describe("matching", () => {
       };
 
       const result = computeCompatibilityScore(a, b);
-      expect(result.label).toBe("blocked");
-      expect(result.hardBlockers.length).toBeGreaterThan(0);
-      expect(result.hardBlockers[0]).toContain("hard dealbreakers");
+      expect(result.label).not.toBe("blocked");
+      expect(result.hardBlockers).toEqual([]);
     });
 
     it("correctly penalizes large differences in emotional availability", () => {
