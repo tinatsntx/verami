@@ -30,7 +30,7 @@ struct ConversationView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Eyebrow(text: "A small place to start")
                             if case .connection(let connection) = destination {
-                                Text(connection.warmIntro?.conversationStarter ?? "What’s something that made your week a little better?").font(.system(.title2, design: .serif)).lineSpacing(3)
+                                Text(connection.warmIntro?.conversationStarter ?? "What’s something that made your week a little better?").font(.system(.title2, design: .default)).lineSpacing(3)
                                 Button("Use this opening") { draft = connection.warmIntro?.conversationStarter ?? "What’s something that made your week a little better?"; composing = true }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                             }
                         }.padding(22).card()
@@ -42,7 +42,7 @@ struct ConversationView: View {
                                 Text(message.text).font(.body).lineSpacing(4).textSelection(.enabled)
                                 if let date = message.createdAt.isoDate { Text(date.formatted(date: .omitted, time: .shortened)).font(.caption2).opacity(0.65) }
                             }.padding(17).foregroundStyle(message.isYou ? Color.white : Palette.ink)
-                                .background(message.isYou ? Palette.forest : Palette.card, in: RoundedRectangle(cornerRadius: 20))
+                                .background(message.isYou ? Palette.primary : Palette.card, in: RoundedRectangle(cornerRadius: 20))
                             if !message.isYou { Spacer(minLength: 36) }
                         }.id(message.id).accessibilityIdentifier("message-\(message.id)")
                     }
@@ -63,8 +63,8 @@ struct ConversationView: View {
     }
     private var veraIntroduction: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack { Image(systemName: "sparkle").font(.system(size: 32, weight: .light)).frame(width: 66, height: 66).background(Palette.sage, in: Circle()); Spacer(); Pill(text: "Your AI concierge") }
-            Text("A little guidance.\nA lot more you.").font(.system(size: 35, design: .serif)).tracking(-1)
+            HStack { Image(systemName: "sparkle").font(.system(size: 32, weight: .light)).frame(width: 66, height: 66).background(Palette.softSurface, in: Circle()); Spacer(); Pill(text: "Your AI concierge") }
+            Text("A little guidance.\nA lot more you.").font(.system(size: 35, design: .default)).tracking(-1)
             Text("I’m Vera. Think of me as a thoughtful sounding board for your dating life. You decide what feels right.").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(4)
             if messages.isEmpty {
                 VStack(spacing: 10) {
@@ -86,7 +86,7 @@ struct ConversationView: View {
                 TextField(destination.isVera ? "Ask Vera anything…" : "A little hello…", text: $draft, axis: .vertical)
                     .lineLimit(1...5).focused($composing).padding(.horizontal, 17).padding(.vertical, 14).background(Palette.card, in: RoundedRectangle(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).stroke(Palette.line, lineWidth: 1))
                     .accessibilityIdentifier("messageInput").onChange(of: draft) { _, value in if value.count > 2000 { draft = String(value.prefix(2000)) } }
-                Button { Task { await send() } } label: { Image(systemName: "arrow.up").font(.title3.weight(.medium)).foregroundStyle(.white).frame(width: 48, height: 48).background(Palette.forest, in: Circle()) }
+                Button { Task { await send() } } label: { Image(systemName: "arrow.up").font(.title3.weight(.medium)).foregroundStyle(.white).frame(width: 48, height: 48).background(Palette.primary, in: Circle()) }
                     .disabled(draft.nonEmpty == nil || sending || !canCompose).opacity(draft.nonEmpty == nil || sending || !canCompose ? 0.4 : 1).accessibilityLabel("Send message").accessibilityIdentifier("sendMessage")
             }
             Text(store.isPreview ? "Preview conversations stay on this screen." : destination.isVera ? "AI guidance can be imperfect. Your judgment comes first." : "Kindness goes a long way.").font(.caption2).foregroundStyle(Palette.secondary)

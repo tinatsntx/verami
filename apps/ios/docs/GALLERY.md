@@ -1,6 +1,6 @@
 # Verami screen gallery
 
-Actual iPhone Air simulator screenshots from passing UI tests. People and conversations are the app’s labeled preview fixtures.
+Actual iPhone Air simulator screenshots from the verified build. Member screens come from passing UI tests; Welcome screens were captured after a fresh launch. People and conversations are the app’s labeled preview fixtures.
 
 | Today | Connections |
 | --- | --- |
@@ -14,8 +14,14 @@ Actual iPhone Air simulator screenshots from passing UI tests. People and conver
 | --- | --- |
 | ![Privacy](screenshots/privacy.png) | ![Reflections](screenshots/reflections.png) |
 
+## Welcome
+
+| Light | Dark |
+| --- | --- |
+| ![Welcome](screenshots/welcome.png) | ![Welcome in dark mode](screenshots/welcome-dark.png) |
+
 ## Large text and dark mode
 
-Actual iPhone 17e simulator capture at the largest accessibility text setting.
+Actual iPhone Air simulator capture at the largest accessibility text setting.
 
 ![Large text in dark mode](screenshots/large-text-dark.png)

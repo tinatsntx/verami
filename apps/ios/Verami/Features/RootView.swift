@@ -7,7 +7,7 @@ struct RootView: View {
         Group {
             if store.phase == .welcome { WelcomeView() } else { MemberShell() }
         }
-        .environment(store).tint(Palette.ink)
+        .environment(store).tint(Palette.interactive)
         .preferredColorScheme(testColorScheme)
         .task { await store.restore() }
         .onChange(of: scenePhase) { _, phase in
@@ -15,7 +15,7 @@ struct RootView: View {
         }
         .overlay {
             if scenePhase != .active {
-                ZStack { Palette.canvas.ignoresSafeArea(); VStack(spacing: 12) { VeramiMark(size: 62); Text("verami").font(.system(.largeTitle, design: .serif)) }.foregroundStyle(Palette.ink) }.accessibilityHidden(true)
+                ZStack { Palette.canvas.ignoresSafeArea(); VeramiWordmark(size: 56).foregroundStyle(Palette.ink) }.accessibilityHidden(true)
             }
         }
     }
@@ -44,7 +44,7 @@ struct MemberShell: View {
                 .badge(store.dashboard?.counts.unreadMessages ?? 0)
             NavigationStack { ConversationView(destination: .vera) }.tabItem { Label("Vera", systemImage: "sparkle") }.tag(AppStore.Tab.vera)
             NavigationStack { YouView() }.tabItem { Label("You", systemImage: "person.crop.circle") }.tag(AppStore.Tab.you)
-        }.tint(Palette.ink)
+        }.tint(Palette.interactive)
         }
     }
     private var previewBanner: some View {
@@ -52,6 +52,6 @@ struct MemberShell: View {
             Label(typeSize.isAccessibilitySize ? "Preview" : "Preview · sample people & conversations", systemImage: "eye").font(.caption2)
             Spacer(minLength: 8)
             Button("Exit") { Task { await store.signOut() } }.font(.caption.weight(.semibold)).frame(minHeight: 44).accessibilityIdentifier("exitPreview")
-        }.padding(.horizontal, 20).foregroundStyle(Palette.ink).background(Palette.sage)
+        }.padding(.horizontal, 20).foregroundStyle(Palette.ink).background(Palette.softSurface)
     }
 }

@@ -21,7 +21,7 @@ struct PhotosView: View {
                         Button("Remove photo \(index + 1)", role: .destructive) { removing = index }.frame(minHeight: 44).disabled(busy)
                     }
                 }
-                PhotosPicker(selection: $selection, matching: .images, photoLibrary: .shared()) { Label("Choose a photo", systemImage: "photo.badge.plus").frame(maxWidth: .infinity, minHeight: 52).background(Palette.sage, in: RoundedRectangle(cornerRadius: 18)) }.disabled(busy)
+                PhotosPicker(selection: $selection, matching: .images, photoLibrary: .shared()) { Label("Choose a photo", systemImage: "photo.badge.plus").frame(maxWidth: .infinity, minHeight: 52).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 18)) }.disabled(busy)
                 if let selectedData, let image = UIImage(data: selectedData) {
                     Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 22))
                     PrimaryButton(title: "Add to my profile", loading: busy) { Task { await upload(selectedData) } }

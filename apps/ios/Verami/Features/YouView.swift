@@ -11,13 +11,13 @@ struct YouView: View {
                     Avatar(name: store.firstName, size: 80)
                     VStack(alignment: .leading, spacing: 8) {
                         Eyebrow(text: "Beautifully yourself")
-                        Text(store.profile?.displayName ?? store.firstName).font(.system(size: 35, design: .serif)).tracking(-0.7)
+                        Text(store.profile?.displayName ?? store.firstName).font(.system(size: 35, design: .default)).tracking(-0.7)
                         if let location = store.profile?.location, !location.isEmpty { Text(location).font(.subheadline).foregroundStyle(Palette.secondary) }
                     }
                 }
                 if let profile = store.profile {
                     VStack(alignment: .leading, spacing: 17) {
-                        Text(profile.headline?.nonEmpty ?? "Make your profile feel like you.").font(.system(.title2, design: .serif))
+                        Text(profile.headline?.nonEmpty ?? "Make your profile feel like you.").font(.system(.title2, design: .default))
                         if let bio = profile.bio?.nonEmpty { Text(bio).font(.subheadline).lineSpacing(4).foregroundStyle(Palette.secondary) }
                         Button { editor = .init(profile: profile) } label: { Label("Edit your story", systemImage: "pencil").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }.accessibilityIdentifier("editProfile")
                     }.padding(22).card()
@@ -39,9 +39,9 @@ struct YouView: View {
                 }.card().buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { Eyebrow(text: "Your membership"); Spacer(); Pill(text: membershipName) }
-                    Text("Meaningful connections start here.").font(.system(.title3, design: .serif))
+                    Text("Meaningful connections start here.").font(.system(.title3, design: .default))
                     Text("Your existing membership travels with your account.").font(.caption).foregroundStyle(Palette.secondary)
-                }.padding(22).background(Palette.sage, in: RoundedRectangle(cornerRadius: 24))
+                }.padding(22).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 24))
                 Button(store.isPreview ? "Leave preview" : "Sign out") { confirmSignOut = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(Palette.secondary)
                 VStack(spacing: 9) { VeramiMark(size: 25); Text("Made with intention. Verami 1.0").font(.caption2) }.foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)
             }.padding(24)
@@ -73,7 +73,7 @@ struct ProfileEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text("The best version of your profile is the one that sounds like you.").font(.system(.title3, design: .serif)).listRowBackground(Palette.sage) }
+                Section { Text("The best version of your profile is the one that sounds like you.").font(.system(.title3, design: .default)).listRowBackground(Palette.softSurface) }
                 Section("The essentials") {
                     TextField("Display name", text: $profile.displayName).textContentType(.givenName).accessibilityIdentifier("displayName")
                     TextField("Pronouns (optional)", text: binding(\.pronouns))

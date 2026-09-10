@@ -8,7 +8,7 @@ struct ConnectionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Eyebrow(text: "People, with possibility")
-                Text("Good conversations\nstart here.").font(.system(size: 37, design: .serif)).tracking(-1.2)
+                Text("Good conversations\nstart here.").font(.system(size: 37, design: .default)).tracking(-1.2)
                 Text("Take your time. Be curious. Be yourself.").font(.subheadline).foregroundStyle(Palette.secondary)
                 if let error = store.error { ErrorNotice(message: error) { Task { await store.refresh() } } }
                 if filtered.isEmpty {
@@ -20,7 +20,7 @@ struct ConnectionsView: View {
                             HStack(alignment: .top, spacing: 15) {
                                 Avatar(name: connection.partnerName, size: 58)
                                 VStack(alignment: .leading, spacing: 7) {
-                                    HStack { Text(connection.partnerName).font(.headline); Spacer(); if connection.unread { Circle().fill(Palette.forest).frame(width: 8, height: 8).accessibilityLabel("Unread messages") } }
+                                    HStack { Text(connection.partnerName).font(.headline); Spacer(); if connection.unread { Circle().fill(Palette.primary).frame(width: 8, height: 8).accessibilityLabel("Unread messages") } }
                                     Text(connection.lastMessage?.text ?? connection.warmIntro?.headline ?? "A new introduction, just for you.").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
                                     Text(connection.introWindowClosed ? "Conversation closed" : connection.lastMessage == nil ? "A new introduction" : "Continue your conversation").font(.caption).foregroundStyle(Palette.accent)
                                 }
@@ -49,7 +49,7 @@ struct ConnectionDetailView: View {
                 ProfileArtwork(profile: profile).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 26))
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.system(size: 39, design: .serif)).tracking(-1)
+                        Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.system(size: 39, design: .default)).tracking(-1)
                         if let location = profile?.location, !location.isEmpty { Label(location, systemImage: "mappin").font(.subheadline).foregroundStyle(Palette.secondary) }
                     }
                     Spacer()
@@ -57,15 +57,15 @@ struct ConnectionDetailView: View {
                 }
                 if let error { ErrorNotice(message: error) { Task { await load() } } }
                 if loading { ProgressView("Getting to know the details…") }
-                if let headline = profile?.headline?.nonEmpty { Text(headline).font(.system(.title2, design: .serif)).lineSpacing(4) }
+                if let headline = profile?.headline?.nonEmpty { Text(headline).font(.system(.title2, design: .default)).lineSpacing(4) }
                 if let bio = profile?.bio?.nonEmpty { Text(bio).font(.body).foregroundStyle(Palette.secondary).lineSpacing(5) }
                 if let intro = connection.warmIntro {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack { Image(systemName: "sparkle"); Eyebrow(text: "A note from your concierge") }
-                        Text("What brought you together").font(.system(.title2, design: .serif))
+                        Text("What brought you together").font(.system(.title2, design: .default))
                         ForEach(intro.whyThisCouldWork, id: \.self) { reason in Label { Text(reason).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "leaf").font(.caption) }.font(.subheadline).foregroundStyle(Palette.secondary) }
                         Text("A starting point for getting to know each other.").font(.caption).foregroundStyle(Palette.secondary)
-                    }.padding(22).background(Palette.sage, in: RoundedRectangle(cornerRadius: 24))
+                    }.padding(22).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 24))
                 }
                 if let values = profile?.snapshotSummary?.values, !values.isEmpty {
                     SectionHeading(title: "What matters to \(connection.partnerName)")
@@ -80,7 +80,7 @@ struct ConnectionDetailView: View {
                     }.padding(22).card()
                 }
                 NavigationLink { ConversationView(destination: .connection(connection)) } label: {
-                    Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(.white).background(Palette.forest, in: RoundedRectangle(cornerRadius: 18))
+                    Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(.white).background(Palette.primary, in: RoundedRectangle(cornerRadius: 18))
                 }.accessibilityIdentifier("openConversation")
                 Button("Report a concern") { showReport = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Palette.secondary)
             }.padding(24)
@@ -113,7 +113,7 @@ struct ProfileArtwork: View {
                 }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
             } else {
                 ConnectionArtwork().overlay(alignment: .bottomLeading) {
-                    if let name = profile?.displayName { Text(name).font(.system(size: 70, weight: .regular, design: .serif)).tracking(-3).foregroundStyle(Palette.forest).padding(24).accessibilityHidden(true) }
+                    if let name = profile?.displayName { Text(name).font(.system(size: 70, weight: .regular, design: .default)).tracking(-3).foregroundStyle(Palette.interactive).padding(24).accessibilityHidden(true) }
                 }
             }
         }.accessibilityLabel(url == nil ? "Profile illustration" : "Profile photo")

@@ -7,15 +7,14 @@ struct WelcomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 9) {
-                    VeramiMark(size: 32)
-                    Text("verami").font(.system(size: 33, weight: .regular, design: .serif)).tracking(-1.5)
+                    VeramiWordmark()
                     Spacer()
                     Eyebrow(text: "Made for real life")
                 }.padding(.top, 16).padding(.bottom, 30)
-                ConnectionArtwork().frame(height: 300).clipShape(UnevenRoundedRectangle(topLeadingRadius: 130, bottomLeadingRadius: 24, bottomTrailingRadius: 24, topTrailingRadius: 130))
-                    .overlay(alignment: .bottom) { Text("A little intention changes everything.").font(.system(.caption, design: .serif)).foregroundStyle(Palette.forest).padding(.bottom, 18) }
+                ConnectionArtwork().frame(height: 300).clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 28, bottomTrailingRadius: 28, topTrailingRadius: 28))
+                    .overlay(alignment: .bottom) { Text("A little intention changes everything.").font(.system(.caption, design: .default)).foregroundStyle(Palette.interactive).padding(.bottom, 18) }
                 Eyebrow(text: "Less searching. More meaning.").padding(.top, 32)
-                Text("Someone worth\nslowing down for.").font(.system(size: 43, weight: .regular, design: .serif)).tracking(-1.8).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+                Text("Someone worth\nslowing down for.").font(.system(size: 43, weight: .bold, design: .default)).tracking(-1.8).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                 Text("Thoughtful introductions. A little guidance.\nMore room for a connection that feels like you.")
                     .font(.body).lineSpacing(4).foregroundStyle(Palette.secondary).padding(.top, 16).padding(.bottom, 28)
                 PrimaryButton(title: "Find your kind of connection", icon: "arrow.right") { showSignIn = true }.accessibilityIdentifier("getStarted")

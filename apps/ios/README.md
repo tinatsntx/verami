@@ -4,6 +4,18 @@ A native SwiftUI companion to the Verami member service in `apps/backend`. iOS 1
 
 ![Verami Today](docs/screenshots/today.png)
 
+## Brand assets
+
+The app follows the public website’s palette in `landing/styles.20260430.css`: indigo `#6B5CFF`, coral `#FF6B57`, pale background `#F8F8FC`, and dark text `#15172D`. Dark appearance uses readable variants of those colors. Headers pair the website’s original indigo mark with its capitalized bold sans-serif wordmark.
+
+The original mark and app icon come from `landing/verami_logo_mark.svg` and `landing/verami_app_icon_1024.png`; the connection illustration comes from `apps/web/src/components/ConnectionArtwork.tsx`. No replacement logo is drawn by the iPhone client. To re-import updated website artwork after installing the repository dependencies, run from the repository root:
+
+```sh
+node apps/ios/scripts/sync-brand-assets.mjs
+```
+
+This produces checked-in 1×/2×/3× images and removes the app icon’s unused alpha channel without changing its RGB pixels. Xcode needs no image conversion dependencies.
+
 ## Run on this laptop
 
 Open `Verami.xcodeproj` in Xcode. Choose scheme **Verami** and an iPhone simulator, then Run. Choose **Take a look around** for an explicitly labeled preview with fictional people. Preview actions never submit messages, reports, photos, exports, or deletion requests to the service.

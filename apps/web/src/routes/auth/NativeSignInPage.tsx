@@ -46,10 +46,13 @@ export function NativeSignInPage() {
     }
   }
   return (
-    <main className="min-h-screen bg-[#f8f7ef] px-6 py-20 text-[#23483c]">
+    <main className="min-h-screen bg-[#f8f8fc] px-6 py-20 text-[#15172d]">
       <div className="mx-auto max-w-md space-y-6 rounded-3xl bg-white p-8 shadow-sm">
-        <p className="font-serif text-3xl">verami</p>
-        <h1 className="font-serif text-4xl">Your connection starts here.</h1>
+        <div className="flex items-center gap-2.5">
+          <img src="/media/verami/verami_logo_mark.svg" alt="" width={36} height={36} />
+          <span className="text-2xl font-extrabold text-[#1f2937]">Verami</span>
+        </div>
+        <h1 className="text-4xl font-semibold">Your connection starts here.</h1>
         {!params ? (
           <p role="alert">
             This sign-in link has expired or is incomplete. Please open Verami on your iPhone and
@@ -61,7 +64,7 @@ export function NativeSignInPage() {
           <>
             <p>Sign in securely, then return to the Verami iPhone app.</p>
             <Link
-              className="inline-block rounded-full bg-[#23483c] px-6 py-3 text-white"
+              className="inline-block rounded-full bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600 px-6 py-3 text-white"
               to={`/login?callbackUrl=${encodeURIComponent(callback)}`}
             >
               Sign in to Verami
@@ -74,7 +77,7 @@ export function NativeSignInPage() {
               Verami iPhone app.
             </p>
             <button
-              className="rounded-full bg-[#23483c] px-6 py-3 text-white disabled:opacity-50"
+              className="rounded-full bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600 px-6 py-3 text-white disabled:opacity-50"
               disabled={busy}
               onClick={() => void continueInApp()}
             >

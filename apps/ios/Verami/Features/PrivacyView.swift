@@ -10,8 +10,8 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Image(systemName: "hand.raised").font(.system(size: 35, weight: .light)).padding(20).background(Palette.sage, in: Circle())
-                Text("Your trust matters.").font(.system(size: 35, design: .serif)).tracking(-1)
+                Image(systemName: "hand.raised").font(.system(size: 35, weight: .light)).padding(20).background(Palette.softSurface, in: Circle())
+                Text("Your trust matters.").font(.system(size: 35, design: .default)).tracking(-1)
                 Text("You decide what you share. You can request a copy of your information or ask us to delete your account from here.").foregroundStyle(Palette.secondary).lineSpacing(4)
                 VStack(alignment: .leading, spacing: 18) {
                     Label("Your session is stored in the iPhone’s Keychain.", systemImage: "lock")
@@ -19,7 +19,7 @@ struct PrivacyView: View {
                     Label("Your relationship reflections support introductions. They aren’t a diagnosis.", systemImage: "leaf")
                 }.font(.subheadline).foregroundStyle(Palette.secondary).padding(22).card()
                 PrimaryButton(title: "Request a copy of my data", icon: "arrow.down.document", loading: exportBusy) { Task { await exportData() } }.accessibilityIdentifier("requestExport")
-                if let exportMessage { Text(exportMessage).font(.subheadline).padding(18).background(Palette.sage, in: RoundedRectangle(cornerRadius: 18)).accessibilityIdentifier("exportConfirmation") }
+                if let exportMessage { Text(exportMessage).font(.subheadline).padding(18).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 18)).accessibilityIdentifier("exportConfirmation") }
                 if let exportFile { ShareLink(item: exportFile) { Label("Save or share your data", systemImage: "square.and.arrow.up").frame(minHeight: 44) } }
                 NavigationLink("Blocked members") { BlockedMembersView() }.frame(minHeight: 44)
                 if let error { ErrorNotice(message: error) }
@@ -80,7 +80,7 @@ struct DeleteAccountView: View {
                             Text("Request \(state.phase.replacingOccurrences(of: "_", with: " "))").font(.headline)
                             if let date = state.executableAt?.isoDate { Text("Eligible for processing: \(date.formatted(date: .abbreviated, time: .shortened))") }
                             Text("Grace period: \(state.gracePeriodHours) hours.")
-                        }.font(.subheadline).padding(18).background(Palette.sage, in: RoundedRectangle(cornerRadius: 18))
+                        }.font(.subheadline).padding(18).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 18))
                     }
                     if let previewMessage { Text(previewMessage).font(.subheadline).foregroundStyle(Palette.secondary).accessibilityIdentifier("previewDeletionResult") }
                     if let error { ErrorNotice(message: error) }
@@ -120,7 +120,7 @@ struct ReportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text("Your comfort comes first. Reports are reviewed by our team.").font(.system(.title3, design: .serif)) }
+                Section { Text("Your comfort comes first. Reports are reviewed by our team.").font(.system(.title3, design: .default)) }
                 Section("Report \(connection.partnerName)") {
                     Picker("Reason", selection: $reason) { ForEach(["Inappropriate behavior", "Fake profile", "Harassment", "Spam or solicitation", "Something else"], id: \.self) { Text($0) } }
                     TextField("Anything else you’d like us to know?", text: $details, axis: .vertical).lineLimit(4...8)

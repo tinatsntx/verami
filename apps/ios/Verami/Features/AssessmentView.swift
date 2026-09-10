@@ -59,7 +59,7 @@ struct AssessmentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {
                 Eyebrow(text: "A little self-discovery")
-                Text("What feels like you?").font(.system(size: 35, design: .serif)).tracking(-0.7)
+                Text("What feels like you?").font(.system(size: 35, design: .default)).tracking(-0.7)
                 if let session, session.completed {
                     EmptyState(icon: "leaf", title: "Thank you for sharing.", detail: "Your reflections help us understand what matters to you. There’s no single number that defines a connection.")
                     if session.recheckSuggested && !recheckOffered {
@@ -68,21 +68,21 @@ struct AssessmentView: View {
                     }
                 } else if let session, let item = session.item {
                     VStack(alignment: .leading, spacing: 10) {
-                        ProgressView(value: Double(session.answered), total: Double(max(1, session.totalItems))).tint(Palette.ink)
+                        ProgressView(value: Double(session.answered), total: Double(max(1, session.totalItems))).tint(Palette.interactive)
                         Text("\(session.answered + 1) of \(session.totalItems)").font(.caption).foregroundStyle(Palette.secondary)
                     }
-                    Text(item.stem).font(.system(.title2, design: .serif)).lineSpacing(5).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("reflectionQuestion")
+                    Text(item.stem).font(.system(.title2, design: .default)).lineSpacing(5).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("reflectionQuestion")
                     if item.isAllocation {
                         VStack(alignment: .leading, spacing: 15) {
                             Text(item.optionA ?? item.labels?["A"] ?? "Option A").font(.subheadline)
-                            Slider(value: $allocation, in: 0...10, step: 1).tint(Palette.ink).accessibilityLabel("Points for option A")
+                            Slider(value: $allocation, in: 0...10, step: 1).tint(Palette.interactive).accessibilityLabel("Points for option A")
                             Text("A: \(Int(allocation)) · B: \(10 - Int(allocation))").font(.headline)
                             Text(item.optionB ?? item.labels?["B"] ?? "Option B").font(.subheadline)
                         }.padding(20).card()
                     } else {
                         ForEach(Array(item.choices.enumerated()), id: \.offset) { index, label in
                             Button { selected = index } label: {
-                                HStack { Text(label).font(.body); Spacer(); Image(systemName: selected == index ? "checkmark.circle.fill" : "circle").font(.title3) }.padding(18).foregroundStyle(Palette.ink).background(selected == index ? Palette.sage : Palette.card, in: RoundedRectangle(cornerRadius: 18))
+                                HStack { Text(label).font(.body); Spacer(); Image(systemName: selected == index ? "checkmark.circle.fill" : "circle").font(.title3) }.padding(18).foregroundStyle(Palette.ink).background(selected == index ? Palette.softSurface : Palette.card, in: RoundedRectangle(cornerRadius: 18))
                             }.buttonStyle(.plain).accessibilityAddTraits(selected == index ? .isSelected : []).accessibilityIdentifier("reflectionChoice\(index)")
                         }
                     }

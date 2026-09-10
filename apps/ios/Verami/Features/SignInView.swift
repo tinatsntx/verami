@@ -14,9 +14,9 @@ struct SignInView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VeramiMark(size: 65)
                     Eyebrow(text: "Your next chapter")
-                    Text("Come as you are.").font(.system(size: 39, design: .serif)).tracking(-1)
+                    Text("Come as you are.").font(.system(size: 39, design: .default)).tracking(-1)
                     Text("Sign in or create your Verami account in a secure browser. Your introductions, conversations, and progress come with you.").foregroundStyle(Palette.secondary).lineSpacing(4)
-                    Toggle("I am 18 or older", isOn: $adult).tint(Palette.forest).padding(18).card().accessibilityIdentifier("adultConfirmation")
+                    Toggle("I am 18 or older", isOn: $adult).tint(Palette.primary).padding(18).card().accessibilityIdentifier("adultConfirmation")
                     PrimaryButton(title: "Continue securely", icon: "lock", loading: busy) { Task { await signIn() } }.disabled(!adult).opacity(adult ? 1 : 0.5).accessibilityIdentifier("secureSignIn")
                     if let error { ErrorNotice(message: error) }
                     Text("You’ll return here after signing in. Your password is never shared with the app.").font(.caption).foregroundStyle(Palette.secondary)
