@@ -965,7 +965,10 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       requestedAt: now,
       expiresAt,
       downloadToken,
-      payload: { ...payload, nativeSessions, memberBlocks } as any,
+      payload: { ...payload,
+        nativeSessions: nativeSessions.map(session => ({ ...session, createdAt: session.createdAt.toISOString(), expiresAt: session.expiresAt.toISOString(), revokedAt: session.revokedAt?.toISOString() ?? null })),
+        memberBlocks: memberBlocks.map(block => ({ ...block, createdAt: block.createdAt.toISOString() })),
+      } as any,
     },
     select: {
       id: true,

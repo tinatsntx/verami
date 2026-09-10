@@ -28,10 +28,12 @@ const matchCreateMock = vi.spyOn(prisma.match, "create");
 const matchUpdateMock = vi.spyOn(prisma.match, "update");
 const matchSlateFindUniqueMock = vi.spyOn(prisma.matchSlate, "findUnique");
 const matchSlateUpsertMock = vi.spyOn(prisma.matchSlate, "upsert");
+const memberBlocksMock = vi.spyOn(prisma.memberBlock, "findMany");
 const loadSnapshotsMock = vi.spyOn(candidateRepository, "loadCandidateSnapshots");
 
 describe("matches API", () => {
   beforeEach(() => {
+    memberBlocksMock.mockReset().mockResolvedValue([]);
     userUpsertMock.mockReset();
     userFindUniqueMock.mockReset();
     userFindManyMock.mockReset();

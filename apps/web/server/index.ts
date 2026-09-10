@@ -132,6 +132,6 @@ app.get("*", (_req, res) => {
 
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
 
-app.listen(port, () => {
+app.listen(port, process.env.HOST ?? "0.0.0.0", () => {
   console.log(`[web] server listening on ${port}`);
 });

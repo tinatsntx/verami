@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import express from 'express';
 import request from 'supertest';
+import { requestDataExport } from './accountDeletionService';
 import { prisma } from '../db/prisma';
 import { authMiddleware } from '../middleware/auth';
 import { errorHandler } from '../middleware/errors';
@@ -139,4 +140,16 @@ describeDb('native sessions (isolated database)', () => {
       }),
     ).toBeNull();
   });
+  it('exports session metadata without bearer or refresh credentials', async () => {
+    const user = await member(); const tokens = await signIn(user.id);
+    const result = await requestDataExport(user.id);
+    const job = await prisma.accountDataExportJob.findUnique({ where: { id: result.jobId } });
+    const payload = job?.payload as any;
+    expect(payload.nativeSessions).toHaveLength(1);
+    expect(typeof payload.nativeSessions[0].createdAt).toBe('string');
+    expect(JSON.stringify(payload)).not.toContain(tokens.accessToken);
+    expect(JSON.stringify(payload)).not.toContain(tokens.refreshToken);
+    expect(JSON.stringify(payload)).not.toContain('tokenHash');
+  });
+
 });
