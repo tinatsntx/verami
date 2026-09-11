@@ -91,12 +91,14 @@ struct ConversationView: View {
             .safeAreaInset(edge: .bottom) { composer }
             .toolbar {
                 if case .connection(let connection) = destination {
+                    ToolbarItem(placement: .topBarTrailing) { NavigationLink { DateJourneyView(connection: connection) } label: { Image(systemName: "calendar") }.accessibilityLabel("Your date plan") }
                     ToolbarItem(placement: .topBarLeading) { NavigationLink { ConversationView(destination: .vera, contextConnection: connection, initialMode: .comms) } label: { Image(systemName: "sparkle") }.accessibilityLabel("Ask Vera about this connection") }
                 }
                 if case .connection = destination { ToolbarItem(placement: .topBarTrailing) { Button { showReport = true } label: { Image(systemName: "shield") }.accessibilityLabel("Safety and reporting") } }
             }
             .sheet(isPresented: $showReport) { if case .connection(let connection) = destination { ReportView(connection: connection) } }
-            .task {
+            .task(id: store.accountID) {
+                guard !store.accountID.isEmpty else { return }
                 if !store.isPreview { savedDraft = store.drafts.read(account: store.accountID, conversation: conversationID) }
                 if draft.isEmpty, let initialDraft { draft = String(initialDraft.prefix(destination.isVera ? 2000 : 1000)) }
                 if let initialMode { mode = initialMode }
@@ -187,6 +189,7 @@ struct ConversationView: View {
             }
             if !scrolledBack { scrollRevision += 1 }
         } catch is CancellationError {} catch {
+            guard account == store.accountID else { return }
             if case APIError.unauthorized = error { await store.signOut() }
             else if case APIError.server(404, _) = error { messages = []; chat = nil; savedDraft = .init(); self.error = "This connection is no longer available." }
             else { self.error = error.localizedDescription }
@@ -194,6 +197,7 @@ struct ConversationView: View {
     }
     private func send() async {
         guard !sending, canCompose else { return }
+        let account = store.accountID
         guard let (text, requestID) = savedDraft.prepare() else { return }
         if !store.isPreview {
             do { try store.drafts.save(savedDraft, account: store.accountID, conversation: conversationID) }
@@ -210,11 +214,13 @@ struct ConversationView: View {
             } else if destination.isVera {
                 struct Request: Encodable { let text: String; let mode: String; let clientRequestId: String; let context: [String: String] }
                 let result: ConciergeReply = try await store.api.request("/v1/concierge/message", method: "POST", body: APIClient.json(Request(text: text, mode: mode.rawValue, clientRequestId: requestID, context: chosenConnectionID.isEmpty ? [:] : ["matchId": chosenConnectionID])))
+                guard account == store.accountID, store.phase == .member else { return }
                 cards = result.actionCards ?? []
                 messages.append(Message(id: UUID().uuidString, text: text, isYou: true, createdAt: Date().ISO8601Format()))
                 messages.append(Message(id: result.threadMessage.id, text: result.assistantText, isYou: false, createdAt: result.threadMessage.createdAt))
             } else if case .connection(let connection) = destination {
                 let result: ChatSent = try await store.api.request("/v1/matches/chat/messages", method: "POST", body: APIClient.json(["email": store.email, "matchId": connection.id, "body": text, "clientRequestId": requestID]))
+                guard account == store.accountID, store.phase == .member else { return }
                 messages = Message.merging(messages, [result.message.message])
             }
             savedDraft.sent(); composing = false; scrolledBack = false; scrollRevision += 1; persistDraft()

@@ -44,13 +44,14 @@ mobileRouter.get('/events', asyncHandler(async (req, res) => {
   const userId = req.user!.id;
   const raw = req.header('Last-Event-ID');
   if (raw && !/^\d{1,18}$/.test(raw)) throw new AppError(400, 'INVALID_CURSOR');
-  let cursor = raw ? BigInt(raw) : (await prisma.mobileEvent.findFirst({ where: { userId }, orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? 0n;
+  const latest = (await prisma.mobileEvent.findFirst({ where: { userId }, orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? 0n;
+  let cursor = raw && BigInt(raw) <= latest ? BigInt(raw) : latest;
   if ((streams.get(userId) ?? 0) >= 3) throw new AppError(429, 'TOO_MANY_STREAMS');
   streams.set(userId, (streams.get(userId) ?? 0) + 1);
   res.setHeader('Content-Type', 'text/event-stream'); res.setHeader('X-Accel-Buffering', 'no'); res.setHeader('Connection', 'keep-alive'); res.flushHeaders();
   res.write(`id: ${cursor}\nevent: change\ndata: {"kind":"sync"}\n\n`);
   let closed = false, timer: NodeJS.Timeout | undefined;
-  res.on('close', () => { streams.set(userId, Math.max(0, (streams.get(userId) ?? 1) - 1)); closed = true; if (timer) clearTimeout(timer); });
+  res.on('close', () => { const remaining = (streams.get(userId) ?? 1) - 1; if (remaining > 0) streams.set(userId, remaining); else streams.delete(userId); closed = true; if (timer) clearTimeout(timer); });
   const expires = Math.min(Date.now() + 10 * 60_000, (req.user!.tokenExpiresAt ?? Date.now() / 1000 + 600) * 1000);
   const tick = async () => {
     if (closed) return;

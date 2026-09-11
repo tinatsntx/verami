@@ -25,6 +25,7 @@ export async function publishMobileDomainEvent(event: DomainEvent) {
   if (!mobileEnabled()) return;
   const p = event.payload as Record<string, unknown>;
   const kind: MobileEventKind = event.type === 'message.received' ? 'message' : event.type === 'match.created' ? 'introduction' : 'sync';
+  if (event.type === 'match.feedback.recorded' && p.action === 'date_followup') return; // Private follow-up already records the owner's sync in its transaction.
   const matchId = typeof p.matchId === 'string' ? p.matchId : null;
   if (matchId) {
     const match = await prisma.match.findUnique({ where: { id: matchId }, select: { a: true, b: true } });

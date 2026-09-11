@@ -50,9 +50,12 @@ actor APIClient {
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw APIError.invalidResponse }
     }
     func data(_ path: String, method: String = "GET", body: Data? = nil, authenticated: Bool = true, headers: [String: String] = [:]) async throws -> Data {
+        let generation = sessionGeneration
         let token = authenticated ? try await validToken() : nil
+        if authenticated && generation != sessionGeneration { throw CancellationError() }
         let request = try Self.makeRequest(baseURL: baseURL, path: path, method: method, body: body, token: token, headers: headers)
         let (data, response) = try await session.data(for: request)
+        if authenticated && generation != sessionGeneration { throw CancellationError() }
         guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         if response.statusCode == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(response.statusCode) else { throw Self.responseError(status: response.statusCode, data: data) }

@@ -39,7 +39,9 @@ Keep simulator signing enabled: Xcode performs local ad-hoc signing, which Keych
 - Photos use the system picker, are downsampled to 1600 pixels, and are re-encoded without location metadata before upload.
 - RCFA question text and answer options come from the server. Answers, validity checks, and scoring stay on the backend. No per-question traits or single compatibility score are displayed.
 
-Account intake and identity verification open the existing secure member website. The app does not sell subscriptions; existing membership status comes from the server. Conversations can be refreshed by pulling down. Push notifications and full message-history pagination are not implemented in this release candidate.
+Intake is native and resumable; provider authentication and identity verification use secure browser flows. The app preserves the existing membership model. Connections and both conversation histories paginate independently, pending messages have duplicate-safe retries, and protected drafts are cleared at sign-out. Authenticated foreground updates and discreet APNs notifications are implemented behind rollout flags. Vera provides typed, editable action cards with explicit approval. Shared date plans support proposals, change requests, acceptance, cancellation, day-of check-ins, Maps, Calendar, and private follow-up using the existing mutual-consent rules.
+
+See [journey release evidence and deployment order](docs/JOURNEY-RELEASE.md). Staging, signing, physical-device APNs, live-model evaluations, and TestFlight acceptance are required before rollout.
 
 ## Authentication and deployment
 
@@ -51,7 +53,7 @@ The API is `https://api.verami.app`. The member website is `https://intake.veram
 4. The app validates the callback and exchanges the code plus verifier. Codes can be used once. Bearer/refresh credentials never appear in the callback URL.
 5. Access tokens last 15 minutes. Rotating refresh tokens expire with the 30-day session. Token reuse revokes the family; logout invalidates access server-side. The Keychain stores credentials with `WhenUnlockedThisDeviceOnly` accessibility.
 
-Deploy backend migrations `202609100001_native_sessions` and `202609100002_member_blocks` before the code that reads these tables. Deploy the member website route, then enable `NATIVE_AUTH_ENABLED=true` on the backend. Web and API must share their existing backend JWT signing secret. Native authentication defaults off. Disabling it rejects native access as well as new exchanges.
+Deploy backend migrations `202609100001_native_sessions` and `202609100002_member_blocks`, and `202609100003_mobile_journey` before the code that reads these tables. Deploy the member website route, then enable `NATIVE_AUTH_ENABLED=true` on the backend. Web and API must share their existing backend JWT signing secret. Native authentication defaults off. Disabling it rejects native access as well as new exchanges.
 
 The native endpoints and website route are committed on the feature branch; **they have not been deployed to production**. Real Google/Apple login, account recovery, and a signed device run remain release gates. Do not distribute this build to real members until those checks pass.
 

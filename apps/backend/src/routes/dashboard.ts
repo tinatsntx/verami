@@ -1,3 +1,5 @@
+import { actOnDateJourney } from '../services/dateJourney';
+import { mobileEnabled } from '../services/mobileEvents';
 import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
 import { excludedMemberIds } from "../services/memberBlocks";
 import { Router, type Request } from 'express';
@@ -111,6 +113,8 @@ const matchProfileParamSchema = z
 
 const matchPlanCreateSchema = z
   .object({
+    planId: z.string().uuid().optional().nullable(),
+    updatedAt: z.string().datetime().optional().nullable(),
     activity: z.string().trim().min(1).max(120),
     venue: z.string().trim().min(1).max(160),
     startsAt: z.string().trim().min(1).max(64),
@@ -129,6 +133,8 @@ const matchPlanFeedbackSchema = z
 
 const matchPlanResponseSchema = z
   .object({
+    planId: z.string().uuid().optional().nullable(),
+    updatedAt: z.string().datetime().optional().nullable(),
     intent: z.enum([
       'confirm_interest',
       'need_different_time',
@@ -1449,7 +1455,7 @@ async function loadLatestDashboardPlans(
     where: {
       matchId: { in: matchIds },
     },
-    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       matchId: true,
@@ -1687,7 +1693,7 @@ async function loadLatestDashboardPlans(
 async function loadLatestPlanRecordForMatch(matchId: string) {
   return prisma.datePlan.findFirst({
     where: { matchId },
-    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       matchId: true,
@@ -3552,12 +3558,23 @@ dashboardRouter.post(
       throw new AppError(403, 'forbidden', 'You do not have access to that match.');
     }
 
+    if (mobileEnabled()) {
+      const current = await prisma.datePlan.findFirst({ where: { matchId: match.id }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
+      await actOnDateJourney(userId, match.id, {
+        ...payload, action: 'propose',
+        planId: payload.planId === undefined ? current?.id ?? null : payload.planId,
+        updatedAt: payload.updatedAt === undefined ? current?.updatedAt.toISOString() ?? null : payload.updatedAt,
+      });
+      res.json({ ok: true, plan: await serializeLatestPlanForUser({ matchId: match.id, userId, matchStatus: match.status }) });
+      return;
+    }
+
     const actor = `member:${userId}`;
     let recordedPlanId: string | null = null;
     try {
       const latestExistingPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
-        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           activity: true,
@@ -4317,6 +4334,17 @@ dashboardRouter.post(
       throw new AppError(403, 'forbidden', 'You do not have access to that match.');
     }
 
+    if (mobileEnabled()) {
+      const current = await prisma.datePlan.findFirst({ where: { matchId: match.id }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
+      await actOnDateJourney(userId, match.id, {
+        ...payload, action: 'respond',
+        planId: payload.planId === undefined ? current?.id ?? null : payload.planId,
+        updatedAt: payload.updatedAt === undefined ? current?.updatedAt.toISOString() ?? null : payload.updatedAt,
+      });
+      res.json({ ok: true, plan: await serializeLatestPlanForUser({ matchId: match.id, userId, matchStatus: match.status }) });
+      return;
+    }
+
     const actor = `member:${userId}`;
     let latestPlan: {
       id: string;
@@ -4522,7 +4550,7 @@ dashboardRouter.post(
     try {
       latestPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
-        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           activity: true,
@@ -6435,12 +6463,12 @@ dashboardRouter.delete(
 
 // A complete member-owned connection list; the dashboard remains a compact preview.
 dashboardRouter.get('/connections', asyncHandler(async (req, res) => {
-  const parsed = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), before: z.string().max(300).optional(), search: z.string().trim().max(80).optional() }).safeParse(req.query);
+  const parsed = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), before: z.string().max(300).optional(), search: z.string().trim().max(80).optional(), matchId: z.string().uuid().optional() }).safeParse(req.query);
   if (!parsed.success) throw new AppError(400, 'INVALID_QUERY', 'Please refresh your connections.');
-  const { limit, before, search } = parsed.data, userId = req.user!.id;
+  const { limit, before, search, matchId } = parsed.data, userId = req.user!.id;
   const excluded = await excludedMemberIds(userId);
   const rows = await prisma.match.findMany({
-    where: { OR: [{ a: userId }, { b: userId }], AND: [
+    where: { ...(matchId ? { id: matchId } : {}), OR: [{ a: userId }, { b: userId }], AND: [
       { a: { notIn: excluded } }, { b: { notIn: excluded } },
       { a: { not: null } }, { b: { not: null } }, beforeCursor(decodeHistoryCursor(before)),
       ...(search ? [{ OR: [{ a: userId, userB: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }, { b: userId, userA: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }] }] : []),

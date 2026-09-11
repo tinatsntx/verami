@@ -7,6 +7,18 @@ final class VeramiUITests: XCTestCase {
         let app = XCUIApplication(); app.launchArguments = ["--preview"] + arguments; app.launch()
         XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15)); return app
     }
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<12 {
+            let top = app.navigationBars.firstMatch.frame.maxY + 12
+            let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
+            if element.exists && element.isHittable && element.frame.minY >= top && element.frame.maxY <= bottom { return }
+            let upward = !element.exists || element.frame.midY > bottom
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: upward ? 0.65 : 0.4))
+            let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: upward ? 0.4 : 0.65))
+            start.press(forDuration: 0.05, thenDragTo: finish)
+        }
+        XCTAssertTrue(element.isHittable, "Expected the control to be visible before tapping it")
+    }
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
@@ -57,8 +69,29 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["previewDeletionResult"].waitForExistence(timeout: 5)); capture("Deletion confirmation")
     }
 
+    func testDateProposalRequiresReviewAndCanBeCancelled() {
+        let app = launchPreview(); app.tabBars.buttons["Connections"].tap()
+        app.buttons["connection-preview-jamie"].tap()
+        for _ in 0..<4 { if app.buttons["openDatePlan"].isHittable { break }; app.swipeUp() }
+        app.buttons["openDatePlan"].tap()
+        XCTAssertTrue(app.buttons["suggestDate"].waitForExistence(timeout: 5)); app.buttons["suggestDate"].tap()
+        let activity = app.textViews["dateActivity"].exists ? app.textViews["dateActivity"] : app.textFields["dateActivity"]
+        XCTAssertTrue(activity.waitForExistence(timeout: 5)); activity.tap(); activity.typeText("Coffee and a bookstore")
+        let venue = app.textViews["dateVenue"].exists ? app.textViews["dateVenue"] : app.textFields["dateVenue"]
+        venue.tap(); venue.typeText("A public bookshop in Austin")
+        app.swipeUp(); capture("Date proposal")
+        app.buttons["shareDateProposal"].tap()
+        XCTAssertTrue(app.staticTexts["Coffee and a bookstore"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["You’ve said yes. Waiting for your connection to review."].exists)
+        capture("Shared date plan")
+        for _ in 0..<3 { if app.buttons["More options"].isHittable { break }; app.swipeUp() }
+        app.buttons["More options"].tap(); app.buttons["Cancel this plan"].tap(); app.buttons["Cancel date plan"].tap()
+        XCTAssertTrue(app.staticTexts["Plan cancelled"].waitForExistence(timeout: 5)); capture("Cancelled date plan")
+    }
+
     func testOnboardingConsentAndResumeInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
+        reveal(app.buttons["openOnboarding"], in: app)
         app.buttons["openOnboarding"].tap()
         capture("Onboarding opened")
         XCTAssertTrue(app.buttons["onboardingContinue"].waitForExistence(timeout: 5))
@@ -68,6 +101,7 @@ final class VeramiUITests: XCTestCase {
         app.buttons["onboardingContinue"].tap()
         XCTAssertTrue(app.textFields["intakeName"].waitForExistence(timeout: 5) || app.textViews["intakeName"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        reveal(app.buttons["openOnboarding"], in: app)
         app.buttons["openOnboarding"].tap()
         XCTAssertTrue(app.textFields["intakeName"].waitForExistence(timeout: 5) || app.textViews["intakeName"].waitForExistence(timeout: 5))
         capture("Onboarding")

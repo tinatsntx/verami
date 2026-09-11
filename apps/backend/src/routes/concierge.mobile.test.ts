@@ -1,3 +1,4 @@
+import { assertJourneyTestDatabase } from '../testUtils/assertJourneyTestDatabase';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -15,7 +16,7 @@ describeDb('native Vera approvals and context', () => {
   const token = jwt.sign({ sub: id }, getOptionalEnv('JWT_SECRET') || 'test-jwt-secret');
   const auth = { Authorization: `Bearer ${token}` };
   beforeAll(async () => {
-    const u = new URL(process.env.DATABASE_URL!); if (!['localhost', '127.0.0.1'].includes(u.hostname) || u.pathname !== '/verami_test') throw Error('Local test DB required');
+    assertJourneyTestDatabase();
     vi.stubEnv('CONCIERGE_MODE', 'all');
     await prisma.user.create({ data: { id, email: `${id}@example.invalid`, planStatus: 'active_paid' } });
     const thread = await prisma.conversationThread.create({ data: { userId: id, kind: 'concierge' } });
@@ -23,7 +24,7 @@ describeDb('native Vera approvals and context', () => {
   });
   afterAll(async () => {
     await prisma.domainEvent.deleteMany({ where: { payload: { path: ['memberId'], equals: id } } });
-    await prisma.user.delete({ where: { id } }); vi.unstubAllEnvs();
+    await prisma.user.deleteMany({ where: { id } }); vi.unstubAllEnvs();
   });
   it('paginates complete Vera history from the newest messages', async () => {
     const latest = await request(app).get('/v1/concierge/thread?limit=100').set(auth).expect(200);

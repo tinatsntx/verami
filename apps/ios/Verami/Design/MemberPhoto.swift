@@ -23,9 +23,13 @@ import ImageIO
         let epoch = generation
         let (data, response) = try await session.data(from: url)
         try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), data.count <= 25_000_000,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1400] as CFDictionary) else { throw APIError.invalidResponse }
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), data.count <= 25_000_000 else { throw APIError.invalidResponse }
+        let cgImage = try await Task.detached(priority: .utility) {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1400, kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { throw APIError.invalidResponse }
+            return image
+        }.value
+        try Task.checkCancellation()
         let image = UIImage(cgImage: cgImage)
         guard epoch == generation else { throw CancellationError() }
         cache.setObject(image, forKey: url as NSURL, cost: cgImage.bytesPerRow * cgImage.height)

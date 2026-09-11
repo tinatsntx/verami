@@ -3,6 +3,7 @@ import SwiftUI
 struct ConnectionsView: View {
     @Environment(AppStore.self) private var store
     @State private var search = ""
+    @State private var notifiedConnection: Connection?
     private var filtered: [Connection] { store.connections.filter { search.isEmpty || $0.partnerName.localizedCaseInsensitiveContains(search) } }
     var body: some View {
         ScrollView {
@@ -42,6 +43,18 @@ struct ConnectionsView: View {
         }.screen().navigationTitle("Connections").navigationBarTitleDisplayMode(.inline)
             .task(id: search) { do { if !search.isEmpty { try await Task.sleep(for: .milliseconds(300)) }; await store.loadConnections(search: search) } catch {} }
             .onChange(of: store.liveRevision) { _, _ in Task { await store.loadConnections(search: search) } }
+            .task(id: "\(NotificationCoordinator.shared.openedMatchID ?? "")-\(store.accountID)") {
+                guard let id = NotificationCoordinator.shared.openedMatchID, !store.accountID.isEmpty, !store.isPreview else { return }
+                let account = store.accountID
+                do {
+                    let page: ConnectionsPage = try await store.api.request("/v1/me/connections?matchId=\(APIClient.segment(id))")
+                    guard account == store.accountID, !Task.isCancelled else { return }
+                    NotificationCoordinator.shared.openedMatchID = nil
+                    notifiedConnection = page.connections.first
+                    if notifiedConnection == nil { store.connectionsError = "This connection is no longer available." }
+                } catch { store.connectionsError = error.localizedDescription }
+            }
+            .navigationDestination(item: $notifiedConnection) { ConversationView(destination: .connection($0)) }
             .searchable(text: $search, prompt: "Find a connection")
             .refreshable { await store.loadConnections(search: search) }
             .navigationDestination(for: Connection.self) { ConnectionDetailView(connection: $0) }
@@ -94,6 +107,7 @@ struct ConnectionDetailView: View {
                 NavigationLink { ConversationView(destination: .connection(connection)) } label: {
                     Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(.white).background(Palette.primary, in: RoundedRectangle(cornerRadius: 18))
                 }.accessibilityIdentifier("openConversation")
+                NavigationLink { DateJourneyView(connection: connection) } label: { Label("Make a date plan", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity, minHeight: 52) }.accessibilityIdentifier("openDatePlan")
                 Button("Report a concern") { showReport = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Palette.secondary)
             }.padding(24)
         }.screen().navigationTitle("Your introduction").navigationBarTitleDisplayMode(.inline)

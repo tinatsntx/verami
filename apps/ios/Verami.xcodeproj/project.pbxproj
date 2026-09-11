@@ -15,6 +15,7 @@
 		2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */; };
 		33C2C47A146BAECB708B59CA /* ConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */; };
 		40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8493162F76B976C87DA3AA /* IntakeTests.swift */; };
+		4990B85990536AF2C271D459 /* DateReflection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90EF6CBD825657032DDEBD77 /* DateReflection.swift */; };
 		4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70CB3EFF6F8449232FC2A98 /* AppStore.swift */; };
 		507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */; };
 		618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65CA87200D69231D722057E /* SignInView.swift */; };
@@ -25,7 +26,9 @@
 		94279224BA0FFDBD5779D17E /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A7762D3D5BCA037EFC1109 /* YouView.swift */; };
 		9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */; };
 		994337D93176B6B73ECEA7B8 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED90DC0D1B34BB1C751E9A2C /* Models.swift */; };
+		A09CEF6C965A465AA45E50DC /* DatePlanEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */; };
 		A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB0FB60DC980F97D079751B /* OnboardingView.swift */; };
+		A5FD96ACFFCAF621FD70C027 /* DateJourney.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD85425CB498B039712BF170 /* DateJourney.swift */; };
 		B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D96B7ABD3E60D14015EADB /* PrivacyView.swift */; };
 		B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */; };
 		C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */; };
@@ -39,6 +42,7 @@
 		E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */; };
 		F05D61D88775BED547B0F58C /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7788150058E80AF52DBDC527 /* TodayView.swift */; };
 		F35FE8B6F66992DFCDF56F94 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */; };
+		FC8B0133267566BC6BDC8D90 /* DateJourneyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E551FC93636D8206B8930E22 /* DateJourneyView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +76,7 @@
 		393F435922DA076FFBADB326 /* MemberBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberBrowser.swift; sourceTree = "<group>"; };
 		4CA8630258921DBC1D74196C /* NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTests.swift; sourceTree = "<group>"; };
 		5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatePlanEditor.swift; sourceTree = "<group>"; };
 		675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiApp.swift; sourceTree = "<group>"; };
 		68D96B7ABD3E60D14015EADB /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
 		6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationDrafts.swift; sourceTree = "<group>"; };
@@ -79,15 +84,18 @@
 		78A00BFA5217DB0D19840F67 /* Verami.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Verami.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7EB0FB60DC980F97D079751B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTests.swift; sourceTree = "<group>"; };
+		90EF6CBD825657032DDEBD77 /* DateReflection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateReflection.swift; sourceTree = "<group>"; };
 		96A7762D3D5BCA037EFC1109 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
 		989DE2417F42A2C2E5529EC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiTests.swift; sourceTree = "<group>"; };
 		A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionsView.swift; sourceTree = "<group>"; };
 		BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeraCardReview.swift; sourceTree = "<group>"; };
+		BD85425CB498B039712BF170 /* DateJourney.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateJourney.swift; sourceTree = "<group>"; };
 		BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssessmentView.swift; sourceTree = "<group>"; };
 		D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthentication.swift; sourceTree = "<group>"; };
 		D51461D7EAC7750DD4184837 /* VeramiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		E551FC93636D8206B8930E22 /* DateJourneyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateJourneyView.swift; sourceTree = "<group>"; };
 		E65CA87200D69231D722057E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		E70CB3EFF6F8449232FC2A98 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		E99C14BB66682943C9D2F787 /* Verami.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Verami.entitlements; sourceTree = "<group>"; };
@@ -136,6 +144,9 @@
 				1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */,
 				A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */,
 				1B37832A7C61472BE84F827A /* ConversationView.swift */,
+				E551FC93636D8206B8930E22 /* DateJourneyView.swift */,
+				61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */,
+				90EF6CBD825657032DDEBD77 /* DateReflection.swift */,
 				7EB0FB60DC980F97D079751B /* OnboardingView.swift */,
 				3911A43824F2259F2E8B6487 /* PhotosView.swift */,
 				68D96B7ABD3E60D14015EADB /* PrivacyView.swift */,
@@ -183,6 +194,7 @@
 				372EB28A16EDEFBF74408690 /* APIClient.swift */,
 				E70CB3EFF6F8449232FC2A98 /* AppStore.swift */,
 				6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */,
+				BD85425CB498B039712BF170 /* DateJourney.swift */,
 				34BD22B698B641159CF0E97F /* IntakeDraft.swift */,
 				E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */,
 				ED90DC0D1B34BB1C751E9A2C /* Models.swift */,
@@ -359,6 +371,10 @@
 				E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */,
 				8DD4BEC8B5892F914B421889 /* ConversationDrafts.swift in Sources */,
 				8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */,
+				A5FD96ACFFCAF621FD70C027 /* DateJourney.swift in Sources */,
+				FC8B0133267566BC6BDC8D90 /* DateJourneyView.swift in Sources */,
+				A09CEF6C965A465AA45E50DC /* DatePlanEditor.swift in Sources */,
+				4990B85990536AF2C271D459 /* DateReflection.swift in Sources */,
 				25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */,
 				1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */,
 				0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */,

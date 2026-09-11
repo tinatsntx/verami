@@ -50,6 +50,18 @@ final class NetworkTests: XCTestCase {
         XCTAssertTrue(requests.filter { !$0.url!.path.hasSuffix("refresh") }.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer new-access" })
         XCTAssertEqual(try keychain.read()?.refreshToken, "new-refresh")
     }
+    func testLateResponseCannotCrossAnAccountChange() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        let api = client(keychain)
+        try await api.replaceSession(.init(accessToken: "member-one", refreshToken: "one", expiresAt: .distantFuture))
+        let began = expectation(description: "member request started")
+        NetworkFixture.shared.reset { _ in began.fulfill(); return (200, Data(#"{"ok":true}"#.utf8), 0.2) }
+        let pending = Task { () -> OKResponse in try await api.request("/private") }
+        await fulfillment(of: [began], timeout: 2)
+        try await api.replaceSession(.init(accessToken: "member-two", refreshToken: "two", expiresAt: .distantFuture))
+        do { _ = try await pending.value; XCTFail("A previous member's response escaped") } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(try keychain.read()?.accessToken, "member-two")
+    }
     func testLogoutDuringRefreshCannotRestoreErasedCredentials() async throws {
         let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
         try keychain.save(.init(accessToken: "expired", refreshToken: "refresh", expiresAt: .distantPast))

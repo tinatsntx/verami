@@ -22,6 +22,8 @@ struct VeraCardReview: View {
                     if approved {
                         if card.kind == "message_draft", let connection {
                             NavigationLink("Open conversation with this draft") { ConversationView(destination: .connection(connection), initialDraft: card.text) }.frame(minHeight: 48)
+                        } else if card.kind == "plan_idea", let connection {
+                            NavigationLink("Shape this into a date proposal") { DateJourneyView(connection: connection, suggestedActivity: card.text) }.frame(minHeight: 48)
                         } else if card.kind == "profile_draft", var profile = store.profile {
                             let edited = { profile.bio = card.text; return profile }()
                             NavigationLink("Review your profile") { ProfileEditor(profile: edited) }.frame(minHeight: 48)

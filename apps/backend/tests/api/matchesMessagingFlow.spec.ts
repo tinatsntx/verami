@@ -234,7 +234,9 @@ describe("matches + messaging flow", () => {
         return null;
       }
       if (args?.include?.messages) {
-        const ordered = [...messages].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+        const order = args.include.messages.orderBy;
+        const descending = (Array.isArray(order) ? order[0]?.createdAt : order?.createdAt) === "desc";
+        const ordered = [...messages].sort((left, right) => (left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id)) * (descending ? -1 : 1));
         const take = args.include.messages.take as number | undefined;
         const selected = typeof take === "number" ? ordered.slice(0, take) : ordered;
         return {

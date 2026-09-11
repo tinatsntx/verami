@@ -15,6 +15,7 @@ final class AppStore {
     var needsSetup = false
     var previewIntake: IntakeDraft?
     var previewIntakeStep = 0
+    var previewDateJourneys: [String: DateJourney] = [:]
     var configuration: MobileConfiguration?
     var connectionItems: [Connection] = []
     var connectionsCursor: String?
@@ -89,7 +90,7 @@ final class AppStore {
         connectionGeneration += 1; configuration = nil; connectionItems = []; connectionsCursor = nil; connectionsError = nil; connectionsLoading = false; eventCursor = nil
         MemberPhotoCache.shared.clear()
         NotificationCoordinator.shared.clear()
-        dashboard = nil; profile = nil; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
+        dashboard = nil; profile = nil; previewDateJourneys = [:]; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
         if !preview, let credentials {
             let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": credentials.refreshToken]), authenticated: false)
         }
@@ -106,7 +107,9 @@ final class AppStore {
             let bio: String?
         }
         let payload = Update(displayName: edited.displayName.trimmingCharacters(in: .whitespacesAndNewlines), pronouns: edited.pronouns, city: edited.city, state: edited.state, headline: edited.headline, lookingFor: edited.lookingFor, bio: edited.bio)
+        let revision = generation
         let response: ProfileEnvelope = try await api.request("/v1/me/profile", method: "PATCH", body: APIClient.json(payload))
+        guard revision == generation else { throw CancellationError() }
         profile = response.profile
     }
     var accountID: String { configuration?.user.id ?? dashboard?.user.id ?? "" }

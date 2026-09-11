@@ -1,3 +1,4 @@
+import { assertJourneyTestDatabase } from '../testUtils/assertJourneyTestDatabase';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -19,8 +20,7 @@ describeDb('mobile journey: pagination, duplicate-safe sends and delivery privac
   let matchId: string, deviceId: string, sessionId: string;
   const auth = () => ({ Authorization: `Bearer ${token}` });
   beforeAll(async () => {
-    const url = new URL(process.env.DATABASE_URL!);
-    if (!['localhost', '127.0.0.1'].includes(url.hostname) || url.pathname !== '/verami_test') throw new Error('Dedicated local verami_test database required');
+    assertJourneyTestDatabase();
     vi.stubEnv('JWT_SECRET', secret); vi.stubEnv('NATIVE_JOURNEY_ENABLED', 'true'); vi.stubEnv('NATIVE_PUSH_ENABLED', 'true');
     for (const [i, id] of ids.entries()) await prisma.user.create({ data: { id, email: i === 0 ? email : `${id}@example.invalid`, intakeComplete: true, phoneVerified: true, phoneVerifiedAt: new Date(), selfieStatus: 'approved', faceCheckStatus: 'passed', planStatus: 'active_paid', profile: { create: { displayName: `Member ${i}`, birthdate: new Date('1995-01-01') } } } });
     for (const id of ids.slice(1, 8)) {
