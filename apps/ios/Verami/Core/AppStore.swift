@@ -13,6 +13,8 @@ final class AppStore {
     var loading = false
     var error: String?
     var needsSetup = false
+    var previewIntake: IntakeDraft?
+    var previewIntakeStep = 0
     let api: APIClient
     let keychain = KeychainStore()
     private var generation = 0
@@ -48,7 +50,7 @@ final class AppStore {
             async let member: ProfileEnvelope = api.request("/v1/me/profile")
             let (nextDashboard, nextProfile) = try await (summary, member)
             guard generation == requestGeneration else { return }
-            dashboard = nextDashboard; profile = nextProfile.profile; needsSetup = false
+            dashboard = nextDashboard; profile = nextProfile.profile; needsSetup = nextDashboard.intake.status != "submitted"
         } catch {
             guard generation == requestGeneration else { return }
             if case APIError.unauthorized = error {
@@ -63,7 +65,8 @@ final class AppStore {
         do { if !preview { try await api.replaceSession(nil) } }
         catch { self.error = "We couldn’t clear the saved session. Please try signing out again."; return }
         generation += 1
-        dashboard = nil; profile = nil; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
+        MemberPhotoCache.shared.clear()
+        dashboard = nil; profile = nil; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
         if !preview, let credentials {
             let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": credentials.refreshToken]), authenticated: false)
         }

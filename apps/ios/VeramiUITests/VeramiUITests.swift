@@ -57,4 +57,19 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["previewDeletionResult"].waitForExistence(timeout: 5)); capture("Deletion confirmation")
     }
 
+    func testOnboardingConsentAndResumeInPreview() {
+        let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
+        app.buttons["openOnboarding"].tap()
+        XCTAssertTrue(app.buttons["onboardingContinue"].waitForExistence(timeout: 5))
+        app.buttons["onboardingContinue"].tap()
+        XCTAssertTrue(app.staticTexts["errorNotice"].exists || app.otherElements["errorNotice"].exists)
+        app.switches["I consent to phone verification messages"].tap()
+        app.buttons["onboardingContinue"].tap()
+        XCTAssertTrue(app.textFields["intakeName"].waitForExistence(timeout: 5) || app.textViews["intakeName"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["openOnboarding"].tap()
+        XCTAssertTrue(app.textFields["intakeName"].waitForExistence(timeout: 5) || app.textViews["intakeName"].waitForExistence(timeout: 5))
+        capture("Onboarding")
+    }
+
 }

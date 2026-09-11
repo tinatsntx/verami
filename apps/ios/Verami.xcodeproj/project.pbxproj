@@ -9,16 +9,21 @@
 /* Begin PBXBuildFile section */
 		07E174D485C53791F7CD9C90 /* PhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3911A43824F2259F2E8B6487 /* PhotosView.swift */; };
 		087D606A53E451DAF8243832 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F973AD1608896ED63E124B89 /* RootView.swift */; };
+		0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 393F435922DA076FFBADB326 /* MemberBrowser.swift */; };
 		1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */; };
+		25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34BD22B698B641159CF0E97F /* IntakeDraft.swift */; };
 		2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */; };
+		40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8493162F76B976C87DA3AA /* IntakeTests.swift */; };
 		4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70CB3EFF6F8449232FC2A98 /* AppStore.swift */; };
 		507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */; };
 		618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65CA87200D69231D722057E /* SignInView.swift */; };
 		8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B37832A7C61472BE84F827A /* ConversationView.swift */; };
 		8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */; };
+		8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04397B086B98A56E24CEE002 /* MemberPhoto.swift */; };
 		94279224BA0FFDBD5779D17E /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A7762D3D5BCA037EFC1109 /* YouView.swift */; };
 		9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */; };
 		994337D93176B6B73ECEA7B8 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED90DC0D1B34BB1C751E9A2C /* Models.swift */; };
+		A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB0FB60DC980F97D079751B /* OnboardingView.swift */; };
 		B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D96B7ABD3E60D14015EADB /* PrivacyView.swift */; };
 		B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */; };
 		C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */; };
@@ -50,20 +55,24 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		04397B086B98A56E24CEE002 /* MemberPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberPhoto.swift; sourceTree = "<group>"; };
 		130A9520283AA69B8D01ABD3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockedMembersView.swift; sourceTree = "<group>"; };
 		1B37832A7C61472BE84F827A /* ConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationView.swift; sourceTree = "<group>"; };
 		1CED3C023B7A3AFBE4B0086A /* VeramiUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiUITests.swift; sourceTree = "<group>"; };
 		214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiDesign.swift; sourceTree = "<group>"; };
+		34BD22B698B641159CF0E97F /* IntakeDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeDraft.swift; sourceTree = "<group>"; };
 		372EB28A16EDEFBF74408690 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		3911A43824F2259F2E8B6487 /* PhotosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosView.swift; sourceTree = "<group>"; };
+		393F435922DA076FFBADB326 /* MemberBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberBrowser.swift; sourceTree = "<group>"; };
 		4CA8630258921DBC1D74196C /* NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTests.swift; sourceTree = "<group>"; };
 		5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiApp.swift; sourceTree = "<group>"; };
 		68D96B7ABD3E60D14015EADB /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
 		7788150058E80AF52DBDC527 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		78A00BFA5217DB0D19840F67 /* Verami.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Verami.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7EB0FB60DC980F97D079751B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		96A7762D3D5BCA037EFC1109 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
 		989DE2417F42A2C2E5529EC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiTests.swift; sourceTree = "<group>"; };
@@ -75,6 +84,7 @@
 		E65CA87200D69231D722057E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		E70CB3EFF6F8449232FC2A98 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		ED90DC0D1B34BB1C751E9A2C /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		EE8493162F76B976C87DA3AA /* IntakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeTests.swift; sourceTree = "<group>"; };
 		F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		F973AD1608896ED63E124B89 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -83,6 +93,8 @@
 		0DF619805ECAF6EB694A3142 /* Design */ = {
 			isa = PBXGroup;
 			children = (
+				393F435922DA076FFBADB326 /* MemberBrowser.swift */,
+				04397B086B98A56E24CEE002 /* MemberPhoto.swift */,
 				2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */,
 			);
 			path = Design;
@@ -115,6 +127,7 @@
 				1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */,
 				A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */,
 				1B37832A7C61472BE84F827A /* ConversationView.swift */,
+				7EB0FB60DC980F97D079751B /* OnboardingView.swift */,
 				3911A43824F2259F2E8B6487 /* PhotosView.swift */,
 				68D96B7ABD3E60D14015EADB /* PrivacyView.swift */,
 				F973AD1608896ED63E124B89 /* RootView.swift */,
@@ -159,6 +172,7 @@
 			children = (
 				372EB28A16EDEFBF74408690 /* APIClient.swift */,
 				E70CB3EFF6F8449232FC2A98 /* AppStore.swift */,
+				34BD22B698B641159CF0E97F /* IntakeDraft.swift */,
 				E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */,
 				ED90DC0D1B34BB1C751E9A2C /* Models.swift */,
 				D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */,
@@ -169,6 +183,7 @@
 		F967CF515281E3C15796D615 /* VeramiTests */ = {
 			isa = PBXGroup;
 			children = (
+				EE8493162F76B976C87DA3AA /* IntakeTests.swift */,
 				4CA8630258921DBC1D74196C /* NetworkTests.swift */,
 				9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */,
 			);
@@ -312,6 +327,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */,
 				CDB0F08BDD06DBFB9791199A /* NetworkTests.swift in Sources */,
 				B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */,
 			);
@@ -327,8 +343,12 @@
 				2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */,
 				E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */,
 				8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */,
+				25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */,
 				1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */,
+				0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */,
+				8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */,
 				994337D93176B6B73ECEA7B8 /* Models.swift in Sources */,
+				A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */,
 				07E174D485C53791F7CD9C90 /* PhotosView.swift in Sources */,
 				B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */,
 				087D606A53E451DAF8243832 /* RootView.swift in Sources */,

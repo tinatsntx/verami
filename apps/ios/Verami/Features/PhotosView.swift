@@ -17,7 +17,7 @@ struct PhotosView: View {
                 SectionHeading(title: "A little more you.", subtitle: "Choose clear, recent photos that show your face and the things you enjoy.")
                 ForEach(Array((store.profile?.photos ?? []).enumerated()), id: \.offset) { index, path in
                     VStack(alignment: .leading) {
-                        AsyncImage(url: URL(string: path)) { image in image.resizable().scaledToFit() } placeholder: { ProgressView().frame(height: 120) }.clipShape(RoundedRectangle(cornerRadius: 20))
+                        MemberPhoto(path: path, label: "Your photo \(index + 1)").frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
                         Button("Remove photo \(index + 1)", role: .destructive) { removing = index }.frame(minHeight: 44).disabled(busy)
                     }
                 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppStore.self) private var store
+    @State private var featuredProfile: Profile?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
@@ -17,6 +18,7 @@ struct TodayView: View {
                 }
                 if let error = store.error { ErrorNotice(message: error) { Task { await store.refresh() } } }
                 if store.needsSetup { SetupCard() }
+                else if let action = store.dashboard?.nextBestActions?.filter({ $0.category != "membership" }).min(by: { $0.priority < $1.priority }) { NextStepCard(action: action) }
                 if store.loading && store.dashboard == nil { ProgressView("Finding your place…").frame(maxWidth: .infinity).padding(30) }
                 if let connection = store.connections.first {
                     NavigationLink(value: connection) { featured(connection) }.buttonStyle(.plain)
@@ -53,11 +55,17 @@ struct TodayView: View {
             }.padding(.horizontal, 24).padding(.bottom, 26)
         }.screen().toolbar(.hidden, for: .navigationBar)
             .refreshable { await store.refresh() }
+            .task(id: store.connections.first?.id) {
+                featuredProfile = nil
+                guard let connection = store.connections.first else { return }
+                if store.isPreview { featuredProfile = PreviewContent.profile(for: connection); return }
+                do { let result: ProfileEnvelope = try await store.api.request("/v1/me/matches/\(APIClient.segment(connection.id))/profile"); featuredProfile = result.profile } catch {}
+            }
             .navigationDestination(for: Connection.self) { ConnectionDetailView(connection: $0) }
     }
     private func featured(_ connection: Connection) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ConnectionArtwork(compact: true).frame(height: 150).overlay(alignment: .topLeading) { Pill(text: "A thoughtful introduction", icon: "sparkle").padding(18) }
+            ProfileArtwork(profile: featuredProfile).frame(height: featuredProfile?.photos.isEmpty == false ? 280 : 170).overlay(alignment: .topLeading) { Pill(text: "A thoughtful introduction", icon: "sparkle").padding(18) }
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Text("Meet \(connection.partnerName)").font(.system(size: 29, weight: .semibold, design: .default)).tracking(-0.6)
@@ -75,10 +83,25 @@ struct TodayView: View {
 struct SetupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SectionHeading(title: "Let’s start with you.", subtitle: "Complete your location, profile, and verification on Verami to unlock your introductions. Your progress stays with your account.")
-            Link(destination: URL(string: "https://intake.verami.app/intake/account")!) {
+            SectionHeading(title: "Let’s start with you.", subtitle: "Tell us what matters to you, add a few photos, and complete verification. We’ll save your place as you go.")
+            NavigationLink { OnboardingView() } label: {
                 Label("Continue setting up your profile", systemImage: "arrow.up.right").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
             }
         }.padding(22).card()
+    }
+}
+
+struct NextStepCard: View {
+    let action: NextBestAction
+    @Environment(AppStore.self) private var store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Eyebrow(text: "Your next good step")
+            Text(action.title).font(.title3.bold())
+            Text(action.detail).font(.subheadline).foregroundStyle(Palette.secondary)
+            if action.category == "verification" { VerificationLink() }
+            else if action.category == "assessment" { NavigationLink(action.ctaLabel) { AssessmentView() }.frame(minHeight: 44) }
+            else { Button(action.ctaLabel) { store.tab = action.category == "profile" ? .you : .connections }.frame(minHeight: 44) }
+        }.padding(22).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 24))
     }
 }

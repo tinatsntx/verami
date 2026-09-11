@@ -29,6 +29,7 @@ struct YouView: View {
                     Link(destination: URL(string: "https://intake.verami.app/dashboard/verification")!) { Label("Manage verification", systemImage: "arrow.up.right").font(.subheadline).frame(minHeight: 44) }
                 }.padding(22).card()
                 VStack(spacing: 0) {
+                    if store.needsSetup || store.isPreview { NavigationLink { OnboardingView() } label: { settingsRow("Your beginning", subtitle: "Your profile, preferences, and availability", icon: "sparkles") }.accessibilityIdentifier("openOnboarding"); Divider().padding(.leading, 60) }
                     NavigationLink { PhotosView() } label: { settingsRow("Your photos", subtitle: "A few glimpses of your life", icon: "photo") }
                     Divider().padding(.leading, 60)
                     NavigationLink { AssessmentView() } label: { settingsRow("Relationship reflections", subtitle: "Get to know what matters to you", icon: "leaf") }.accessibilityIdentifier("openReflections")

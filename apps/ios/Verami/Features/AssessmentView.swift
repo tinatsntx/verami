@@ -46,6 +46,7 @@ struct ReflectionAnswer: Encodable, Sendable {
 }
 
 struct AssessmentView: View {
+    var autoStart = false
     @Environment(AppStore.self) private var store
     @State private var session: ReflectionSession?
     @State private var selected: Int?
@@ -98,6 +99,7 @@ struct AssessmentView: View {
                 Text(store.isPreview ? "Preview · sample question only. Answers aren’t stored." : "Take your time. Progress is saved as you go.").font(.caption).foregroundStyle(Palette.secondary)
             }.padding(26)
         }.screen().navigationTitle("Relationship reflections").navigationBarTitleDisplayMode(.inline)
+            .task { if autoStart && !began { await start() } }
     }
     private func start(form: String = "QUICK") async {
         busy = true; error = nil; began = true; defer { busy = false }

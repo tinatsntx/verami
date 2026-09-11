@@ -46,7 +46,7 @@ struct ConnectionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {
-                ProfileArtwork(profile: profile).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 26))
+                ProfileGallery(profile: profile).frame(height: 420).clipShape(RoundedRectangle(cornerRadius: 26))
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.system(size: 39, design: .default)).tracking(-1)
@@ -99,18 +99,11 @@ struct ConnectionDetailView: View {
 
 struct ProfileArtwork: View {
     let profile: Profile?
-    private var url: URL? {
-        guard let raw = profile?.photos.first else { return nil }
-        let path = raw.hasPrefix("profile-photos/") ? "/uploads/" + raw : raw
-        guard let url = URL(string: path, relativeTo: URL(string: "https://api.verami.app")!)?.absoluteURL, url.scheme == "https" else { return nil }
-        return url
-    }
+    private var url: URL? { MemberPhotoCache.url(profile?.photos.first) }
     var body: some View {
         GeometryReader { proxy in
             if let url {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { ConnectionArtwork() }
-                }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                MemberPhoto(path: url.absoluteString).frame(width: proxy.size.width, height: proxy.size.height).clipped()
             } else {
                 ConnectionArtwork().overlay(alignment: .bottomLeading) {
                     if let name = profile?.displayName { Text(name).font(.system(size: 70, weight: .regular, design: .default)).tracking(-3).foregroundStyle(Palette.interactive).padding(24).accessibilityHidden(true) }

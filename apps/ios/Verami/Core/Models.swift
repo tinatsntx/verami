@@ -16,6 +16,7 @@ struct Dashboard: Decodable, Sendable {
     let membership: Membership
     let messages: MessageGroups
     let matchDrop: Drop?
+    var nextBestActions: [NextBestAction]? = nil
 }
 
 struct Connection: Decodable, Identifiable, Hashable, Sendable {
@@ -139,4 +140,17 @@ enum PreviewContent {
 extension String {
     var nonEmpty: String? { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : self }
     var isoDate: Date? { ISO8601DateFormatter().date(from: self) ?? { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: self) }() }
+}
+
+struct NextBestAction: Decodable, Identifiable, Sendable {
+    var id: String { key }
+    let key: String
+    let category: String
+    let title: String
+    let detail: String
+    let ctaLabel: String
+    let ctaPath: String
+    let conciergeMode: String
+    let conciergePrompt: String
+    let priority: Int
 }
