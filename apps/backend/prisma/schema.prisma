@@ -189,6 +189,10 @@ enum DatePlanNextStepIntent {
 }
 
 model User {
+  mobileDevices MobileDevice[]
+  mobileEvents MobileEvent[]
+  notificationPreference NotificationPreference?
+  matchReadStates MatchReadState[]
   memberBlocks MemberBlock[] @relation("BlockAuthor")
   blockedBy MemberBlock[] @relation("BlockTarget")
   nativeAuthGrants NativeAuthGrant[]
@@ -383,6 +387,7 @@ model ProfileEmbedding {
 }
 
 model Match {
+  readStates MatchReadState[]
   id        String    @id @default(uuid()) @db.Uuid
   a         String?   @db.Uuid
   b         String?   @db.Uuid
@@ -663,6 +668,7 @@ model MatchFeedback {
 }
 
 model MatchMessage {
+  clientRequestId String? @db.Uuid @map("client_request_id")
   id        String   @id @default(uuid()) @db.Uuid
   matchId   String   @db.Uuid @map("match_id")
   senderId  String   @db.Uuid @map("sender_id")
@@ -672,6 +678,8 @@ model MatchMessage {
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
   sender User  @relation("MatchMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
 
+  @@unique([matchId, senderId, clientRequestId], map: "match_messages_request_unique")
+  @@index([matchId, createdAt, id], map: "match_messages_history_idx")
   @@index([matchId], map: "match_messages_match_id_idx")
   @@map("match_messages")
 }
@@ -1647,6 +1655,7 @@ model NativeAuthGrant {
 }
 
 model NativeSession {
+  mobileDevices MobileDevice[]
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid @map("user_id")
   createdAt DateTime @default(now()) @map("created_at")
@@ -1677,4 +1686,66 @@ model MemberBlock {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@map("member_blocks")
+}
+
+model MobileDevice {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @map("user_id")
+  sessionId String @db.Uuid @map("session_id")
+  token String
+  environment String
+  enabled Boolean @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session NativeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  deliveries MobileDelivery[]
+  @@unique([token, environment])
+  @@index([userId])
+  @@map("mobile_devices")
+}
+model NotificationPreference {
+  userId String @id @db.Uuid @map("user_id")
+  enabled Boolean @default(false)
+  messages Boolean @default(true)
+  introductions Boolean @default(true)
+  plans Boolean @default(true)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("notification_preferences")
+}
+model MobileEvent {
+  id BigInt @id @default(autoincrement())
+  userId String @db.Uuid @map("user_id")
+  kind String
+  matchId String? @db.Uuid @map("match_id")
+  dedupeKey String @map("dedupe_key")
+  createdAt DateTime @default(now()) @map("created_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries MobileDelivery[]
+  @@unique([userId, dedupeKey])
+  @@index([userId, id])
+  @@map("mobile_events")
+}
+model MobileDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  eventId BigInt @map("event_id")
+  deviceId String @db.Uuid @map("device_id")
+  status String @default("pending")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at")
+  lastErrorCode String? @map("last_error_code")
+  deliveredAt DateTime? @map("delivered_at")
+  event MobileEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  device MobileDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  @@unique([eventId, deviceId])
+  @@index([status, nextAttemptAt])
+  @@map("mobile_deliveries")
+}
+model MatchReadState {
+  userId String @db.Uuid @map("user_id")
+  matchId String @db.Uuid @map("match_id")
+  readThroughAt DateTime @map("read_through_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  @@id([userId, matchId])
+  @@map("match_read_states")
 }

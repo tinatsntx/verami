@@ -15,6 +15,17 @@ final class AppStore {
     var needsSetup = false
     var previewIntake: IntakeDraft?
     var previewIntakeStep = 0
+    var configuration: MobileConfiguration?
+    var connectionItems: [Connection] = []
+    var connectionsCursor: String?
+    var connectionsLoading = false
+    var connectionsError: String?
+    var liveRevision = 0
+    var liveStatus = ""
+    let drafts = ConversationDrafts()
+    private var connectionQuery = ""
+    private var connectionGeneration = 0
+    private var eventCursor: String?
     let api: APIClient
     let keychain = KeychainStore()
     private var generation = 0
@@ -30,12 +41,16 @@ final class AppStore {
     }
     func startPreview() {
         generation += 1
+        connectionItems = PreviewContent.connections
         isPreview = true; dashboard = PreviewContent.dashboard; profile = PreviewContent.profile
         error = nil; needsSetup = false; phase = .member; tab = .today
     }
     func signedIn(_ credentials: SessionCredentials) async throws {
+        try drafts.clear()
+        MemberPhotoCache.shared.clear()
         try await api.replaceSession(credentials)
         generation += 1
+        configuration = nil; connectionItems = []; eventCursor = nil
         isPreview = false; dashboard = nil; profile = nil; error = nil; phase = .member
         await refresh()
     }
@@ -46,6 +61,11 @@ final class AppStore {
         loading = true; error = nil
         defer { if generation == requestGeneration { loading = false } }
         do {
+            if configuration == nil {
+                let config: MobileConfiguration = try await api.request("/v1/mobile/config")
+                guard generation == requestGeneration else { return }
+                configuration = config; needsSetup = !config.user.intakeComplete
+            }
             async let summary: Dashboard = api.request("/v1/me/dashboard")
             async let member: ProfileEnvelope = api.request("/v1/me/profile")
             let (nextDashboard, nextProfile) = try await (summary, member)
@@ -54,7 +74,7 @@ final class AppStore {
         } catch {
             guard generation == requestGeneration else { return }
             if case APIError.unauthorized = error {
-                try? await api.replaceSession(nil); dashboard = nil; profile = nil; phase = .welcome
+                await signOut()
             } else if case APIError.server(403, _) = error { needsSetup = true }
             self.error = error.localizedDescription
         }
@@ -62,10 +82,13 @@ final class AppStore {
     func signOut() async {
         let preview = isPreview
         let credentials = try? keychain.read()
+        do { try drafts.clear() } catch { self.error = "Your saved drafts could not be cleared. Please try again."; return }
         do { if !preview { try await api.replaceSession(nil) } }
         catch { self.error = "We couldn’t clear the saved session. Please try signing out again."; return }
         generation += 1
+        connectionGeneration += 1; configuration = nil; connectionItems = []; connectionsCursor = nil; connectionsError = nil; connectionsLoading = false; eventCursor = nil
         MemberPhotoCache.shared.clear()
+        NotificationCoordinator.shared.clear()
         dashboard = nil; profile = nil; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
         if !preview, let credentials {
             let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": credentials.refreshToken]), authenticated: false)
@@ -86,6 +109,74 @@ final class AppStore {
         let response: ProfileEnvelope = try await api.request("/v1/me/profile", method: "PATCH", body: APIClient.json(payload))
         profile = response.profile
     }
-    var connections: [Connection] { dashboard?.messages.matches ?? [] }
+    var accountID: String { configuration?.user.id ?? dashboard?.user.id ?? "" }
+    var email: String { configuration?.user.email ?? dashboard?.user.email ?? profile?.email ?? "" }
+    var connections: [Connection] { isPreview ? PreviewContent.connections : connectionItems }
+    func loadConnections(search: String = "", more: Bool = false) async {
+        guard !isPreview else { return }
+        if more && (connectionsLoading || connectionsCursor == nil) { return }
+        if !more { connectionGeneration += 1; connectionQuery = search }
+        let revision = connectionGeneration, sessionRevision = generation
+        let cursor = more ? connectionsCursor : nil
+        connectionsLoading = true; connectionsError = nil
+        defer { if revision == connectionGeneration { connectionsLoading = false } }
+        do {
+            var path = "/v1/me/connections?limit=20&search=\(APIClient.segment(connectionQuery))"
+            if let cursor { path += "&before=\(APIClient.segment(cursor))" }
+            let page: ConnectionsPage = try await api.request(path)
+            guard sessionRevision == generation, revision == connectionGeneration, !Task.isCancelled else { return }
+            if more { let ids = Set(connectionItems.map(\.id)); connectionItems += page.connections.filter { !ids.contains($0.id) } }
+            else { connectionItems = page.connections }
+            connectionsCursor = page.nextCursor
+        } catch is CancellationError {} catch {
+            guard sessionRevision == generation, revision == connectionGeneration else { return }
+            if case APIError.unauthorized = error { await signOut() } else { connectionsError = error.localizedDescription }
+        }
+    }
+    func registerNotificationDevice() async {
+        guard !isPreview, phase == .member, configuration?.pushEnabled == true, let token = NotificationCoordinator.shared.token else { return }
+        #if targetEnvironment(simulator)
+        return
+        #else
+        struct Device: Decodable, Sendable { let id: String }
+        do {
+            let environment = (Bundle.main.object(forInfoDictionaryKey: "APNSEnvironment") as? String) == "production" ? "production" : "sandbox"
+            let _: Device = try await api.request("/v1/mobile/devices", method: "POST", body: APIClient.json(["token": token, "environment": environment]))
+        } catch { NotificationCoordinator.shared.error = "Notification registration will retry when you return to the app." }
+        #endif
+    }
+    func runForegroundUpdates() async {
+        guard phase == .member, !isPreview else { return }
+        await refresh()
+        await NotificationCoordinator.shared.refresh()
+        await registerNotificationDevice()
+        let revision = generation
+        var retry: UInt64 = 1
+        while !Task.isCancelled && phase == .member && generation == revision {
+            do {
+                if configuration?.eventsEnabled == true {
+                    liveStatus = "Connected"
+                    try await api.consumeChanges(after: eventCursor) { [weak self] cursor, _ in
+                        await self?.changed(cursor: cursor, generation: revision)
+                    }
+                } else {
+                    try await Task.sleep(for: .seconds(15))
+                    await changed(cursor: nil, generation: revision)
+                }
+                retry = 1
+            } catch is CancellationError { return } catch {
+                if case APIError.unauthorized = error { await signOut(); return }
+                liveStatus = "Reconnecting… Your draft is saved."
+            }
+            do { try await Task.sleep(for: .seconds(retry)) } catch { return }
+            retry = min(retry * 2, 30)
+        }
+    }
+    private func changed(cursor: String?, generation revision: Int) async {
+        guard revision == generation, !Task.isCancelled else { return }
+        if let cursor { eventCursor = cursor }
+        liveStatus = "Connected"; liveRevision += 1
+        await refresh()
+    }
     var firstName: String { (profile?.displayName.nonEmpty ?? dashboard?.user.name ?? "there").components(separatedBy: " ").first ?? "there" }
 }

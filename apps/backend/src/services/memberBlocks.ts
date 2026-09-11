@@ -49,6 +49,10 @@ export async function blockMember(userId: string, targetUserId: string) {
       },
       data: { status: 'chat_closed', aChatConfirmedAt: null, bChatConfirmedAt: null },
     });
+    if (process.env.NATIVE_JOURNEY_ENABLED === 'true') {
+      const matches = await tx.match.findMany({ where: { OR: [{ a: userId, b: targetUserId }, { a: targetUserId, b: userId }] }, select: { id: true } });
+      await tx.mobileDelivery.updateMany({ where: { status: 'pending', event: { matchId: { in: matches.map(m => m.id) } } }, data: { status: 'cancelled' } });
+    }
     await tx.matchSlate.deleteMany({ where: { userId: { in: [userId, targetUserId] } } });
   });
   return { ok: true };

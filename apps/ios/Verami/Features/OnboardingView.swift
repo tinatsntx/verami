@@ -116,7 +116,7 @@ struct OnboardingView: View {
         if store.isPreview { draft = store.previewIntake ?? IntakeDraft(email: "preview@example.invalid"); step = store.previewIntakeStep; loaded = true; savedDraft = draft; return }
         do {
             let result: IntakeEnvelope = try await store.api.request("/v1/intake/draft")
-            draft = result.draft ?? IntakeDraft(email: store.dashboard?.user.email ?? store.profile?.email ?? "")
+            draft = result.draft ?? IntakeDraft(email: store.email.nonEmpty ?? store.profile?.email ?? "")
             step = steps.firstIndex(of: result.currentStep ?? "account") ?? 0
             submitted = result.status == "SUBMITTED"; savedDraft = draft; loaded = true
         } catch { self.error = error.localizedDescription }

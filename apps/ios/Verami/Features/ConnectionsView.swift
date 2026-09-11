@@ -10,15 +10,19 @@ struct ConnectionsView: View {
                 Eyebrow(text: "People, with possibility")
                 Text("Good conversations\nstart here.").font(.system(size: 37, design: .default)).tracking(-1.2)
                 Text("Take your time. Be curious. Be yourself.").font(.subheadline).foregroundStyle(Palette.secondary)
-                if let error = store.error { ErrorNotice(message: error) { Task { await store.refresh() } } }
-                if filtered.isEmpty {
+                if let error = store.connectionsError { ErrorNotice(message: error) { Task { await store.loadConnections(search: search) } } }
+                if store.connectionsLoading && filtered.isEmpty { ProgressView("Finding your connections…") }
+                if filtered.isEmpty && !store.connectionsLoading {
                     EmptyState(icon: "bubble.left.and.bubble.right", title: search.isEmpty ? "Your next hello is ahead." : "No connections found", detail: search.isEmpty ? "Thoughtful introductions will appear here when they’re ready." : "Try another name.")
                 } else {
                     SectionHeading(title: "Your connections", subtitle: "\(filtered.count) \(filtered.count == 1 ? "person" : "people") to get to know")
                     ForEach(filtered) { connection in
                         NavigationLink(value: connection) {
                             HStack(alignment: .top, spacing: 15) {
-                                Avatar(name: connection.partnerName, size: 58)
+                                Group {
+                                    if let photo = connection.photos?.first { MemberPhoto(path: photo).frame(width: 58, height: 58).clipShape(Circle()) }
+                                    else { Avatar(name: connection.partnerName, size: 58) }
+                                }
                                 VStack(alignment: .leading, spacing: 7) {
                                     HStack { Text(connection.partnerName).font(.headline); Spacer(); if connection.unread { Circle().fill(Palette.primary).frame(width: 8, height: 8).accessibilityLabel("Unread messages") } }
                                     Text(connection.lastMessage?.text ?? connection.warmIntro?.headline ?? "A new introduction, just for you.").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
@@ -28,10 +32,18 @@ struct ConnectionsView: View {
                         }.buttonStyle(.plain).accessibilityIdentifier("connection-\(connection.id)")
                     }
                 }
+                if !filtered.isEmpty && (store.isPreview || store.configuration?.pushEnabled == true) {
+                    NavigationLink { NotificationsView() } label: { Label("Know when they reply", systemImage: "bell").frame(maxWidth: .infinity, minHeight: 48) }
+                }
+                if store.connectionsCursor != nil {
+                    Button { Task { await store.loadConnections(search: search, more: true) } } label: { if store.connectionsLoading { ProgressView() } else { Text("More connections") } }.frame(maxWidth: .infinity, minHeight: 48).disabled(store.connectionsLoading)
+                }
             }.padding(24)
         }.screen().navigationTitle("Connections").navigationBarTitleDisplayMode(.inline)
+            .task(id: search) { do { if !search.isEmpty { try await Task.sleep(for: .milliseconds(300)) }; await store.loadConnections(search: search) } catch {} }
+            .onChange(of: store.liveRevision) { _, _ in Task { await store.loadConnections(search: search) } }
             .searchable(text: $search, prompt: "Find a connection")
-            .refreshable { await store.refresh() }
+            .refreshable { await store.loadConnections(search: search) }
             .navigationDestination(for: Connection.self) { ConnectionDetailView(connection: $0) }
     }
 }

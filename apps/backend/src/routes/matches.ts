@@ -1,3 +1,5 @@
+import { AppError } from '../middleware/errors';
+import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
 import { excludedMemberIds, memberPairIsBlocked, lockMemberPair } from "../services/memberBlocks";
 import { Router } from "express";
 import { z } from "zod";
@@ -80,6 +82,7 @@ const chatMessagesQuerySchema = z
     email: z.string().trim().min(1).email(),
     matchId: z.string().trim().min(1),
     limit: z.coerce.number().int().min(1).max(200).optional(),
+    before: z.string().max(300).optional(),
   })
   .strict();
 
@@ -88,6 +91,7 @@ const chatMessageSendSchema = z
     email: z.string().trim().min(1).email(),
     matchId: z.string().trim().min(1),
     body: z.string().trim().min(1).max(1000),
+    clientRequestId: z.string().uuid().optional(),
     riskAcknowledged: z.boolean().optional(),
     riskDecisionId: z.string().uuid().optional(),
   })
@@ -1524,12 +1528,15 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       return;
     }
 
+    const pageSize = payload.limit ?? 100;
+    const cursor = decodeHistoryCursor(payload.before);
     const match = await prisma.match.findUnique({
       where: { id: payload.matchId },
       include: {
         messages: {
-          orderBy: { createdAt: "asc" },
-          take: payload.limit ?? 100,
+          where: beforeCursor(cursor),
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: pageSize + 1,
         },
       },
     });
@@ -1544,9 +1551,11 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       return;
     }
 
+    const hasOlder = match.messages.length > pageSize;
+    const page = match.messages.slice(0, pageSize);
     const windowClosed = isIntroWindowClosed(match, match.messages.length > 0);
     const chat = buildChatState(match, viewer.id, { hasMessages: match.messages.length > 0 });
-    const messages = match.messages.map((message) => ({
+    const messages = [...page].reverse().map((message) => ({
       id: message.id,
       senderId: message.senderId,
       body: message.body,
@@ -1562,8 +1571,10 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
         windowClosed,
       },
       messages,
+      nextCursor: hasOlder && page.length ? encodeHistoryCursor(page[page.length - 1]) : null,
     });
   } catch (error) {
+    if (error instanceof AppError) { res.status(error.statusCode).json({ userMessage: error.message }); return; }
     console.error("chat messages fetch error", error);
     res.status(500).json({ ok: false, error: "chat_messages_failed" });
   }
@@ -1836,6 +1847,13 @@ router.post(
         return { error: "chat_not_ready" as const };
       }
 
+      if (payload.clientRequestId) {
+        const existing = await tx.matchMessage.findUnique({ where: { matchId_senderId_clientRequestId: { matchId: currentMatch.id, senderId: viewer.id, clientRequestId: payload.clientRequestId } } });
+        if (existing) {
+          if (existing.body !== trimmedBody) return { error: "request_id_reused" as const };
+          return { message: existing, isFirstMessage: false };
+        }
+      }
       const currentPriorCount = await tx.matchMessage.count({ where: { matchId: currentMatch.id } });
       if (isIntroWindowClosed(currentMatch, currentPriorCount > 0, now)) {
         if (currentMatch.status !== "chat_closed") {
@@ -1862,6 +1880,7 @@ router.post(
           matchId: currentMatch.id,
           senderId: viewer.id,
           body: trimmedBody,
+          clientRequestId: payload.clientRequestId,
           createdAt: now,
         },
       });
@@ -1932,6 +1951,7 @@ router.post(
     });
 
     if ("error" in sendResult) {
+      if (sendResult.error === "request_id_reused") { res.status(409).json({ userMessage: "This send request was already used. Please send your edited message again." }); return; }
       if (sendResult.error === "chat_window_closed") {
         res.status(410).json({
           ok: false,

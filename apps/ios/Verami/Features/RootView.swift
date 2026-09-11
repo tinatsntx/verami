@@ -10,8 +10,12 @@ struct RootView: View {
         .environment(store).tint(Palette.interactive)
         .preferredColorScheme(testColorScheme)
         .task { await store.restore() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active && store.phase == .member { Task { await store.refresh() } }
+        .task(id: "\(scenePhase)-\(store.phase)-\(store.isPreview)") {
+            if scenePhase == .active { await store.runForegroundUpdates() }
+        }
+        .onChange(of: NotificationCoordinator.shared.token) { _, _ in Task { await store.registerNotificationDevice() } }
+        .onChange(of: NotificationCoordinator.shared.revision) { _, _ in
+            if store.phase == .member { if NotificationCoordinator.shared.openedMatchID != nil { store.tab = .connections }; store.liveRevision += 1; Task { await store.loadConnections(); await store.refresh() } }
         }
         .overlay {
             if scenePhase != .active {

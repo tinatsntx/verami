@@ -30,6 +30,7 @@ struct Connection: Decodable, Identifiable, Hashable, Sendable {
     var lastMessage: LastMessage?
     let warmIntro: WarmIntro?
     let plan: DatePlan?
+    var photos: [String]? = nil
     struct LastMessage: Decodable, Hashable, Sendable {
         let id: String
         let text: String
@@ -87,11 +88,13 @@ struct ConciergeThread: Decodable, Sendable {
     struct Thread: Decodable, Sendable {
         struct Entry: Decodable, Sendable { let id: String; let role: String; let text: String; let createdAt: String }
         let messages: [Entry]
+        let nextCursor: String?
     }
     let thread: Thread
     var messages: [Message] { thread.messages.map { Message(id: $0.id, text: $0.text, isYou: $0.role == "user", createdAt: $0.createdAt) } }
 }
 struct ConciergeReply: Decodable, Sendable {
+    let actionCards: [VeraActionCard]?
     let assistantText: String
     let threadMessage: ConciergeThread.Thread.Entry
 }
@@ -108,7 +111,7 @@ struct ChatEntry: Decodable, Sendable {
     let createdAt: String
     var message: Message { Message(id: id, text: body, isYou: isYou, createdAt: createdAt) }
 }
-struct ChatEnvelope: Decodable, Sendable { let chat: ChatState; let messages: [ChatEntry] }
+struct ChatEnvelope: Decodable, Sendable { let chat: ChatState; let messages: [ChatEntry]; let nextCursor: String? }
 struct ChatSent: Decodable, Sendable { let message: ChatEntry }
 struct OKResponse: Decodable, Sendable { let ok: Bool }
 struct SessionCredentials: Codable, Sendable {
@@ -153,4 +156,39 @@ struct NextBestAction: Decodable, Identifiable, Sendable {
     let conciergeMode: String
     let conciergePrompt: String
     let priority: Int
+}
+
+struct ConnectionsPage: Decodable, Sendable { let connections: [Connection]; let nextCursor: String? }
+struct MobileConfiguration: Decodable, Sendable {
+    struct Member: Decodable, Sendable { let id: String; let email: String; let intakeComplete: Bool }
+    let user: Member
+    let journeyEnabled: Bool
+    let eventsEnabled: Bool
+    let pushEnabled: Bool
+    let rcfaEnabled: Bool
+}
+struct MobileChange: Decodable, Sendable { let kind: String; let matchId: String? }
+
+extension Message {
+    static func merging(_ existing: [Message], _ incoming: [Message]) -> [Message] {
+        var unique = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        for message in incoming { unique[message.id] = message }
+        return unique.values.sorted {
+            let first = $0.createdAt.isoDate ?? .distantPast, second = $1.createdAt.isoDate ?? .distantPast
+            return first == second ? $0.id < $1.id : first < second
+        }
+    }
+}
+
+struct VeraActionCard: Codable, Identifiable, Sendable {
+    let id: String
+    let kind: String
+    var text: String
+    let trackingId: String
+    let requiresConfirm: Bool
+}
+enum VeraMode: String, CaseIterable, Identifiable {
+    case coach, comms, planner, profile
+    var id: String { rawValue }
+    var title: String { switch self { case .coach: "A little guidance"; case .comms: "A thoughtful message"; case .planner: "A lovely date"; case .profile: "Your story" } }
 }

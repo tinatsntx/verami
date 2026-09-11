@@ -10,6 +10,8 @@ import { hashDeletedIdentity, tokenWasIssuedAfterDeletion } from "../services/de
 export type AuthUser = {
   id: string;
   roles?: string[];
+  nativeSessionId?: string;
+  tokenExpiresAt?: number;
 };
 
 declare module "express-serve-static-core" {
@@ -192,7 +194,10 @@ const verifyBearerToken = async (token: string, secrets: string[]): Promise<Auth
   if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
     resolvedRoles = Array.from(new Set([...resolvedRoles, "admin"]));
   }
-  return { id: userId, roles: resolvedRoles };
+  return { id: userId, roles: resolvedRoles,
+    ...(typeof payload !== "string" && typeof payload.nativeSessionId === "string" ? { nativeSessionId: payload.nativeSessionId } : {}),
+    ...(typeof payload !== "string" && typeof payload.exp === "number" ? { tokenExpiresAt: payload.exp } : {}),
+  };
 };
 
 export function authMiddleware() {

@@ -1,3 +1,4 @@
+import { publishMobileDomainEvent } from './mobileEvents';
 import type { DomainEvent, PrismaClient } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
@@ -72,6 +73,7 @@ async function releaseLock(db: PrismaClient): Promise<void> {
 
 async function defaultPublish(event: DomainEvent): Promise<void> {
   await projectMatchMetricsEvent(event, { db: prisma });
+  await publishMobileDomainEvent(event);
   console.info(
     JSON.stringify({
       event: "domain_event.published",

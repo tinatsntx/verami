@@ -20,7 +20,7 @@ struct TodayView: View {
                 if store.needsSetup { SetupCard() }
                 else if let action = store.dashboard?.nextBestActions?.filter({ $0.category != "membership" }).min(by: { $0.priority < $1.priority }) { NextStepCard(action: action) }
                 if store.loading && store.dashboard == nil { ProgressView("Finding your place…").frame(maxWidth: .infinity).padding(30) }
-                if let connection = store.connections.first {
+                if let connection = store.dashboard?.messages.matches.first {
                     NavigationLink(value: connection) { featured(connection) }.buttonStyle(.plain)
                 } else if !store.loading && !store.needsSetup {
                     EmptyState(icon: "leaf", title: "Good things take intention.", detail: "Your introductions will arrive here. In the meantime, help Vera get to know what matters to you.")
@@ -55,9 +55,9 @@ struct TodayView: View {
             }.padding(.horizontal, 24).padding(.bottom, 26)
         }.screen().toolbar(.hidden, for: .navigationBar)
             .refreshable { await store.refresh() }
-            .task(id: store.connections.first?.id) {
+            .task(id: store.dashboard?.messages.matches.first?.id) {
                 featuredProfile = nil
-                guard let connection = store.connections.first else { return }
+                guard let connection = store.dashboard?.messages.matches.first else { return }
                 if store.isPreview { featuredProfile = PreviewContent.profile(for: connection); return }
                 do { let result: ProfileEnvelope = try await store.api.request("/v1/me/matches/\(APIClient.segment(connection.id))/profile"); featuredProfile = result.profile } catch {}
             }
@@ -102,6 +102,7 @@ struct NextStepCard: View {
             if action.category == "verification" { VerificationLink() }
             else if action.category == "assessment" { NavigationLink(action.ctaLabel) { AssessmentView() }.frame(minHeight: 44) }
             else { Button(action.ctaLabel) { store.tab = action.category == "profile" ? .you : .connections }.frame(minHeight: 44) }
+            NavigationLink("Talk it through with Vera") { ConversationView(destination: .vera, initialDraft: action.conciergePrompt, initialMode: VeraMode(rawValue: action.conciergeMode)) }.font(.subheadline).frame(minHeight: 44)
         }.padding(22).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 24))
     }
 }

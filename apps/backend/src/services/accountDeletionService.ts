@@ -958,6 +958,11 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
 
   const memberBlocks = await prisma.memberBlock.findMany({ where: { blockerId: userId }, select: { blockedId: true, createdAt: true } });
   const nativeSessions = await prisma.nativeSession.findMany({ where: { userId }, select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } });
+  const mobileDevices = await prisma.mobileDevice.findMany({ where: { userId }, select: { id: true, environment: true, enabled: true, updatedAt: true } });
+  const notificationPreferences = await prisma.notificationPreference.findUnique({ where: { userId } });
+  const matchReadStates = await prisma.matchReadState.findMany({ where: { userId } });
+  const mobileDeliveries = await prisma.mobileDelivery.findMany({ where: { event: { userId } }, select: { id: true, status: true, attempts: true, deliveredAt: true, lastErrorCode: true } });
+  const mobileEvents = await prisma.mobileEvent.findMany({ where: { userId }, select: { id: true, kind: true, matchId: true, createdAt: true } });
   const job = await prisma.accountDataExportJob.create({
     data: {
       userId,
@@ -966,6 +971,11 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       expiresAt,
       downloadToken,
       payload: { ...payload,
+        mobileDeliveries: mobileDeliveries.map(delivery => ({ ...delivery, deliveredAt: delivery.deliveredAt?.toISOString() ?? null })),
+        mobileDevices: mobileDevices.map(device => ({ ...device, updatedAt: device.updatedAt.toISOString() })),
+        notificationPreferences,
+        matchReadStates: matchReadStates.map(state => ({ ...state, readThroughAt: state.readThroughAt.toISOString() })),
+        mobileEvents: mobileEvents.map(event => ({ ...event, id: event.id.toString(), createdAt: event.createdAt.toISOString() })),
         nativeSessions: nativeSessions.map(session => ({ ...session, createdAt: session.createdAt.toISOString(), expiresAt: session.expiresAt.toISOString(), revokedAt: session.revokedAt?.toISOString() ?? null })),
         memberBlocks: memberBlocks.map(block => ({ ...block, createdAt: block.createdAt.toISOString() })),
       } as any,

@@ -32,6 +32,7 @@ struct IntakeDraft: Codable, Sendable, Equatable {
     init(email: String = "") {
         value = .object(Dictionary(uniqueKeysWithValues: ["account", "basics", "location", "preferences", "dealbreakers", "media", "review"].map { ($0, JSONValue.object([:])) }))
         if !email.isEmpty { set("account.email", .string(email)) }
+        set("preferences.ageMin", .number(25)); set("preferences.ageMax", .number(45))
         set("location.availability.timezone", .string(TimeZone.current.identifier))
     }
     init(from decoder: Decoder) throws { value = try JSONValue(from: decoder) }

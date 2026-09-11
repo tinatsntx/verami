@@ -1,3 +1,4 @@
+import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
 import { excludedMemberIds } from "../services/memberBlocks";
 import { Router, type Request } from 'express';
 import multer from 'multer';
@@ -2446,6 +2447,8 @@ dashboardRouter.get(
       }
     }
 
+    const readStates = await prisma.matchReadState.findMany({ where: { userId, matchId: { in: matchRows.map(match => match.id) } } });
+    const readByMatch = new Map(readStates.map(state => [state.matchId, state.readThroughAt]));
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
       const partnerId = match.a === userId ? match.b : match.a;
@@ -2460,7 +2463,7 @@ dashboardRouter.get(
         viewer: lastMessage?.senderId === userId ? 1 : 0,
         other: lastMessage && lastMessage.senderId !== userId ? 1 : 0,
       };
-      const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
+      const unread = Boolean(lastMessage && lastMessage.senderId !== userId && (!readByMatch.get(match.id) || lastMessage.createdAt > readByMatch.get(match.id)!));
       const introWindowClosed = Boolean(
         match.closesAt && match.closesAt <= new Date() && !lastMessage,
       );
@@ -6429,3 +6432,51 @@ dashboardRouter.delete(
     );
   }),
 );
+
+// A complete member-owned connection list; the dashboard remains a compact preview.
+dashboardRouter.get('/connections', asyncHandler(async (req, res) => {
+  const parsed = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), before: z.string().max(300).optional(), search: z.string().trim().max(80).optional() }).safeParse(req.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_QUERY', 'Please refresh your connections.');
+  const { limit, before, search } = parsed.data, userId = req.user!.id;
+  const excluded = await excludedMemberIds(userId);
+  const rows = await prisma.match.findMany({
+    where: { OR: [{ a: userId }, { b: userId }], AND: [
+      { a: { notIn: excluded } }, { b: { notIn: excluded } },
+      { a: { not: null } }, { b: { not: null } }, beforeCursor(decodeHistoryCursor(before)),
+      ...(search ? [{ OR: [{ a: userId, userB: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }, { b: userId, userA: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }] }] : []),
+    ] },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit + 1,
+    include: {
+      userA: { select: { profile: { select: { displayName: true, photos: true } } } },
+      userB: { select: { profile: { select: { displayName: true, photos: true } } } },
+      messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
+      readStates: { where: { userId } },
+    },
+  });
+  const page = rows.slice(0, limit);
+  const [plans, intros] = await Promise.all([loadLatestDashboardPlans(page, userId), loadLatestDashboardWarmIntroPackets(page, userId)]);
+  const items = await Promise.all(page.map(async match => {
+    const partner = match.a === userId ? match.userB : match.userA, last = match.messages[0];
+    return {
+      matchId: match.id, partnerId: match.a === userId ? match.b : match.a,
+      partnerName: partner?.profile?.displayName?.trim() || 'Your connection', status: match.status || 'unknown',
+      photos: await resolvePhotoUrlsForResponse(asProfilePhotos(partner?.profile?.photos), resolveRequestOrigin(req)),
+      introWindowClosed: Boolean(match.closesAt && match.closesAt <= new Date() && !last),
+      unread: Boolean(last && last.senderId !== userId && (!match.readStates[0] || last.createdAt > match.readStates[0].readThroughAt)),
+      warmIntro: intros.get(match.id) ?? null, plan: plans.get(match.id) ?? null,
+      lastMessage: last ? { id: last.id, text: last.body, createdAt: last.createdAt.toISOString(), isYou: last.senderId === userId } : null,
+    };
+  }));
+  res.json({ connections: items, nextCursor: rows.length > limit && page.length ? encodeHistoryCursor(page[page.length - 1]) : null });
+}));
+
+dashboardRouter.post('/matches/:matchId/read', asyncHandler(async (req, res) => {
+  const matchId = z.string().uuid().safeParse(req.params.matchId), messageId = z.string().uuid().safeParse(req.body.messageId), userId = req.user!.id;
+  if (!matchId.success || !messageId.success) throw new AppError(400, 'INVALID_MESSAGE');
+  const match = await prisma.match.findFirst({ where: { id: matchId.data, OR: [{ a: userId }, { b: userId }] } });
+  if (!match) throw new AppError(404, 'MATCH_UNAVAILABLE');
+  const message = await prisma.matchMessage.findFirst({ where: { id: messageId.data, matchId: match.id } });
+  if (!message) throw new AppError(404, 'MESSAGE_UNAVAILABLE');
+  await prisma.$executeRaw`INSERT INTO match_read_states (user_id, match_id, read_through_at) VALUES (${userId}::uuid, ${match.id}::uuid, (${message.createdAt.toISOString()}::timestamptz AT TIME ZONE 'UTC')) ON CONFLICT (user_id, match_id) DO UPDATE SET read_through_at = GREATEST(match_read_states.read_through_at, EXCLUDED.read_through_at)`;
+  res.json({ ok: true });
+}));

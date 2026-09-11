@@ -682,3 +682,24 @@ export const agentTestExports = {
   assessRisk,
   modeAllowsSurface,
 };
+
+/** Typed member-approved drafts share the existing audit and privacy lifecycle. */
+export async function recordConciergeActionCards(input: {
+  memberId: string; mode: 'coach' | 'comms' | 'planner' | 'profile'; texts: string[]; matchId?: string;
+}, tx: Prisma.TransactionClient = prisma) {
+  const flags = getAgentFlagSnapshot();
+  if (!modeAllowsSurface(flags.conciergeMode, input.matchId ? 'post_match' : 'inbox')) return [];
+  const kind = input.mode === 'comms' ? 'message_draft' : input.mode === 'planner' ? 'plan_idea' : input.mode === 'profile' ? 'profile_draft' : 'reflection';
+  const cards = [];
+  for (const text of input.texts.slice(0, flags.conciergeMaxSuggestions)) {
+    const card = await tx.agentSuggestion.create({ data: {
+      memberId: input.memberId, type: kind, text: text.slice(0, 400), trackingId: `agent_${randomUUID()}`,
+      requiresConfirm: true, rationales: [], contextJson: { surface: 'native_concierge', mode: input.mode, matchId: input.matchId ?? null },
+      flagSnapshotJson: flags as Prisma.InputJsonValue, copyVariantsVersion: flags.conciergeCopyVariantsVersion,
+    } });
+    await recordDomainEvent(tx, { type: DOMAIN_EVENT_TYPES.agentConciergeSuggested, aggregateType: 'agent_suggestion', aggregateId: card.id,
+      payload: { memberId: input.memberId, suggestionId: card.id, trackingId: card.trackingId, suggestionType: kind, actor: 'system', timestamp: card.createdAt.toISOString(), flagSnapshot: flags, reasons: [] } });
+    cards.push({ id: card.id, kind, text: card.text, trackingId: card.trackingId, requiresConfirm: true });
+  }
+  return cards;
+}

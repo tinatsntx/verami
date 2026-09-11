@@ -60,6 +60,7 @@ final class VeramiUITests: XCTestCase {
     func testOnboardingConsentAndResumeInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
         app.buttons["openOnboarding"].tap()
+        capture("Onboarding opened")
         XCTAssertTrue(app.buttons["onboardingContinue"].waitForExistence(timeout: 5))
         app.buttons["onboardingContinue"].tap()
         XCTAssertTrue(app.staticTexts["errorNotice"].exists || app.otherElements["errorNotice"].exists)

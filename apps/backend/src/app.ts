@@ -1,3 +1,4 @@
+import { mobileRouter } from './routes/mobile';
 import express, { Express } from "express";
 import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
@@ -240,6 +241,7 @@ export function createApp(): Express {
     memberInteractionGuard,
     matches,
   );
+  app.use("/v1/mobile", authGuard, mobileRouter);
   app.use("/v1/member-blocks", authGuard, memberBlocksRouter);
   app.use("/v1/reports", authGuard, trackActivity, launchGate, reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, safetySignals);

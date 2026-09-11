@@ -13,12 +13,14 @@
 		1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */; };
 		25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34BD22B698B641159CF0E97F /* IntakeDraft.swift */; };
 		2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */; };
+		33C2C47A146BAECB708B59CA /* ConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */; };
 		40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8493162F76B976C87DA3AA /* IntakeTests.swift */; };
 		4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70CB3EFF6F8449232FC2A98 /* AppStore.swift */; };
 		507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */; };
 		618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65CA87200D69231D722057E /* SignInView.swift */; };
 		8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B37832A7C61472BE84F827A /* ConversationView.swift */; };
 		8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */; };
+		8DD4BEC8B5892F914B421889 /* ConversationDrafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */; };
 		8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04397B086B98A56E24CEE002 /* MemberPhoto.swift */; };
 		94279224BA0FFDBD5779D17E /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A7762D3D5BCA037EFC1109 /* YouView.swift */; };
 		9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */; };
@@ -28,7 +30,9 @@
 		B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */; };
 		C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */; };
 		CDB0F08BDD06DBFB9791199A /* NetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA8630258921DBC1D74196C /* NetworkTests.swift */; };
+		CE522EBB1C466B208939745B /* NotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */; };
 		D39D0D909C4C4F42887CDFBC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 989DE2417F42A2C2E5529EC9 /* Assets.xcassets */; };
+		D3F9CFE9909F39262F523F0B /* VeraCardReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */; };
 		D9C087420BF54C9FDF62BF9E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372EB28A16EDEFBF74408690 /* APIClient.swift */; };
 		DC22C2ED90670E90CD509F5A /* VeramiUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CED3C023B7A3AFBE4B0086A /* VeramiUITests.swift */; };
 		E0B555463EEB2ABC08AEA7CD /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */; };
@@ -70,22 +74,27 @@
 		5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiApp.swift; sourceTree = "<group>"; };
 		68D96B7ABD3E60D14015EADB /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
+		6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationDrafts.swift; sourceTree = "<group>"; };
 		7788150058E80AF52DBDC527 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		78A00BFA5217DB0D19840F67 /* Verami.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Verami.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7EB0FB60DC980F97D079751B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTests.swift; sourceTree = "<group>"; };
 		96A7762D3D5BCA037EFC1109 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
 		989DE2417F42A2C2E5529EC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiTests.swift; sourceTree = "<group>"; };
 		A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionsView.swift; sourceTree = "<group>"; };
+		BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeraCardReview.swift; sourceTree = "<group>"; };
 		BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssessmentView.swift; sourceTree = "<group>"; };
 		D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthentication.swift; sourceTree = "<group>"; };
 		D51461D7EAC7750DD4184837 /* VeramiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		E65CA87200D69231D722057E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		E70CB3EFF6F8449232FC2A98 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		E99C14BB66682943C9D2F787 /* Verami.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Verami.entitlements; sourceTree = "<group>"; };
 		ED90DC0D1B34BB1C751E9A2C /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		EE8493162F76B976C87DA3AA /* IntakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeTests.swift; sourceTree = "<group>"; };
 		F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationCoordinator.swift; sourceTree = "<group>"; };
 		F973AD1608896ED63E124B89 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -133,6 +142,7 @@
 				F973AD1608896ED63E124B89 /* RootView.swift */,
 				E65CA87200D69231D722057E /* SignInView.swift */,
 				7788150058E80AF52DBDC527 /* TodayView.swift */,
+				BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */,
 				F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */,
 				96A7762D3D5BCA037EFC1109 /* YouView.swift */,
 			);
@@ -172,9 +182,11 @@
 			children = (
 				372EB28A16EDEFBF74408690 /* APIClient.swift */,
 				E70CB3EFF6F8449232FC2A98 /* AppStore.swift */,
+				6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */,
 				34BD22B698B641159CF0E97F /* IntakeDraft.swift */,
 				E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */,
 				ED90DC0D1B34BB1C751E9A2C /* Models.swift */,
+				F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */,
 				D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */,
 			);
 			path = Core;
@@ -183,6 +195,7 @@
 		F967CF515281E3C15796D615 /* VeramiTests */ = {
 			isa = PBXGroup;
 			children = (
+				8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */,
 				EE8493162F76B976C87DA3AA /* IntakeTests.swift */,
 				4CA8630258921DBC1D74196C /* NetworkTests.swift */,
 				9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */,
@@ -196,6 +209,7 @@
 				989DE2417F42A2C2E5529EC9 /* Assets.xcassets */,
 				130A9520283AA69B8D01ABD3 /* Info.plist */,
 				214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */,
+				E99C14BB66682943C9D2F787 /* Verami.entitlements */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -327,6 +341,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				33C2C47A146BAECB708B59CA /* ConversationTests.swift in Sources */,
 				40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */,
 				CDB0F08BDD06DBFB9791199A /* NetworkTests.swift in Sources */,
 				B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */,
@@ -342,18 +357,21 @@
 				8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */,
 				2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */,
 				E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */,
+				8DD4BEC8B5892F914B421889 /* ConversationDrafts.swift in Sources */,
 				8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */,
 				25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */,
 				1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */,
 				0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */,
 				8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */,
 				994337D93176B6B73ECEA7B8 /* Models.swift in Sources */,
+				CE522EBB1C466B208939745B /* NotificationCoordinator.swift in Sources */,
 				A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */,
 				07E174D485C53791F7CD9C90 /* PhotosView.swift in Sources */,
 				B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */,
 				087D606A53E451DAF8243832 /* RootView.swift in Sources */,
 				618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */,
 				F05D61D88775BED547B0F58C /* TodayView.swift in Sources */,
+				D3F9CFE9909F39262F523F0B /* VeraCardReview.swift in Sources */,
 				C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */,
 				9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */,
 				507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */,
@@ -381,7 +399,9 @@
 		04D42944CA3AB234B0B128D9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APNS_ENVIRONMENT = development;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Verami/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Verami;
@@ -519,7 +539,9 @@
 		61A79CE47CCB126DA973FB28 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APNS_ENVIRONMENT = production;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Verami/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Verami;

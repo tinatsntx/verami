@@ -81,6 +81,27 @@ actor APIClient {
         defer { if sessionGeneration == generation { refreshTask = nil } }
         return try await task.value.accessToken
     }
+    func consumeChanges(after cursor: String?, receive: @escaping @Sendable (String, MobileChange) async -> Void) async throws {
+        let generation = sessionGeneration
+        let token = try await validToken()
+        var headers = ["Accept": "text/event-stream"]
+        if let cursor { headers["Last-Event-ID"] = cursor }
+        var request = try Self.makeRequest(baseURL: baseURL, path: "/v1/mobile/events", token: token, headers: headers)
+        request.timeoutInterval = 45
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        if http.statusCode == 401 { throw APIError.unauthorized }
+        guard http.statusCode == 200 else { throw APIError.unavailable }
+        var eventID = ""
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            guard sessionGeneration == generation else { throw APIError.unauthorized }
+            if line.hasPrefix("id: ") { eventID = String(line.dropFirst(4)) }
+            if line.hasPrefix("data: "), let data = String(line.dropFirst(6)).data(using: .utf8), let change = try? JSONDecoder().decode(MobileChange.self, from: data) {
+                await receive(eventID, change)
+            }
+        }
+    }
     func replaceSession(_ credentials: SessionCredentials?) throws {
         sessionGeneration += 1
         refreshTask?.cancel(); refreshTask = nil

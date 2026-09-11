@@ -34,6 +34,8 @@ struct YouView: View {
                     Divider().padding(.leading, 60)
                     NavigationLink { AssessmentView() } label: { settingsRow("Relationship reflections", subtitle: "Get to know what matters to you", icon: "leaf") }.accessibilityIdentifier("openReflections")
                     Divider().padding(.leading, 60)
+                    NavigationLink { NotificationsView() } label: { settingsRow("Notifications", subtitle: "Thoughtful, discreet updates", icon: "bell") }
+                    Divider().padding(.leading, 60)
                     NavigationLink { PrivacyView() } label: { settingsRow("Privacy & your account", subtitle: "Your information, your choice", icon: "hand.raised") }.accessibilityIdentifier("openPrivacy")
                     Divider().padding(.leading, 60)
                     Link(destination: URL(string: "mailto:support@verami.app")!) { settingsRow("A little help", subtitle: "Talk to the Verami team", icon: "heart.text.clipboard") }
