@@ -6,6 +6,8 @@ import Foundation
         var text = ""
         var pendingText: String?
         var requestID: String?
+        var pendingMode: String?
+        var pendingConnectionID: String?
         mutating func prepare() -> (String, String)? {
             if let pendingText, let requestID { return (pendingText, requestID) }
             let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -15,7 +17,7 @@ import Foundation
         }
         mutating func sent() {
             if text.trimmingCharacters(in: .whitespacesAndNewlines) == pendingText { text = "" }
-            pendingText = nil; requestID = nil
+            pendingText = nil; requestID = nil; pendingMode = nil; pendingConnectionID = nil
         }
     }
     private let directory: URL

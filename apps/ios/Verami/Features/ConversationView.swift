@@ -79,7 +79,7 @@ struct ConversationView: View {
                             Text("Retry keeps the same message identifier, so it won’t send twice.").font(.caption).foregroundStyle(Palette.secondary)
                         }.padding(18).card()
                     }
-                    if scrolledBack { Button("Latest messages") { scrolledBack = false; scrollRevision += 1 }.frame(maxWidth: .infinity, minHeight: 44) }
+                    if scrolledBack { Button("Latest messages") { scrolledBack = false; scrollRevision += 1; Task { await load() } }.frame(maxWidth: .infinity, minHeight: 44) }
                     Color.clear.frame(height: 1).id("bottom")
                 }.padding(24)
             }.scrollDismissesKeyboard(.interactively)
@@ -102,7 +102,8 @@ struct ConversationView: View {
                 if !store.isPreview { savedDraft = store.drafts.read(account: store.accountID, conversation: conversationID) }
                 if draft.isEmpty, let initialDraft { draft = String(initialDraft.prefix(destination.isVera ? 2000 : 1000)) }
                 if let initialMode { mode = initialMode }
-                chosenConnectionID = contextConnection?.id ?? ""
+                if let pendingMode = savedDraft.pendingMode, let selectedMode = VeraMode(rawValue: pendingMode) { mode = selectedMode }
+                chosenConnectionID = savedDraft.pendingConnectionID ?? contextConnection?.id ?? ""
                 await load()
             }
             .sheet(item: $chosenCard) { card in
@@ -117,9 +118,9 @@ struct ConversationView: View {
             HStack { Image(systemName: "sparkle").font(.system(size: 32, weight: .light)).frame(width: 66, height: 66).background(Palette.softSurface, in: Circle()); Spacer(); Pill(text: "Your AI concierge") }
             Text("A little guidance.\nA lot more you.").font(.system(size: 35, design: .default)).tracking(-1)
             Text("I’m Vera. Think of me as a thoughtful sounding board for your dating life. You decide what feels right.").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(4)
-            Picker("What would help?", selection: $mode) { ForEach(VeraMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu).accessibilityIdentifier("veraMode")
+            Picker("What would help?", selection: $mode) { ForEach(VeraMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu).disabled(savedDraft.pendingText != nil).accessibilityIdentifier("veraMode")
             if let contextConnection { Label("Thinking about your connection with \(contextConnection.partnerName)", systemImage: "person.2").font(.caption).foregroundStyle(Palette.secondary) }
-            else if !store.connections.isEmpty { Picker("Connection (optional)", selection: $chosenConnectionID) { Text("My dating journey").tag(""); ForEach(store.connections) { Text($0.partnerName).tag($0.id) } }.pickerStyle(.menu) }
+            else if !store.connections.isEmpty { Picker("Connection (optional)", selection: $chosenConnectionID) { Text("My dating journey").tag(""); ForEach(store.connections) { Text($0.partnerName).tag($0.id) } }.pickerStyle(.menu).disabled(savedDraft.pendingText != nil) }
             if messages.isEmpty {
                 VStack(spacing: 10) {
                     suggestion("Help me start a conversation", icon: "bubble.left")
@@ -183,7 +184,7 @@ struct ConversationView: View {
                 guard store.accountID == account, store.phase == .member, !Task.isCancelled else { return }
                 messages = Message.merging(messages, result.messages.map(\.message)); chat = result.chat
                 if older || nextCursor == nil && messages.count <= 100 { nextCursor = result.nextCursor }
-                if !older, let newest = result.messages.last {
+                if !older && !scrolledBack, let newest = result.messages.last {
                     let _: OKResponse? = try? await store.api.request("/v1/me/matches/\(connection.id)/read", method: "POST", body: APIClient.json(["messageId": newest.id]))
                 }
             }
@@ -198,6 +199,7 @@ struct ConversationView: View {
     private func send() async {
         guard !sending, canCompose else { return }
         let account = store.accountID
+        if savedDraft.pendingText == nil { savedDraft.pendingMode = mode.rawValue; savedDraft.pendingConnectionID = chosenConnectionID }
         guard let (text, requestID) = savedDraft.prepare() else { return }
         if !store.isPreview {
             do { try store.drafts.save(savedDraft, account: store.accountID, conversation: conversationID) }
@@ -213,7 +215,7 @@ struct ConversationView: View {
                     messages.append(Message(id: UUID().uuidString, text: "Here’s an example of the kind of guidance I can offer: start with something you’re genuinely curious about. A small, specific question often feels warmer than a perfect opening line. What caught your attention?", isYou: false, createdAt: Date().ISO8601Format())) }
             } else if destination.isVera {
                 struct Request: Encodable { let text: String; let mode: String; let clientRequestId: String; let context: [String: String] }
-                let result: ConciergeReply = try await store.api.request("/v1/concierge/message", method: "POST", body: APIClient.json(Request(text: text, mode: mode.rawValue, clientRequestId: requestID, context: chosenConnectionID.isEmpty ? [:] : ["matchId": chosenConnectionID])))
+                let result: ConciergeReply = try await store.api.request("/v1/concierge/message", method: "POST", body: APIClient.json(Request(text: text, mode: savedDraft.pendingMode ?? mode.rawValue, clientRequestId: requestID, context: (savedDraft.pendingConnectionID ?? "").isEmpty ? [:] : ["matchId": savedDraft.pendingConnectionID!])))
                 guard account == store.accountID, store.phase == .member else { return }
                 cards = result.actionCards ?? []
                 messages.append(Message(id: UUID().uuidString, text: text, isYou: true, createdAt: Date().ISO8601Format()))
@@ -224,7 +226,13 @@ struct ConversationView: View {
                 messages = Message.merging(messages, [result.message.message])
             }
             savedDraft.sent(); composing = false; scrolledBack = false; scrollRevision += 1; persistDraft()
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            guard account == store.accountID else { return }
+            if case APIError.server(let status, _) = error, [400, 403, 404, 422].contains(status) {
+                savedDraft.pendingText = nil; savedDraft.requestID = nil; savedDraft.pendingMode = nil; savedDraft.pendingConnectionID = nil; persistDraft()
+            }
+            self.error = error.localizedDescription
+        }
     }
     private func consent() async {
         guard case .connection(let connection) = destination else { return }

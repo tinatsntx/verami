@@ -361,7 +361,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       const previous = await tx.conversationMessage.findFirst({ where: { threadId: thread.id, role: 'assistant', metadata: { path: ['clientRequestId'], equals: payload.clientRequestId } } });
       if (previous) {
         const metadata = asObject(previous.metadata);
-        if (metadata?.requestText !== text || metadata?.mode !== mode) throw new AppError(409, 'REQUEST_ID_REUSED');
+        if (metadata?.requestText !== text || metadata?.mode !== mode || (metadata?.requestMatchId ?? null) !== (matchId ?? null)) throw new AppError(409, 'REQUEST_ID_REUSED');
         res.json({ ok: true, assistantText: previous.text, actionCards: metadata?.actionCards ?? [], threadMessage: { id: previous.id, text: previous.text, role: 'assistant', createdAt: previous.createdAt.toISOString() } }); return;
       }
     }
@@ -436,6 +436,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
           mode,
           clientRequestId: payload.clientRequestId ?? null,
           requestText: text,
+          requestMatchId: matchId ?? null,
           actionCards,
           source: assistant.source,
           fallbackReason: assistant.fallbackReason ?? null,

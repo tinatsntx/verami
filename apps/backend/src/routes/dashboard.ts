@@ -1,5 +1,5 @@
 import { actOnDateJourney } from '../services/dateJourney';
-import { mobileEnabled } from '../services/mobileEvents';
+import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
 import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
 import { excludedMemberIds } from "../services/memberBlocks";
 import { Router, type Request } from 'express';
@@ -6505,6 +6505,9 @@ dashboardRouter.post('/matches/:matchId/read', asyncHandler(async (req, res) => 
   if (!match) throw new AppError(404, 'MATCH_UNAVAILABLE');
   const message = await prisma.matchMessage.findFirst({ where: { id: messageId.data, matchId: match.id } });
   if (!message) throw new AppError(404, 'MESSAGE_UNAVAILABLE');
-  await prisma.$executeRaw`INSERT INTO match_read_states (user_id, match_id, read_through_at) VALUES (${userId}::uuid, ${match.id}::uuid, (${message.createdAt.toISOString()}::timestamptz AT TIME ZONE 'UTC')) ON CONFLICT (user_id, match_id) DO UPDATE SET read_through_at = GREATEST(match_read_states.read_through_at, EXCLUDED.read_through_at)`;
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`INSERT INTO match_read_states (user_id, match_id, read_through_at) VALUES (${userId}::uuid, ${match.id}::uuid, (${message.createdAt.toISOString()}::timestamptz AT TIME ZONE 'UTC')) ON CONFLICT (user_id, match_id) DO UPDATE SET read_through_at = GREATEST(match_read_states.read_through_at, EXCLUDED.read_through_at)`;
+    if (mobileEnabled()) await recordMobileEvent(tx, { userId, matchId: match.id, kind: 'sync', dedupeKey: `read:${match.id}:${message.id}` });
+  });
   res.json({ ok: true });
 }));

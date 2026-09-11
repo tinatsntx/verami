@@ -7,13 +7,15 @@ final class ConversationTests: XCTestCase {
         let drafts = ConversationDrafts(directory: root)
         let account = UUID().uuidString, conversation = UUID().uuidString
         var draft = ConversationDrafts.Draft(text: "Hello there")
+        draft.pendingMode = "comms"; draft.pendingConnectionID = conversation
         let first = try XCTUnwrap(draft.prepare())
         draft.text = "A new thought"
         try drafts.save(draft, account: account, conversation: conversation)
         var restored = drafts.read(account: account, conversation: conversation)
+        XCTAssertEqual(restored.pendingMode, "comms"); XCTAssertEqual(restored.pendingConnectionID, conversation)
         let retry = try XCTUnwrap(restored.prepare())
         XCTAssertEqual(retry.0, "Hello there"); XCTAssertEqual(retry.1, first.1)
-        restored.sent(); XCTAssertEqual(restored.text, "A new thought"); XCTAssertNil(restored.requestID)
+        restored.sent(); XCTAssertEqual(restored.text, "A new thought"); XCTAssertNil(restored.requestID); XCTAssertNil(restored.pendingMode); XCTAssertNil(restored.pendingConnectionID)
         XCTAssertEqual(drafts.read(account: UUID().uuidString, conversation: conversation).text, "")
         try drafts.clear(); XCTAssertEqual(drafts.read(account: account, conversation: conversation).text, "")
     }
