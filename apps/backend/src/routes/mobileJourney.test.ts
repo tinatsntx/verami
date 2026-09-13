@@ -44,7 +44,8 @@ describeDb('mobile journey: pagination, duplicate-safe sends and delivery privac
     const second = await request(app).get('/v1/me/connections').query({ limit: 5, before: first.body.nextCursor }).set(auth()).expect(200);
     expect(first.body.connections).toHaveLength(5); expect(second.body.connections).toHaveLength(2);
     expect(new Set([...first.body.connections, ...second.body.connections].map(x => x.matchId)).size).toBe(7);
-    expect(JSON.stringify(first.body)).not.toMatch(/example.invalid|scoringKey|partnerFeedback|PRIVATE-LICENSE|PRIVATE-TOKEN|private@example.edu|verificationEmail|licenseNumber/);
+    expect([...first.body.connections, ...second.body.connections].some(connection => connection.partnerId === ids[1])).toBe(true);
+    expect(JSON.stringify([first.body, second.body])).not.toMatch(/example.invalid|scoringKey|partnerFeedback|PRIVATE-LICENSE|PRIVATE-TOKEN|private@example.edu|verificationEmail|licenseNumber/);
   });
   it('opens at the newest 100 messages and retrieves older history without overlap', async () => {
     const query = { email, matchId, limit: 100 };
