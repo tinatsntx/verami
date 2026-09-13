@@ -11,7 +11,7 @@ mobileRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store
 mobileRouter.get('/config', asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { id: true, email: true, intakeComplete: true } });
   if (!user) throw new AppError(401, 'UNAUTHORIZED');
-  res.json({ user, journeyEnabled: mobileEnabled(), eventsEnabled: mobileEnabled(), pushEnabled: mobileEnabled() && process.env.NATIVE_PUSH_ENABLED === 'true' && apnsConfigured(), rcfaEnabled: process.env.FEATURE_RCFA_ENABLED === 'true' });
+  res.json({ user, journeyEnabled: mobileEnabled(), eventsEnabled: mobileEnabled(), pushEnabled: mobileEnabled() && process.env.NATIVE_PUSH_ENABLED === 'true' && apnsConfigured(), preferencesEnabled: process.env.NATIVE_MEMBER_SETTINGS_ENABLED === 'true', rcfaEnabled: process.env.FEATURE_RCFA_ENABLED === 'true' });
 }));
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);

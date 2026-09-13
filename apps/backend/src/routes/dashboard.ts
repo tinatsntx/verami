@@ -1,3 +1,4 @@
+import { lockMemberSettings } from "../services/memberPreferences";
 import { actOnDateJourney } from '../services/dateJourney';
 import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
 import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
@@ -5765,7 +5766,9 @@ dashboardRouter.patch(
 
     const payload = quickProfileUpdateSchema.parse(req.body);
 
-    const existing = await prisma.user.findUnique({
+    const updated = await prisma.$transaction(async (tx) => {
+    await lockMemberSettings(tx, userId);
+    const existing = await tx.user.findUnique({
       where: { id: userId },
       select: {
         email: true,
@@ -5808,7 +5811,6 @@ dashboardRouter.patch(
     if (payload.headline !== undefined) nextMap.headline = payload.headline;
     if (payload.lookingFor !== undefined) nextMap.looking_for = payload.lookingFor;
 
-    await prisma.$transaction(async (tx) => {
       if (Object.keys(profileUpdateData).length) {
         await tx.profile.update({
           where: { userId },
@@ -5829,9 +5831,8 @@ dashboardRouter.patch(
           },
         });
       }
-    });
 
-    const updated = await prisma.user.findUnique({
+    return tx.user.findUnique({
       where: { id: userId },
       select: {
         email: true,
@@ -5852,6 +5853,8 @@ dashboardRouter.patch(
           },
         },
       },
+    });
+
     });
 
     if (!updated || !updated.profile) {

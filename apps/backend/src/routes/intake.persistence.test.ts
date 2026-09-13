@@ -147,7 +147,7 @@ describe("authenticated durable intake", () => {
       }
       return callback({
         $queryRaw: txQueryRawMock,
-        user: { update: txUserUpdateMock },
+        user: { update: txUserUpdateMock, findUnique: userFindUniqueMock },
         intakeDraft: { upsert: txDraftUpsertMock },
       });
     });
@@ -280,7 +280,9 @@ describe("authenticated durable intake", () => {
       .mockImplementationOnce(async (callback: unknown) => {
         if (typeof callback !== "function") throw new Error("Expected interactive submit transaction");
         return callback({
+          $queryRaw: txQueryRawMock,
           user: {
+            findUnique: userFindUniqueMock,
             update: vi.fn().mockImplementation(async () => {
               intakeComplete = true;
               return { id: USER_ID };

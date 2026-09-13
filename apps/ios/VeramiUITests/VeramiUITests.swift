@@ -89,6 +89,21 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Plan cancelled"].waitForExistence(timeout: 5)); capture("Cancelled date plan")
     }
 
+    func testPreferencesSaveAndDiscardInPreview() {
+        let app = launchPreview(); app.tabBars.buttons["You"].tap()
+        reveal(app.buttons["openPreferences"], in: app); app.buttons["openPreferences"].tap()
+        let city = app.textFields["preference_city"]
+        reveal(city, in: app); city.tap()
+        city.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (city.value as? String ?? "").count) + "Dallas")
+        app.buttons["savePreferences"].tap()
+        XCTAssertTrue(app.staticTexts["preferencesNotice"].waitForExistence(timeout: 5) || app.otherElements["preferencesNotice"].waitForExistence(timeout: 5))
+        capture("Preferences saved")
+        reveal(city, in: app); city.tap(); city.typeText(" changed")
+        app.navigationBars.buttons["Cancel"].tap(); app.buttons["Discard changes"].tap()
+        reveal(app.buttons["openPreferences"], in: app); app.buttons["openPreferences"].tap()
+        reveal(app.textFields["preference_city"], in: app)
+        XCTAssertEqual(app.textFields["preference_city"].value as? String, "Dallas")
+    }
     func testOnboardingConsentAndResumeInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
         reveal(app.buttons["openOnboarding"], in: app)

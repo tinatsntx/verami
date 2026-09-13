@@ -153,6 +153,7 @@ struct TagChoices: View {
     let title: String
     let options: [String]
     @Binding var selected: [String]
+    var limit = 10
     @State private var custom = ""
     private var all: [String] { Array(Set(options + selected)).sorted() }
     var body: some View {
@@ -160,12 +161,12 @@ struct TagChoices: View {
             Text(title).font(.headline)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading) {
                 ForEach(all, id: \.self) { value in
-                    Button { if selected.contains(value) { selected.removeAll { $0 == value } } else if selected.count < 10 { selected.append(value) } } label: {
+                    Button { if selected.contains(value) { selected.removeAll { $0 == value } } else if selected.count < limit { selected.append(value) } } label: {
                         Label(value, systemImage: selected.contains(value) ? "checkmark.circle.fill" : "plus.circle").font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(selected.contains(value) ? Palette.softSurface : Palette.card, in: RoundedRectangle(cornerRadius: 14))
                     }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(value) ? .isSelected : [])
                 }
             }
-            HStack { TextField("Add your own", text: $custom).textFieldStyle(.roundedBorder); Button("Add") { if let value = custom.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, !selected.contains(value), selected.count < 10 { selected.append(String(value.prefix(80))); custom = "" } }.frame(minHeight: 44).disabled(custom.nonEmpty == nil || selected.count >= 10) }
+            HStack { TextField("Add your own", text: $custom).textFieldStyle(.roundedBorder); Button("Add") { if let value = custom.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, !selected.contains(value), selected.count < limit { selected.append(String(value.prefix(80))); custom = "" } }.frame(minHeight: 44).disabled(custom.nonEmpty == nil || selected.count >= limit) }
         }
     }
 }

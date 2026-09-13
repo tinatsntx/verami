@@ -98,7 +98,8 @@ describe("POST /v1/intake/submit verification trust gates", () => {
         throw new Error("Unexpected batch transaction in intake verification test");
       }
       return callback({
-        user: { update: txUserUpdateMock },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: USER_ID }]),
+        user: { update: txUserUpdateMock, findUnique: userFindUniqueMock },
         intakeDraft: { upsert: txDraftUpsertMock },
       });
     });

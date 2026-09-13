@@ -23,6 +23,8 @@ final class AppStore {
     var connectionsError: String?
     var liveRevision = 0
     var liveStatus = ""
+    let preferenceDrafts = PreferenceDrafts()
+    var previewPreferences = MemberPreferences.preview
     let drafts = ConversationDrafts()
     private var connectionQuery = ""
     private var connectionGeneration = 0
@@ -47,6 +49,7 @@ final class AppStore {
         error = nil; needsSetup = false; phase = .member; tab = .today
     }
     func signedIn(_ credentials: SessionCredentials) async throws {
+        try preferenceDrafts.clear()
         try drafts.clear()
         MemberPhotoCache.shared.clear()
         try await api.replaceSession(credentials)
@@ -83,14 +86,14 @@ final class AppStore {
     func signOut() async {
         let preview = isPreview
         let credentials = try? keychain.read()
-        do { try drafts.clear() } catch { self.error = "Your saved drafts could not be cleared. Please try again."; return }
+        do { try preferenceDrafts.clear(); try drafts.clear() } catch { self.error = "Your saved drafts could not be cleared. Please try again."; return }
         do { if !preview { try await api.replaceSession(nil) } }
         catch { self.error = "We couldn’t clear the saved session. Please try signing out again."; return }
         generation += 1
         connectionGeneration += 1; configuration = nil; connectionItems = []; connectionsCursor = nil; connectionsError = nil; connectionsLoading = false; eventCursor = nil
         MemberPhotoCache.shared.clear()
         NotificationCoordinator.shared.clear()
-        dashboard = nil; profile = nil; previewDateJourneys = [:]; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
+        previewPreferences = .preview; dashboard = nil; profile = nil; previewDateJourneys = [:]; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
         if !preview, let credentials {
             let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": credentials.refreshToken]), authenticated: false)
         }

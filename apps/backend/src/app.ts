@@ -1,3 +1,4 @@
+import { memberSettingsRouter } from "./routes/memberSettings";
 import { dateJourneyRouter } from "./routes/dateJourney";
 import { mobileRouter } from './routes/mobile';
 import express, { Express } from "express";
@@ -252,7 +253,7 @@ export function createApp(): Express {
   app.use("/v1/credentials", credentialsPublic);
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
-  app.use("/v1/me", authGuard, trackActivity, launchGate, memberInteractionGuard, dateJourneyRouter, dashboardRouter);
+  app.use("/v1/me", authGuard, trackActivity, launchGate, memberInteractionGuard, memberSettingsRouter, dateJourneyRouter, dashboardRouter);
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
   app.use("/v1/account", authGuard, emailPreferencesRouter);
   app.use("/v1/email-preferences", emailUnsubscribeRouter);

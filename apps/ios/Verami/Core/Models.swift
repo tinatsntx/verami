@@ -165,6 +165,7 @@ struct MobileConfiguration: Decodable, Sendable {
     let journeyEnabled: Bool
     let eventsEnabled: Bool
     let pushEnabled: Bool
+    let preferencesEnabled: Bool?
     let rcfaEnabled: Bool
 }
 struct MobileChange: Decodable, Sendable { let kind: String; let matchId: String? }
