@@ -3,7 +3,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../db/prisma';
 import { AppError, asyncHandler } from '../middleware/errors';
-import { mobileEnabled, mobileEventVisible } from '../services/mobileEvents';
+import { mobileEnabled, mobileEventVisible, recordMobileEvent } from '../services/mobileEvents';
 import { apnsConfigured } from '../services/mobilePush';
 export const mobileRouter = Router();
 const streams = new Map<string, number>();
@@ -11,7 +11,7 @@ mobileRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store
 mobileRouter.get('/config', asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { id: true, email: true, intakeComplete: true } });
   if (!user) throw new AppError(401, 'UNAUTHORIZED');
-  res.json({ user, journeyEnabled: mobileEnabled(), eventsEnabled: mobileEnabled(), pushEnabled: mobileEnabled() && process.env.NATIVE_PUSH_ENABLED === 'true' && apnsConfigured(), preferencesEnabled: process.env.NATIVE_MEMBER_SETTINGS_ENABLED === 'true', rcfaEnabled: process.env.FEATURE_RCFA_ENABLED === 'true' });
+  res.json({ user, journeyEnabled: mobileEnabled(), eventsEnabled: mobileEnabled(), pushEnabled: mobileEnabled() && process.env.NATIVE_PUSH_ENABLED === 'true' && apnsConfigured(), preferencesEnabled: process.env.NATIVE_MEMBER_SETTINGS_ENABLED === 'true', membershipEnabled: process.env.NATIVE_MEMBER_SETTINGS_ENABLED === 'true', emailPreferencesEnabled: process.env.NATIVE_MEMBER_SETTINGS_ENABLED === 'true', rcfaEnabled: process.env.FEATURE_RCFA_ENABLED === 'true' });
 }));
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
@@ -25,7 +25,11 @@ mobileRouter.get('/notifications', asyncHandler(async (req, res) => {
 }));
 mobileRouter.put('/notifications', asyncHandler(async (req, res) => {
   const data = parse(preferencesSchema, req.body), userId = req.user!.id;
-  await prisma.notificationPreference.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+  await prisma.$transaction(async tx => {
+    await tx.notificationPreference.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    const audit = await tx.adminAudit.create({ data: { actor: `member:${userId}`, action: 'member.push_preferences.saved', entityType: 'user', entityId: userId } });
+    if (mobileEnabled()) await recordMobileEvent(tx, { userId, kind: 'sync', dedupeKey: `push-preferences:${audit.id}` });
+  });
   res.json(data);
 }));
 mobileRouter.post('/devices', rateLimit({ windowMs: 60_000, limit: 15, keyGenerator: req => (req as unknown as { user: { id: string } }).user.id }) as unknown as RequestHandler, asyncHandler(async (req, res) => {

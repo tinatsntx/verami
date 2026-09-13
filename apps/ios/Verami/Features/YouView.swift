@@ -35,8 +35,9 @@ struct YouView: View {
                     Divider().padding(.leading, 60)
                     NavigationLink { AssessmentView() } label: { settingsRow("Relationship reflections", subtitle: "Get to know what matters to you", icon: "leaf") }.accessibilityIdentifier("openReflections")
                     Divider().padding(.leading, 60)
-                    NavigationLink { NotificationsView() } label: { settingsRow("Notifications", subtitle: "Thoughtful, discreet updates", icon: "bell") }
+                    NavigationLink { NotificationsView() } label: { settingsRow("Communication settings", subtitle: "Push, email, and SMS guidance", icon: "bell") }.accessibilityIdentifier("openCommunications")
                     Divider().padding(.leading, 60)
+                    if store.isPreview || store.configuration?.membershipEnabled == true { NavigationLink { MembershipView() } label: { settingsRow("Membership", subtitle: "Your benefits and existing billing", icon: "heart.text.clipboard") }.accessibilityIdentifier("openMembership"); Divider().padding(.leading, 60) }
                     NavigationLink { PrivacyView() } label: { settingsRow("Privacy & your account", subtitle: "Your information, your choice", icon: "hand.raised") }.accessibilityIdentifier("openPrivacy")
                     Divider().padding(.leading, 60)
                     Link(destination: URL(string: "mailto:support@verami.app")!) { settingsRow("A little help", subtitle: "Talk to the Verami team", icon: "heart.text.clipboard") }

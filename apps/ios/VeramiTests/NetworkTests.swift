@@ -62,6 +62,37 @@ final class NetworkTests: XCTestCase {
         do { _ = try await pending.value; XCTFail("A previous member's response escaped") } catch { XCTAssertTrue(error is CancellationError) }
         XCTAssertEqual(try keychain.read()?.accessToken, "member-two")
     }
+    func testEmailSaveSucceedsWhenPushIsUnavailableAndOnlySendsChangedFields() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        NetworkFixture.shared.reset { request in
+            if request.url!.path.contains("notifications") { return (403, Data(), 0) }
+            return (200, Data((request.httpMethod == "PATCH" ? #"{"data":{"launch":true,"product":false,"canSubscribe":true}}"# : #"{"data":{"launch":false,"product":false,"canSubscribe":true}}"#).utf8), 0)
+        }
+        let settings = CommunicationSettings(), api = client(keychain)
+        await settings.loadPush(api: api); XCTAssertNotNil(settings.pushError); XCTAssertFalse(settings.pushLoaded)
+        await settings.loadEmail(api: api); settings.email.launch = true
+        await settings.saveEmail(api: api)
+        XCTAssertEqual(settings.emailResult, "Email preferences saved."); XCTAssertTrue(settings.savedEmail?.launch == true)
+        let patches = NetworkFixture.shared.recorded.filter { $0.httpMethod == "PATCH" }
+        XCTAssertEqual(patches.count, 1)
+        XCTAssertEqual(patches[0].url?.path, "/v1/account/email-preferences")
+    }
+    func testFailedEmailLoadCannotOverwritePreferencesAndRetryKeepsEdits() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let api = client(keychain), settings = CommunicationSettings()
+        NetworkFixture.shared.reset { _ in (503, Data(), 0) }
+        await settings.loadEmail(api: api); await settings.saveEmail(api: api)
+        XCTAssertEqual(NetworkFixture.shared.recorded.count, 1); XCTAssertNil(settings.savedEmail)
+        settings.email = .preview; settings.savedEmail = .preview; settings.email.product = true
+        await settings.saveEmail(api: api)
+        XCTAssertNotNil(settings.emailError); XCTAssertTrue(settings.email.product); XCTAssertFalse(settings.savedEmail!.product)
+        NetworkFixture.shared.reset { _ in (200, Data(#"{"data":{"launch":false,"product":false,"canSubscribe":false}}"#.utf8), 0) }
+        await settings.saveEmail(api: api, unsubscribeAll: true)
+        XCTAssertEqual(settings.emailResult, "Unsubscribed from all optional emails.")
+        XCTAssertFalse(settings.email.product)
+    }
     func testLogoutDuringRefreshCannotRestoreErasedCredentials() async throws {
         let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
         try keychain.save(.init(accessToken: "expired", refreshToken: "refresh", expiresAt: .distantPast))

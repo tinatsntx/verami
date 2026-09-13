@@ -45,7 +45,7 @@ final class VeramiUITests: XCTestCase {
     }
     func testPrivacyExportDoesNotSendRealRequestInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
-        app.buttons["openPrivacy"].tap(); app.buttons["requestExport"].tap()
+        reveal(app.buttons["openPrivacy"], in: app); app.buttons["openPrivacy"].tap(); app.buttons["requestExport"].tap()
         XCTAssertTrue(app.staticTexts["exportConfirmation"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["exportConfirmation"].label.contains("No request was sent")); capture("Privacy")
     }
@@ -56,11 +56,11 @@ final class VeramiUITests: XCTestCase {
     }
     func testRelationshipReflectionAndDeletionConfirmation() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
-        app.buttons["openReflections"].tap(); app.swipeUp(); app.buttons["beginReflections"].tap()
+        reveal(app.buttons["openReflections"], in: app); app.buttons["openReflections"].tap(); app.swipeUp(); app.buttons["beginReflections"].tap()
         XCTAssertTrue(app.staticTexts["reflectionQuestion"].waitForExistence(timeout: 5))
         app.buttons["reflectionChoice3"].tap(); app.swipeUp(); app.buttons["continueReflection"].tap()
         XCTAssertTrue(app.staticTexts["Thank you for sharing."].waitForExistence(timeout: 5)); capture("Reflections")
-        app.navigationBars.buttons.element(boundBy: 0).tap(); app.swipeUp(); app.buttons["openPrivacy"].tap(); app.swipeUp()
+        app.navigationBars.buttons.element(boundBy: 0).tap(); app.swipeUp(); reveal(app.buttons["openPrivacy"], in: app); app.buttons["openPrivacy"].tap(); app.swipeUp()
         app.buttons["deleteAccount"].tap()
         let field = app.textFields["deleteConfirmation"]; XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Request account deletion"].isEnabled)
@@ -103,6 +103,19 @@ final class VeramiUITests: XCTestCase {
         reveal(app.buttons["openPreferences"], in: app); app.buttons["openPreferences"].tap()
         reveal(app.textFields["preference_city"], in: app)
         XCTAssertEqual(app.textFields["preference_city"].value as? String, "Dallas")
+    }
+    func testCommunicationsAndMembershipInPreview() {
+        let app = launchPreview(); app.tabBars.buttons["You"].tap()
+        reveal(app.buttons["openCommunications"], in: app); app.buttons["openCommunications"].tap()
+        reveal(app.switches["launchEmails"], in: app); app.switches["launchEmails"].tap()
+        reveal(app.buttons["saveEmailPreferences"], in: app); app.buttons["saveEmailPreferences"].tap()
+        XCTAssertTrue(app.staticTexts["emailSaveResult"].waitForExistence(timeout: 5)); capture("Communication settings")
+        reveal(app.buttons["unsubscribeAllEmails"], in: app); app.buttons["unsubscribeAllEmails"].tap()
+        XCTAssertTrue(app.staticTexts["emailSaveResult"].label.contains("Unsubscribed"))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        reveal(app.buttons["openMembership"], in: app); app.buttons["openMembership"].tap()
+        XCTAssertTrue(app.staticTexts["Founding member"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.links["Manage in PayPal"].exists); capture("Membership")
     }
     func testOnboardingConsentAndResumeInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()

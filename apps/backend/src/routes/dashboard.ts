@@ -1,3 +1,4 @@
+import { getProfilePhotoLimit } from "../services/memberBenefits";
 import { lockMemberSettings } from "../services/memberPreferences";
 import { actOnDateJourney } from '../services/dateJourney';
 import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
@@ -411,11 +412,7 @@ type DemoSeedMatch = {
   messageCount: number;
 };
 
-const DEFAULT_PROFILE_PHOTO_LIMITS: Record<TierLabel, number> = {
-  FREE_CORE: 3,
-  FOUNDING: 6,
-  MEMBER: 9,
-};
+
 
 type JsonRecord = Record<string, unknown>;
 
@@ -444,20 +441,6 @@ function asStringArray(value: unknown): string[] {
     .filter((item) => item.length > 0);
 }
 
-function parsePositiveInt(value: string | undefined): number | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (!trimmed.length) {
-    return null;
-  }
-  const parsed = Number.parseInt(trimmed, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
-}
 
 function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof getChemistryState>>) {
   return {
@@ -477,19 +460,6 @@ function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof ge
   };
 }
 
-function getProfilePhotoLimit(tierLabel: TierLabel): number {
-  const envValue =
-    tierLabel === 'FREE_CORE'
-      ? process.env.PROFILE_PHOTO_LIMIT_FREE
-      : tierLabel === 'FOUNDING'
-        ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
-        : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
-  const parsed = parsePositiveInt(envValue);
-  if (parsed !== null) {
-    return parsed;
-  }
-  return DEFAULT_PROFILE_PHOTO_LIMITS[tierLabel];
-}
 
 function normalizeProfilePhotoUrl(value: string): string | null {
   const trimmed = value.trim();

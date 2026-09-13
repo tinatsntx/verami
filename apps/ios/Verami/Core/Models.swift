@@ -165,6 +165,8 @@ struct MobileConfiguration: Decodable, Sendable {
     let journeyEnabled: Bool
     let eventsEnabled: Bool
     let pushEnabled: Bool
+    let membershipEnabled: Bool?
+    let emailPreferencesEnabled: Bool?
     let preferencesEnabled: Bool?
     let rcfaEnabled: Bool
 }

@@ -5,6 +5,7 @@ import type { EmailPreference, Prisma } from '../prismaClient';
 import { prisma } from '../db/prisma';
 import { readStableRuntimeSecret } from '../config/runtimeSecrets';
 import { AppError } from '../middleware/errors';
+import { mobileEnabled, recordMobileEvent } from './mobileEvents';
 
 export const EMAIL_NOTICE_VERSION = '2026-09-09';
 export type EmailCategory = 'launch' | 'product';
@@ -133,6 +134,8 @@ export async function updateAccountEmailPreferences(
         data: { emailSuppressedAt: patch.launch ? null : now },
       });
     }
+    const audit = await tx.adminAudit.create({ data: { actor: `member:${userId}`, action: 'member.email_preferences.saved', entityType: 'user', entityId: userId, after: { fields: Object.keys(patch) } } });
+    if (mobileEnabled()) await recordMobileEvent(tx, { userId, kind: 'sync', dedupeKey: `email-preferences:${audit.id}` });
     return { ...serializeEmailPreference(row), canSubscribe: user.verified && !pending };
   });
 }

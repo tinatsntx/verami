@@ -17,6 +17,13 @@ final class MemberPreferencesTests: XCTestCase {
         value.settings["ageMin"] = .null; value.settings["willingToTravelKm"] = .number(501); XCTAssertNotNil(value.validation)
         value.settings["willingToTravelKm"] = .null; value.settings["timezone"] = .string("Mars/Olympus"); XCTAssertNotNil(value.validation)
     }
+    func testMembershipAllowsOnlyKnownPayPalManagementDestination() throws {
+        func membership(_ url: String, provider: String = "paypal") -> MemberMembership { .init(tier: "MEMBER", status: "active_paid", source: "FOUNDING", photoLimit: 9, billingProvider: provider, nextBillingAt: nil, expiresAt: nil, refreshStatus: "current", managementURL: url, benefits: []) }
+        XCTAssertNotNil(membership("https://www.paypal.com/myaccount/autopay/").managementLink)
+        for url in ["http://www.paypal.com/myaccount/autopay/", "https://www.paypal.com.evil.invalid/myaccount/autopay/", "https://www.paypal.com/checkout", "https://www.paypal.com/myaccount/autopay/?redirect=other"] { XCTAssertNil(membership(url).managementLink) }
+        XCTAssertNil(membership("https://www.paypal.com/myaccount/autopay/", provider: "none").managementLink)
+        XCTAssertFalse(MemberMembership.preview.deletionGuidance.contains("Apple"))
+    }
     @MainActor func testInterruptedDraftIsAccountScopedAndCleared() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let drafts = PreferenceDrafts(directory: directory), account = UUID().uuidString

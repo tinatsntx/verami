@@ -86,10 +86,10 @@ struct DeleteAccountView: View {
                     if let error { ErrorNotice(message: error) }
                     Button(role: .destructive) { finalConfirmation = true } label: { Text(busy ? "Requesting…" : "Request account deletion").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 54) }.buttonStyle(.bordered)
                         .disabled(confirmation.trimmingCharacters(in: .whitespacesAndNewlines) != "DELETE" || busy || state != nil)
-                    Link("Manage your Apple subscriptions", destination: URL(string: "https://apps.apple.com/account/subscriptions")!).font(.subheadline).frame(minHeight: 44)
-                    Text("If you have a subscription, review its cancellation separately. Deleting your profile does not cancel an Apple subscription.").font(.caption).foregroundStyle(Palette.secondary)
+                    Text(store.memberMembership?.deletionGuidance ?? "Review any existing subscription separately before deleting your account. If your billing provider is unclear, contact support@verami.app.").font(.caption).foregroundStyle(Palette.secondary)
+                    if !store.isPreview, let url = store.memberMembership?.managementLink { Link("Manage existing billing in PayPal", destination: url).frame(minHeight: 44) }
                 }.padding(26)
-            }.screen().navigationTitle("Account deletion").navigationBarTitleDisplayMode(.inline)
+            }.task { await store.refreshMembership() }.screen().navigationTitle("Account deletion").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
                 .confirmationDialog("Request deletion of your Verami account?", isPresented: $finalConfirmation, titleVisibility: .visible) { Button("Request deletion", role: .destructive) { Task { await delete() } } }
                 .interactiveDismissDisabled(busy)
