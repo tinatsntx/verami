@@ -8,19 +8,27 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15)); return app
     }
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<24 {
-            let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY + 12 : app.frame.minY + 60
-            let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
-            if element.exists && element.isHittable && element.frame.minY >= top && element.frame.maxY <= bottom { return }
+        for _ in 0..<16 {
+            if element.exists && element.isHittable { return }
+            let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY + 12 : app.frame.minY + 80
+            var bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
+            if app.keyboards.firstMatch.exists { bottom = min(bottom, app.keyboards.firstMatch.frame.minY - 12) }
+            let height = max(80, bottom - top)
             let upward = !element.exists || element.frame.midY > bottom
-            let distance = element.exists ? min(0.5, max(0.08, abs(element.frame.midY - (top + bottom) / 2) / app.frame.height)) : 0.4
-            let origin = upward ? 0.72 : 0.28
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: origin))
-            let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: origin + (upward ? -distance : distance)))
-            start.press(forDuration: 0.05, thenDragTo: finish)
+            let startY = top + height * (upward ? 0.82 : 0.18)
+            let finishY = top + height * (upward ? 0.18 : 0.82)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: app.frame.width * 0.5, dy: startY - app.frame.minY))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width * 0.5, dy: finishY - app.frame.minY)))
         }
-        if !element.isHittable { capture("Unreachable " + element.identifier); print(element.debugDescription) }
-        XCTAssertTrue(element.isHittable, "Expected the control to be visible before tapping it")
+        capture("Unreachable control")
+        XCTFail("Expected the control to be visible before tapping it")
+    }
+    private func preferenceGroup(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons["preferenceGroup_" + name].firstMatch
+    }
+    private func notice(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
@@ -58,6 +66,16 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Taylor"].waitForExistence(timeout: 5))
         app.buttons["exitPreview"].tap()
         app.swipeUp(); XCTAssertTrue(app.buttons["getStarted"].waitForExistence(timeout: 5)); capture("Welcome")
+    }
+    func testStoryCancelProtectsUnsavedEdits() {
+        let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.buttons["editProfile"].tap()
+        let name = app.textFields["displayName"]; XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText(" changed")
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Keep editing"].waitForExistence(timeout: 5)); app.buttons["Keep editing"].tap()
+        XCTAssertEqual(name.value as? String, "Alex changed")
+        app.navigationBars.buttons["Cancel"].tap(); app.buttons["discardProfileChanges"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Alex"].waitForExistence(timeout: 5))
     }
     func testPrivacyExportDoesNotSendRealRequestInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()
@@ -108,16 +126,19 @@ final class VeramiUITests: XCTestCase {
     func testPreferencesSaveAndDiscardInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap()
         reveal(app.buttons["openPreferences"], in: app); app.buttons["openPreferences"].tap()
+        let location = preferenceGroup("location", in: app); reveal(location, in: app); location.tap()
         let city = app.textFields["preference_city"]
+        XCTAssertTrue(city.waitForExistence(timeout: 5))
         reveal(city, in: app); city.tap()
         city.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (city.value as? String ?? "").count) + "Dallas")
         app.buttons["savePreferences"].tap()
-        XCTAssertTrue(app.staticTexts["preferencesNotice"].waitForExistence(timeout: 5) || app.otherElements["preferencesNotice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(notice("preferencesNotice", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Saving finishes text entry before showing confirmation")
         capture("Preferences saved")
         reveal(city, in: app); city.tap(); city.typeText(" changed")
         app.navigationBars.buttons["Cancel"].tap(); app.buttons["Discard changes"].tap()
         reveal(app.buttons["openPreferences"], in: app); app.buttons["openPreferences"].tap()
+        let reopenedLocation = preferenceGroup("location", in: app); reveal(reopenedLocation, in: app); reopenedLocation.tap()
         reveal(app.textFields["preference_city"], in: app)
         XCTAssertEqual(app.textFields["preference_city"].value as? String, "Dallas")
     }
@@ -126,9 +147,9 @@ final class VeramiUITests: XCTestCase {
         reveal(app.buttons["openCommunications"], in: app); app.buttons["openCommunications"].tap()
         reveal(app.switches["launchEmails"], in: app); app.switches["launchEmails"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); XCTAssertEqual(app.switches["launchEmails"].value as? String, "1")
         reveal(app.buttons["saveEmailPreferences"], in: app); app.buttons["saveEmailPreferences"].tap()
-        XCTAssertTrue(app.staticTexts["emailSaveResult"].waitForExistence(timeout: 5)); capture("Communication settings")
+        XCTAssertTrue(notice("emailSaveResult", in: app).waitForExistence(timeout: 5)); capture("Communication settings")
         reveal(app.buttons["unsubscribeAllEmails"], in: app); app.buttons["unsubscribeAllEmails"].tap()
-        XCTAssertTrue(app.staticTexts["emailSaveResult"].label.contains("Unsubscribed"))
+        XCTAssertTrue(notice("emailSaveResult", in: app).label.contains("Unsubscribed"))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         reveal(app.buttons["openMembership"], in: app); app.buttons["openMembership"].tap()
         XCTAssertTrue(app.staticTexts["Founding member"].waitForExistence(timeout: 5))
@@ -149,8 +170,8 @@ final class VeramiUITests: XCTestCase {
         let verify = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'verifyCredential-'")).firstMatch
         reveal(verify, in: app); verify.tap()
         app.textFields["credentialEmail"].tap(); app.textFields["credentialEmail"].typeText("member@example.edu")
-        reveal(app.buttons["sendCredentialVerification"], in: app); app.buttons["sendCredentialVerification"].tap()
-        XCTAssertTrue(app.staticTexts["credentialVerificationResult"].waitForExistence(timeout: 5)); XCTAssertTrue(app.staticTexts["credentialVerificationResult"].label.contains("No verification email was sent"))
+        reveal(app.buttons["sendCredentialVerification"], in: app); XCTAssertTrue(app.buttons["sendCredentialVerification"].isEnabled); app.buttons["sendCredentialVerification"].tap()
+        XCTAssertTrue(notice("credentialVerificationResult", in: app).waitForExistence(timeout: 5)); XCTAssertTrue(notice("credentialVerificationResult", in: app).label.contains("No verification email was sent"))
         capture("Credential verification")
         app.navigationBars.buttons["Done"].tap()
         let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'removeCredential-'")).firstMatch

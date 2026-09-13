@@ -7,10 +7,9 @@ struct MembershipView: View {
         Form {
             if let membership = store.memberMembership {
                 Section {
-                    Image(systemName: "heart.text.clipboard").font(.largeTitle).foregroundStyle(Palette.primary)
-                    Text(membership.name).font(.title2)
-                    Text(membership.statusLabel).foregroundStyle(Palette.secondary)
-                }
+                    SettingsIntro(icon: "heart.text.clipboard", title: membership.name, detail: "Your benefits and existing membership, in one place.")
+                    Pill(text: membership.statusLabel, icon: "heart")
+                }.listRowBackground(Color.clear)
                 Section("Included with your account") {
                     ForEach(membership.benefits, id: \.self) { Label($0, systemImage: "checkmark").fixedSize(horizontal: false, vertical: true) }
                     Label("Up to \(membership.photoLimit) profile photos", systemImage: "photo.on.rectangle")

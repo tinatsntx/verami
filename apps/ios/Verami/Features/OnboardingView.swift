@@ -150,6 +150,7 @@ struct OnboardingView: View {
 }
 
 struct TagChoices: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let options: [String]
     @Binding var selected: [String]
@@ -160,19 +161,22 @@ struct TagChoices: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), alignment: .leading)], alignment: .leading) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 125), alignment: .leading)], alignment: .leading) {
                 ForEach(all, id: \.self) { value in
                     Button { if selected.contains(value) { selected.removeAll { $0 == value } } else if selected.count < limit { selected.append(value) } } label: {
-                        Label(value, systemImage: selected.contains(value) ? "checkmark.circle.fill" : "plus.circle").font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(selected.contains(value) ? Palette.softSurface : Palette.card, in: RoundedRectangle(cornerRadius: 14))
+                        Label(displayValue(value), systemImage: selected.contains(value) ? "checkmark.circle.fill" : "plus.circle").font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(selected.contains(value) ? Palette.softSurface : Palette.card, in: RoundedRectangle(cornerRadius: 14))
                     }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(value) ? .isSelected : [])
                 }
             }
             HStack { customField.textFieldStyle(.roundedBorder); Button("Add") { if let value = custom.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, !selected.contains(value), selected.count < limit { selected.append(String(value.prefix(80))); custom = "" } }.frame(minHeight: 44).disabled(custom.nonEmpty == nil || selected.count >= limit) }
         }
     }
+    private func displayValue(_ value: String) -> String {
+        switch value { case "monogamous": "Monogamous"; case "non_monogamous": "Non-monogamous"; case "open": "Open relationship"; case "exploring": "Exploring"; default: value }
+    }
     @ViewBuilder private var customField: some View {
-        if let focusedField { TextField("Add your own", text: $custom).focused(focusedField, equals: "custom_" + title) }
-        else { TextField("Add your own", text: $custom) }
+        if let focusedField { TextField("Add your own", text: $custom).accessibilityLabel("Add to " + title.lowercased()).focused(focusedField, equals: "custom_" + title) }
+        else { TextField("Add your own", text: $custom).accessibilityLabel("Add to " + title.lowercased()) }
     }
 }
 

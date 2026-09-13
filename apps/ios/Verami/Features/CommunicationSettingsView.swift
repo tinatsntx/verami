@@ -11,10 +11,8 @@ struct NotificationsView: View {
         @Bindable var settings = settings
         Form {
             Section {
-                Image(systemName: "bell.badge").font(.largeTitle).foregroundStyle(Palette.primary)
-                Text("Stay close, on your terms.").font(.title2)
-                Text("Each channel saves separately. Push previews keep names and message content private.").foregroundStyle(Palette.secondary)
-            }
+                SettingsIntro(icon: "bell.badge", title: "Stay close, on your terms.", detail: "Choose what reaches you and where. Each channel saves separately; push previews stay discreet.")
+            }.listRowBackground(Color.clear)
             if pushAvailable {
                 Section("On your iPhone") {
                     Group {
@@ -28,9 +26,9 @@ struct NotificationsView: View {
                         Link("Open iPhone Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
                     }
                     if let error = settings.pushError { ErrorNotice(message: error) }
-                    if let result = settings.pushResult { Text(result).font(.subheadline).accessibilityIdentifier("pushSaveResult") }
+                    if let result = settings.pushResult { StatusNotice(title: result).accessibilityIdentifier("pushSaveResult") }
                     if settings.pushLoaded {
-                        Button(settings.pushBusy ? "Saving…" : "Save push preferences") { Task { await savePush() } }.disabled(settings.pushBusy).accessibilityIdentifier("savePushPreferences")
+                        Button(settings.pushBusy ? "Saving…" : "Save push preferences") { Task { await savePush() } }.buttonStyle(VeramiActionStyle()).disabled(settings.pushBusy).accessibilityIdentifier("savePushPreferences")
                     } else { Button("Load push preferences") { Task { await settings.loadPush(api: store.api) } }.disabled(settings.pushBusy) }
                 }
             }
@@ -40,9 +38,9 @@ struct NotificationsView: View {
                     Toggle("Product updates", isOn: $settings.email.product).disabled(settings.emailBusy || settings.savedEmail == nil || (!settings.email.canSubscribe && !settings.email.product)).accessibilityIdentifier("productEmails")
                     if settings.savedEmail != nil && !settings.email.canSubscribe { Text("Verify your account email and resolve any pending deletion before subscribing. You can still turn optional emails off.").font(.caption) }
                     if let error = settings.emailError { ErrorNotice(message: error) }
-                    if let result = settings.emailResult { Text(result).font(.subheadline).accessibilityIdentifier("emailSaveResult") }
+                    if let result = settings.emailResult { StatusNotice(title: result).accessibilityIdentifier("emailSaveResult") }
                     if settings.savedEmail != nil {
-                        Button(settings.emailBusy ? "Saving…" : "Save email preferences") { Task { await saveEmail() } }.disabled(settings.emailBusy).accessibilityIdentifier("saveEmailPreferences")
+                        Button(settings.emailBusy ? "Saving…" : "Save email preferences") { Task { await saveEmail() } }.buttonStyle(VeramiActionStyle()).disabled(settings.emailBusy).accessibilityIdentifier("saveEmailPreferences")
                         Button("Unsubscribe from all optional emails") { Task { await saveEmail(unsubscribeAll: true) } }.disabled(settings.emailBusy).accessibilityIdentifier("unsubscribeAllEmails")
                     } else { Button("Load email preferences") { Task { await settings.loadEmail(api: store.api) } }.disabled(settings.emailBusy) }
                 } header: { Text("Optional emails") } footer: { Text("These choices cover launch and product emails. Essential account, verification, and safety messages are separate.") }

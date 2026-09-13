@@ -15,12 +15,13 @@ struct PreferencesView: View {
     var body: some View {
         Form {
             Section {
-                Text("Your kind of connection").font(.title2.bold())
-                Text("Make space for what matters now. These preferences help shape future introductions; your existing conversations and date plans stay in place.").foregroundStyle(Palette.secondary)
-            }.listRowBackground(Palette.softSurface)
+                SettingsIntro(icon: "slider.horizontal.3", title: "Your life. Your kind of connection.", detail: "Open a section to make a change. Save when it feels right; your existing connections and date plans stay in place.")
+            }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             if original != nil {
                 PreferenceFields(edited: $edited, focusedField: $focusedField)
             } else if error == nil { ProgressView("Opening your preferences…") }
+            if changed { Section { Label("You have unsaved changes", systemImage: "pencil.circle").font(.caption).foregroundStyle(Palette.secondary) } }
+            if let validation = edited.validation { Section { Text(validation).font(.subheadline).foregroundStyle(Palette.accent) } }
             if let error { Section { ErrorNotice(message: error) { Task { await load() } } } }
             if let latest = conflict {
                 Section("Review the latest version") {
@@ -29,7 +30,7 @@ struct PreferencesView: View {
                 }
             }
         }.scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).screen().navigationTitle("Preferences & availability").navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .top) { if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline).padding(12).frame(maxWidth: .infinity).background(Palette.softSurface).accessibilityIdentifier("preferencesNotice") } }
+            .safeAreaInset(edge: .top) { if let notice { StatusNotice(title: notice).accessibilityIdentifier("preferencesNotice").padding(.horizontal, 20).padding(.bottom, 8).background(Palette.canvas) } }
             .navigationBarBackButtonHidden().disabled(busy)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focusedField = nil }.accessibilityIdentifier("preferencesKeyboardDone") }
@@ -42,7 +43,7 @@ struct PreferencesView: View {
             }
             .sensoryFeedback(.success, trigger: notice) { _, value in value?.localizedCaseInsensitiveContains("saved") == true }
             .task(id: store.accountID) { await load() }
-            .onChange(of: edited) { _, _ in persist() }
+            .onChange(of: edited) { _, _ in if changed { notice = nil }; persist() }
     }
     private func persist() {
         guard let original, !store.isPreview else { return }
@@ -80,15 +81,16 @@ struct PreferencesView: View {
 private struct PreferenceFields: View {
     @Binding var edited: MemberPreferences
     var focusedField: FocusState<String?>.Binding
+    @State private var expanded: Set<String> = []
     var body: some View {
-        Section("Your connection") {
+        group("connection", title: "Your connection", summary: "Relationship intent, age, values & interests", icon: "heart") {
             choice("Looking for", "relationshipIntent", [("long_term", "A lasting relationship"), ("casual", "Something casual"), ("exploring", "Exploring")])
             tags("Relationship styles", "relationshipStyles", ["monogamous", "non_monogamous", "open", "exploring"])
             number("Youngest preferred age", "ageMin"); hint("ageMin"); number("Oldest preferred age", "ageMax"); hint("ageMax")
             tags("Values", "values", ["Kindness", "Curiosity", "Honesty", "Family", "Growth"])
             tags("Interests", "interests", ["Books", "Coffee", "Cooking", "The outdoors", "Live music"])
         }
-        Section("Room in real life") {
+        group("location", title: "Location & rhythm", summary: [edited.string("city"), "Distance, time & date budget"].filter { !$0.isEmpty }.joined(separator: " · "), icon: "calendar") {
             text("City", "city"); text("State or region", "state"); text("Postal code", "postalCode")
             number("Travel distance (km)", "willingToTravelKm"); hint("willingToTravelKm")
             text("Time zone", "timezone"); hint("timezone")
@@ -96,12 +98,12 @@ private struct PreferenceFields: View {
             tags("Usual availability", "typicalWeek", ["Weekday evenings", "Weekend mornings", "Weekend afternoons", "Weekend evenings"], limit: 10)
             choice("Date budget", "budget", [("$", "$"), ("$$", "$$"), ("$$$", "$$$"), ("$$$$", "$$$$")])
         }
-        Section("What matters to you") {
+        group("boundaries", title: "What matters to you", summary: "Lifestyle, children & personal boundaries", icon: "hand.raised") {
             choice("Smoking", "smoking", lifestyle); choice("Drinking", "drinking", lifestyle)
             choice("Children", "wantsKids", [("yes", "Want children"), ("no", "Don’t want children"), ("open", "Open to it")])
             tags("Important boundaries", "mustNot", []); tags("Safety preferences", "safety", [])
         }
-        Section("Political preferences · optional") {
+        group("politics", title: "Political preferences", summary: edited.settings["politicsConsent"] == .bool(true) ? "Included in matching · optional" : "Off · always your choice", icon: "bubble.left.and.bubble.right") {
             Toggle("Use my political preferences for matching", isOn: Binding(get: { edited.settings["politicsConsent"] == .bool(true) }, set: { if $0 { edited.settings["politicsConsent"] = .bool(true) } else { edited.withdrawPoliticalConsent() } })).tint(Palette.interactive)
             Text("Your choice. Turning this off removes these preferences from matching.").font(.caption).foregroundStyle(Palette.secondary)
             if edited.settings["politicsConsent"] == .bool(true) {
@@ -111,13 +113,31 @@ private struct PreferenceFields: View {
             }
         }
     }
+    private func group<Content: View>(_ key: String, title: String, summary: String, icon: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        Section {
+            Button {
+                focusedField.wrappedValue = nil
+                if expanded.contains(key) { expanded.remove(key) } else { expanded.insert(key) }
+            } label: {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(title, systemImage: icon).font(.headline).foregroundStyle(Palette.ink)
+                        Text(summary).font(.caption).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: expanded.contains(key) ? "chevron.up" : "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Palette.interactive)
+                }.padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityValue(expanded.contains(key) ? "Expanded" : "Collapsed").accessibilityIdentifier("preferenceGroup_" + key)
+            if expanded.contains(key) { content() }
+        }
+    }
     @ViewBuilder private func hint(_ key: String) -> some View { if let message = edited.validation(for: key) { Text(message).font(.caption).foregroundStyle(Palette.accent) } }
     private var lifestyle: [(String, String)] { [("no", "No"), ("sometimes", "Sometimes"), ("yes", "Yes")] }
     private func text(_ title: String, _ key: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField(title, text: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })).textInputAutocapitalization(.never).autocorrectionDisabled().focused(focusedField, equals: key).accessibilityIdentifier("preference_\(key)") }
+        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField(title, text: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })).textInputAutocapitalization(.never).autocorrectionDisabled().focused(focusedField, equals: key).accessibilityLabel(title).accessibilityIdentifier("preference_\(key)") }
     }
     private func number(_ title: String, _ key: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField("Not set", text: Binding(get: { if case .number(let n) = edited.settings[key] { return n.formatted(.number.grouping(.never).precision(.fractionLength(0))) }; return edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : Double($0).map(JSONValue.number) ?? .string($0) })).keyboardType(.numberPad).focused(focusedField, equals: key).accessibilityIdentifier("preference_\(key)") }
+        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField("Not set", text: Binding(get: { if case .number(let n) = edited.settings[key] { return n.formatted(.number.grouping(.never).precision(.fractionLength(0))) }; return edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : Double($0).map(JSONValue.number) ?? .string($0) })).keyboardType(.numberPad).focused(focusedField, equals: key).accessibilityLabel(title).accessibilityIdentifier("preference_\(key)") }
     }
     private func choice(_ title: String, _ key: String, _ options: [(String, String)]) -> some View {
         Picker(title, selection: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })) {

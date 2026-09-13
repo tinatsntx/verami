@@ -1,57 +1,21 @@
-# Verami screen gallery
+# Verami — refined iPhone experience
 
-Actual iPhone Air simulator screenshots from the verified build. Member screens come from passing UI tests; Welcome screens were captured after a fresh launch. People and conversations are the app’s labeled preview fixtures.
+September 13, 2026. Actual native simulator captures, preserving the website’s original logo and indigo/coral colors. People, portraits, and conversations in these screens are clearly labeled fictional preview content. Real member accounts continue to use their own photographs.
 
-| Today | Connections |
+| Today: one clear next action | A person to get to know |
 | --- | --- |
-| ![Today](screenshots/today.png) | ![Connections](screenshots/connections.png) |
+| ![Today with a personal photo and direct reply](screenshots/refined-today.png) | ![Profile with a persistent conversation action](screenshots/refined-profile.png) |
 
-| Vera | You |
+| Your story and account | Preferences, one section at a time |
 | --- | --- |
-| ![Vera](screenshots/vera.png) | ![You](screenshots/you.png) |
+| ![Organized account screen](screenshots/refined-you.png) | ![Expandable preferences overview](screenshots/refined-preferences.png) |
 
-| Privacy | Reflections |
-| --- | --- |
-| ![Privacy](screenshots/privacy.png) | ![Reflections](screenshots/reflections.png) |
+Today highlights the current conversation and provides a direct reply action. Profiles pair photography with the member’s own story, interests, and categorical introduction notes; the conversation button remains reachable while scrolling. The account screen brings preferences forward, separates account controls, and removes the duplicated membership summary.
 
-## Welcome
+Editing keeps explicit Save and Cancel actions, protected preference drafts, conflict handling, and consent boundaries. The story editor adds a live text preview and a two-choice discard alert. Credential verification keeps its send action above the keyboard and its result above the form. Buttons use restrained feedback and honor Reduce Motion.
 
-| Light | Dark |
-| --- | --- |
-| ![Welcome](screenshots/welcome.png) | ![Welcome in dark mode](screenshots/welcome-dark.png) |
+Additional iPhone 17e captures: [visible verification result](screenshots/refined-verification.png) · [largest accessibility text in dark mode](screenshots/refined-large-text-dark.png). At the largest text setting, content expands vertically and remains scrollable; the Add credential action remains reachable.
 
-## Large text and dark mode
+The final local simulator suite passed all 39 tests (26 unit/network and 13 UI scenarios) in `TestResults/DesignFinalSuite.xcresult`. It covers Today’s direct reply without sending, profile Save and discard protection, preference Save/discard, credential creation/verification/removal with the keyboard open, onboarding resume, communications, membership, date planning, and large-text dark mode. Manual iPhone Air review confirms the gallery layouts. The unsigned Release archive succeeded at `Archives/Verami-Design-Polish.xcarchive`; this is simulator/design evidence, not signed-device release acceptance.
 
-Actual iPhone Air simulator capture at the largest accessibility text setting.
-
-![Large text in dark mode](screenshots/large-text-dark.png)
-
-## From introduction to a date
-
-| Your beginning | A shared date plan |
-| --- | --- |
-| ![Resumable onboarding](screenshots/onboarding.png) | ![Shared date plan](screenshots/date-plan.png) |
-
-| Review a proposal | Cancellation |
-| --- | --- |
-| ![Date proposal](screenshots/date-proposal.png) | ![Cancelled date](screenshots/date-cancelled.png) |
-
-These are actual captures from the passing date proposal, approval-boundary, and cancellation UI test. The sample partner never silently approves the proposal.
-
-## Essential account capabilities
-
-Actual iPhone 17e simulator captures from the preference save/discard, independent communications, membership, and credential scenarios. The credential form requests verification only after the explicit member action; preview requests send no email.
-
-| Preferences & availability | Communication settings |
-| --- | --- |
-| ![Preferences saved](screenshots/member-preferences.png) | ![Independent channel settings](screenshots/communications.png) |
-
-| Existing membership | Optional credentials |
-| --- | --- |
-| ![Membership details](screenshots/membership.png) | ![Credential claims](screenshots/credentials.png) |
-
-| Verification request | Largest accessibility text, dark mode |
-| --- | --- |
-| ![Explicit domain verification](screenshots/credential-verification.png) | ![Credentials with large text](screenshots/credentials-large-text-dark.png) |
-
-See [member capability behavior, evidence, and pending staging acceptance](../../../docs/MEMBER-CAPABILITIES.md).
+[Preview portrait asset paths and generation prompts](PREVIEW-PORTRAITS.md) · [Account behavior and release requirements](../../../docs/MEMBER-CAPABILITIES.md) · [Journey release evidence](JOURNEY-RELEASE.md)

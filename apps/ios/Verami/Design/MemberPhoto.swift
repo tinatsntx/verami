@@ -50,7 +50,13 @@ struct MemberPhoto: View {
             ZStack {
                 Palette.softSurface
                 if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: proxy.size.width, height: proxy.size.height).clipped() }
-                else if failed { VStack(spacing: 8) { Image(systemName: "photo").font(.title2); Text("Photo unavailable"); Button("Reload photo") { attempt += 1 }.frame(minHeight: 44) }.font(.caption).foregroundStyle(Palette.secondary) }
+                else if failed {
+                    if proxy.size.height < 150 {
+                        Button { attempt += 1 } label: { Image(systemName: "photo").font(.title2).frame(maxWidth: .infinity, maxHeight: .infinity) }.accessibilityLabel("Reload unavailable photo")
+                    } else {
+                        VStack(spacing: 8) { Image(systemName: "photo").font(.title2); Text("Photo unavailable"); Button("Reload photo") { attempt += 1 }.frame(minHeight: 44) }.font(.caption).foregroundStyle(Palette.secondary)
+                    }
+                }
                 else { ProgressView().tint(Palette.interactive) }
             }.frame(width: proxy.size.width, height: proxy.size.height)
         }.accessibilityLabel(label)
