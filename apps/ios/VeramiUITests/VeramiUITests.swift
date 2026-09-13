@@ -8,15 +8,18 @@ final class VeramiUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15)); return app
     }
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 {
+        for _ in 0..<24 {
             let top = app.navigationBars.firstMatch.frame.maxY + 12
             let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
             if element.exists && element.isHittable && element.frame.minY >= top && element.frame.maxY <= bottom { return }
             let upward = !element.exists || element.frame.midY > bottom
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: upward ? 0.65 : 0.4))
-            let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: upward ? 0.4 : 0.65))
+            let distance = element.exists ? min(0.5, max(0.08, abs(element.frame.midY - (top + bottom) / 2) / app.frame.height)) : 0.4
+            let origin = upward ? 0.72 : 0.28
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: origin))
+            let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: origin + (upward ? -distance : distance)))
             start.press(forDuration: 0.05, thenDragTo: finish)
         }
+        if !element.isHittable { capture("Unreachable " + element.identifier); print(element.debugDescription) }
         XCTAssertTrue(element.isHittable, "Expected the control to be visible before tapping it")
     }
     private func capture(_ name: String) {
@@ -107,7 +110,7 @@ final class VeramiUITests: XCTestCase {
     func testCommunicationsAndMembershipInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap()
         reveal(app.buttons["openCommunications"], in: app); app.buttons["openCommunications"].tap()
-        reveal(app.switches["launchEmails"], in: app); app.switches["launchEmails"].tap()
+        reveal(app.switches["launchEmails"], in: app); app.switches["launchEmails"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); XCTAssertEqual(app.switches["launchEmails"].value as? String, "1")
         reveal(app.buttons["saveEmailPreferences"], in: app); app.buttons["saveEmailPreferences"].tap()
         XCTAssertTrue(app.staticTexts["emailSaveResult"].waitForExistence(timeout: 5)); capture("Communication settings")
         reveal(app.buttons["unsubscribeAllEmails"], in: app); app.buttons["unsubscribeAllEmails"].tap()
@@ -116,6 +119,36 @@ final class VeramiUITests: XCTestCase {
         reveal(app.buttons["openMembership"], in: app); app.buttons["openMembership"].tap()
         XCTAssertTrue(app.staticTexts["Founding member"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.links["Manage in PayPal"].exists); capture("Membership")
+    }
+    func testCredentialCreateVerifyAndRemoveInPreview() {
+        let app = launchPreview(); app.tabBars.buttons["You"].tap()
+        reveal(app.buttons["openCredentials"], in: app); app.buttons["openCredentials"].tap()
+        reveal(app.buttons["addCredential"], in: app); app.buttons["addCredential"].tap()
+        let label = app.textViews["credentialLabel"].exists ? app.textViews["credentialLabel"] : app.textFields["credentialLabel"]
+        XCTAssertTrue(label.waitForExistence(timeout: 5)); label.tap(); label.typeText("Example School")
+        app.buttons["credentialKeyboardDone"].tap()
+        reveal(app.switches["credentialDomainVerification"], in: app)
+        app.switches["credentialDomainVerification"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); XCTAssertEqual(app.switches["credentialDomainVerification"].value as? String, "1")
+        reveal(app.textFields["credentialDomain"], in: app); app.textFields["credentialDomain"].tap(); app.textFields["credentialDomain"].typeText("example.edu")
+        app.buttons["saveCredential"].tap()
+        XCTAssertTrue(app.staticTexts["Example School"].waitForExistence(timeout: 5)); capture("Trust credentials")
+        let verify = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'verifyCredential-'")).firstMatch
+        reveal(verify, in: app); verify.tap()
+        app.textFields["credentialEmail"].tap(); app.textFields["credentialEmail"].typeText("member@example.edu")
+        reveal(app.buttons["sendCredentialVerification"], in: app); app.buttons["sendCredentialVerification"].tap()
+        XCTAssertTrue(app.staticTexts["credentialVerificationResult"].waitForExistence(timeout: 5)); XCTAssertTrue(app.staticTexts["credentialVerificationResult"].label.contains("No verification email was sent"))
+        capture("Credential verification")
+        app.navigationBars.buttons["Done"].tap()
+        let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'removeCredential-'")).firstMatch
+        reveal(remove, in: app); remove.tap(); app.buttons["confirmRemoveCredential"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No credentials added yet."].waitForExistence(timeout: 5))
+    }
+    func testMemberSettingsWithLargeTextAndDarkMode() {
+        let app = launchPreview(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "--test-dark"])
+        app.tabBars.buttons["You"].tap()
+        reveal(app.buttons["openCredentials"], in: app); app.buttons["openCredentials"].tap()
+        reveal(app.buttons["addCredential"], in: app); capture("Credentials large text dark")
+        XCTAssertTrue(app.buttons["addCredential"].isHittable)
     }
     func testOnboardingConsentAndResumeInPreview() {
         let app = launchPreview(); app.tabBars.buttons["You"].tap(); app.swipeUp()

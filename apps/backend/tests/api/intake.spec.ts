@@ -49,7 +49,8 @@ describe("intake submission", () => {
     txUserUpdateMock.mockResolvedValue({ id: "user-1" });
     txDraftUpsertMock.mockResolvedValue({});
     transactionMock.mockImplementation(async (callback: any) => callback({
-      user: { update: txUserUpdateMock },
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "user-1" }]),
+      user: { findUnique: userFindUniqueMock, update: txUserUpdateMock },
       intakeDraft: { upsert: txDraftUpsertMock },
     }));
     selfieAgeGateEnabledMock.mockReturnValue(false);

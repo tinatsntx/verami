@@ -51,12 +51,15 @@ struct NotificationsView: View {
                 Text("Reply STOP to a Verami text to stop SMS messages. Reply HELP for assistance. Manage SMS with the sending number; these email and push controls do not change your SMS consent.").font(.subheadline)
             }
         }.scrollContentBackground(.hidden).screen().navigationTitle("Communications").navigationBarTitleDisplayMode(.inline)
+            .sensoryFeedback(.success, trigger: settings.emailResult) { _, value in value != nil }
+            .sensoryFeedback(.success, trigger: settings.pushResult) { _, value in value != nil }
             .task(id: store.accountID) { await load() }
-            .onChange(of: scenePhase) { _, phase in if phase == .active && !store.isPreview { Task { await coordinator.refresh() } } }
+            .onChange(of: store.liveRevision) { Task { await load() } }
+            .onChange(of: scenePhase) { _, phase in if phase == .active && !store.isPreview { Task { await load() } } }
     }
     private func load() async {
         if store.isPreview {
-            settings.push = store.previewPush; settings.pushLoaded = true
+            settings.push = store.previewPush; settings.pushLoaded = true; settings.savedPush = settings.push
             settings.email = store.previewEmail; settings.savedEmail = store.previewEmail; return
         }
         // Independent tasks let email remain usable when a device channel is unavailable.
@@ -81,6 +84,7 @@ struct NotificationsView: View {
             var denied = false
             if settings.push.enabled { denied = try await !coordinator.request(); if denied { settings.push.enabled = false } }
             settings.push = try await store.api.request("/v1/mobile/notifications", method: "PUT", body: APIClient.json(settings.push))
+            settings.savedPush = settings.push
             await store.registerNotificationDevice()
             settings.pushResult = denied ? "Saved with push off. Enable notifications in iPhone Settings to receive them." : "Push preferences saved."
         } catch is CancellationError {} catch { settings.pushError = error.localizedDescription }

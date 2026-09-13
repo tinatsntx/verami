@@ -44,7 +44,7 @@ final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotific
     }
 }
 
-struct NotificationPreferences: Codable, Sendable {
+struct NotificationPreferences: Codable, Equatable, Sendable {
     var enabled = false
     var messages = true
     var introductions = true

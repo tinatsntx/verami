@@ -69,9 +69,6 @@ export async function updateMemberPreferences(userId: string, input: unknown) {
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, include });
     if (!user.intakeComplete) throw new AppError(409, 'INTAKE_REQUIRED', 'Finish your beginning before editing preferences.');
     const current = projectPreferences(user), { changes, revision } = parsed.data;
-    const same = Object.entries(changes).every(([key, value]) => JSON.stringify(current.settings[key as Key]) === JSON.stringify(value));
-    if (revision !== current.revision && !same) throw new AppError(409, 'PREFERENCES_CHANGED', 'Your preferences changed on another device. Review the latest version before saving.');
-    if (same) return current; // A lost acknowledgement can be retried without changing anything twice.
     const next = { ...current.settings, ...changes } as Settings;
     if (!next.politicsConsent) for (const key of ['politicalLeaning', 'politicalImportance', 'politicalOpenness'] as Key[]) next[key] = null;
     const edited: Record<string, any> = { account: {}, basics: {}, location: {}, preferences: {}, dealbreakers: {}, media: {}, review: {} };
@@ -82,6 +79,10 @@ export async function updateMemberPreferences(userId: string, input: unknown) {
     if (next.timezone !== null) { try { new Intl.DateTimeFormat('en', { timeZone: String(next.timezone) }); } catch { invalidTimezone = true; } }
     if (!validated.success || invalidAge || invalidTimezone) throw new AppError(400, 'INVALID_PREFERENCES', invalidAge ? 'The youngest preferred age must not exceed the oldest.' : invalidTimezone ? 'Choose a valid time zone.' : 'Please check your preference values.');
     const normalized = buildLocationValues(validated.data as IntakeSubmitInput);
+    const candidate = projectPreferences({ valuesMap: { map: normalized }, preferences: { ageMin: next.ageMin as number | null, ageMax: next.ageMax as number | null, maxDistanceKm: next.willingToTravelKm as number | null, dealbreakers: validated.data.dealbreakers }, intakeDraft: { payload: validated.data } });
+    const same = Object.keys(changes).every(key => JSON.stringify(current.settings[key as Key]) === JSON.stringify(candidate.settings[key as Key]));
+    if (revision !== current.revision && !same) throw new AppError(409, 'PREFERENCES_CHANGED', 'Your preferences changed on another device. Review the latest version before saving.');
+    if (same) return current;
     const map = { ...record(user.valuesMap?.map) };
     const payload = structuredClone(record(user.intakeDraft?.payload));
     const changedKeys = new Set(Object.keys(changes) as Key[]);

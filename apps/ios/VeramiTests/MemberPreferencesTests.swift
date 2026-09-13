@@ -24,6 +24,16 @@ final class MemberPreferencesTests: XCTestCase {
         XCTAssertNil(membership("https://www.paypal.com/myaccount/autopay/", provider: "none").managementLink)
         XCTAssertFalse(MemberMembership.preview.deletionGuidance.contains("Apple"))
     }
+    func testCredentialVerificationScopeAndValidation() {
+        var input = CredentialInput(); XCTAssertNotNil(input.validation)
+        input.label = "Example school"; XCTAssertNil(input.validation)
+        input.method = "domain_email"; XCTAssertNotNil(input.validation)
+        input.domain = "example.edu"; XCTAssertNil(input.validation)
+        var claim = input.previewClaim(); XCTAssertTrue(claim.canRequestVerification)
+        claim.status = "rejected"; XCTAssertFalse(claim.canRequestVerification)
+        claim.status = "verified"; XCTAssertEqual(claim.statusLabel, "Email domain verified"); XCTAssertFalse(claim.canRequestVerification)
+        XCTAssertTrue(CredentialClaim.scopeExplanation.contains("does not certify"))
+    }
     @MainActor func testInterruptedDraftIsAccountScopedAndCleared() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let drafts = PreferenceDrafts(directory: directory), account = UUID().uuidString

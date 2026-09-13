@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: ProfileEditorItem?
     @State private var confirmSignOut = false
     var body: some View {
@@ -38,6 +39,7 @@ struct YouView: View {
                     NavigationLink { NotificationsView() } label: { settingsRow("Communication settings", subtitle: "Push, email, and SMS guidance", icon: "bell") }.accessibilityIdentifier("openCommunications")
                     Divider().padding(.leading, 60)
                     if store.isPreview || store.configuration?.membershipEnabled == true { NavigationLink { MembershipView() } label: { settingsRow("Membership", subtitle: "Your benefits and existing billing", icon: "heart.text.clipboard") }.accessibilityIdentifier("openMembership"); Divider().padding(.leading, 60) }
+                    if store.isPreview || store.configuration?.credentialsEnabled == true { NavigationLink { CredentialsView() } label: { settingsRow("Trust & credentials", subtitle: "Optional education, work, and license claims", icon: "checkmark.seal") }.accessibilityIdentifier("openCredentials"); Divider().padding(.leading, 60) }
                     NavigationLink { PrivacyView() } label: { settingsRow("Privacy & your account", subtitle: "Your information, your choice", icon: "hand.raised") }.accessibilityIdentifier("openPrivacy")
                     Divider().padding(.leading, 60)
                     Link(destination: URL(string: "mailto:support@verami.app")!) { settingsRow("A little help", subtitle: "Talk to the Verami team", icon: "heart.text.clipboard") }
@@ -59,13 +61,23 @@ struct YouView: View {
         HStack { Label(title, systemImage: complete ? "checkmark.seal" : "circle.dashed"); Spacer(); Text(complete ? "Complete" : "To do").font(.caption).foregroundStyle(Palette.secondary) }.font(.subheadline)
     }
     private func settingsRow(_ title: String, subtitle: String, icon: String) -> some View {
-        HStack(spacing: 15) {
-            Image(systemName: icon).font(.title3).frame(width: 27)
-            VStack(alignment: .leading, spacing: 5) { Text(title).font(.subheadline.weight(.medium)); Text(subtitle).font(.caption).foregroundStyle(Palette.secondary) }
-            Spacer(minLength: 2)
-            Image(systemName: "chevron.right").font(.caption)
-        }.foregroundStyle(Palette.ink).padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(title, systemImage: icon).font(.subheadline.weight(.medium))
+                    Text(subtitle).font(.caption).foregroundStyle(Palette.secondary)
+                }.fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 15) {
+                    Image(systemName: icon).font(.title3).frame(width: 27)
+                    VStack(alignment: .leading, spacing: 5) { Text(title).font(.subheadline.weight(.medium)); Text(subtitle).font(.caption).foregroundStyle(Palette.secondary) }
+                    Spacer(minLength: 2)
+                    Image(systemName: "chevron.right").font(.caption)
+                }
+            }
+        }.foregroundStyle(Palette.ink).padding(20).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
+
 }
 private struct ProfileEditorItem: Identifiable { let id = UUID(); let profile: Profile }
 

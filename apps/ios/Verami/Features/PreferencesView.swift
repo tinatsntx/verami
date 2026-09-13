@@ -19,7 +19,6 @@ struct PreferencesView: View {
             }.listRowBackground(Palette.softSurface)
             if original != nil {
                 PreferenceFields(edited: $edited)
-                if let validation = edited.validation { Section { Text(validation).foregroundStyle(Palette.accent) } }
             } else if error == nil { ProgressView("Opening your preferences…") }
             if let error { Section { ErrorNotice(message: error) { Task { await load() } } } }
             if let latest = conflict {
@@ -28,7 +27,7 @@ struct PreferencesView: View {
                     Button("Load latest settings") { original = latest; edited = latest; conflict = nil; error = nil; persist() }
                 }
             }
-        }.scrollContentBackground(.hidden).screen().navigationTitle("Preferences & availability").navigationBarTitleDisplayMode(.inline)
+        }.scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).screen().navigationTitle("Preferences & availability").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) { if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline).padding(12).frame(maxWidth: .infinity).background(Palette.softSurface).accessibilityIdentifier("preferencesNotice") } }
             .navigationBarBackButtonHidden().disabled(busy)
             .toolbar {
@@ -39,6 +38,7 @@ struct PreferencesView: View {
                 Button("Discard changes", role: .destructive) { do { try store.preferenceDrafts.remove(account: store.accountID); dismiss() } catch { self.error = "Your draft couldn’t be removed. Please try again." } }
                 Button("Keep editing", role: .cancel) {}
             }
+            .sensoryFeedback(.success, trigger: notice) { _, value in value?.localizedCaseInsensitiveContains("saved") == true }
             .task(id: store.accountID) { await load() }
             .onChange(of: edited) { _, _ in persist() }
     }
@@ -80,14 +80,14 @@ private struct PreferenceFields: View {
         Section("Your connection") {
             choice("Looking for", "relationshipIntent", [("long_term", "A lasting relationship"), ("casual", "Something casual"), ("exploring", "Exploring")])
             tags("Relationship styles", "relationshipStyles", ["monogamous", "non_monogamous", "open", "exploring"])
-            number("Youngest preferred age", "ageMin"); number("Oldest preferred age", "ageMax")
+            number("Youngest preferred age", "ageMin"); hint("ageMin"); number("Oldest preferred age", "ageMax"); hint("ageMax")
             tags("Values", "values", ["Kindness", "Curiosity", "Honesty", "Family", "Growth"])
             tags("Interests", "interests", ["Books", "Coffee", "Cooking", "The outdoors", "Live music"])
         }
         Section("Room in real life") {
             text("City", "city"); text("State or region", "state"); text("Postal code", "postalCode")
-            number("Travel distance (km)", "willingToTravelKm")
-            text("Time zone", "timezone")
+            number("Travel distance (km)", "willingToTravelKm"); hint("willingToTravelKm")
+            text("Time zone", "timezone"); hint("timezone")
             Text("For example, America/Chicago. Travel distance can be 0–500 km.").font(.caption).foregroundStyle(Palette.secondary)
             tags("Usual availability", "typicalWeek", ["Weekday evenings", "Weekend mornings", "Weekend afternoons", "Weekend evenings"], limit: 10)
             choice("Date budget", "budget", [("$", "$"), ("$$", "$$"), ("$$$", "$$$"), ("$$$$", "$$$$")])
@@ -103,10 +103,11 @@ private struct PreferenceFields: View {
             if edited.settings["politicsConsent"] == .bool(true) {
                 choice("Your leaning", "politicalLeaning", [("conservative", "Conservative"), ("moderate", "Moderate"), ("liberal", "Liberal"), ("other", "Another description"), ("prefer_not", "Prefer not to say")])
                 choice("Importance", "politicalImportance", [("not_important", "Not important"), ("somewhat", "Somewhat important"), ("important", "Important"), ("dealbreaker", "A dealbreaker")])
-                choice("Open to different views", "politicalOpenness", [("yes", "Yes"), ("maybe", "Maybe"), ("no", "No"), ("prefer_not", "Prefer not to say")])
+                choice("Open to different views", "politicalOpenness", [("yes", "Yes"), ("maybe", "Maybe"), ("no", "No"), ("prefer_not", "Prefer not to say")]); hint("politicsConsent")
             }
         }
     }
+    @ViewBuilder private func hint(_ key: String) -> some View { if let message = edited.validation(for: key) { Text(message).font(.caption).foregroundStyle(Palette.accent) } }
     private var lifestyle: [(String, String)] { [("no", "No"), ("sometimes", "Sometimes"), ("yes", "Yes")] }
     private func text(_ title: String, _ key: String) -> some View {
         VStack(alignment: .leading) { Text(title).font(.subheadline); TextField(title, text: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("preference_\(key)") }

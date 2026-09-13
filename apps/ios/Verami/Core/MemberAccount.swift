@@ -46,6 +46,7 @@ struct EmailPreferences: Codable, Equatable, Sendable {
     var push = NotificationPreferences()
     var email = EmailPreferences()
     var savedEmail: EmailPreferences?
+    var savedPush: NotificationPreferences?
     var pushLoaded = false
     var pushBusy = false
     var emailBusy = false
@@ -54,13 +55,13 @@ struct EmailPreferences: Codable, Equatable, Sendable {
     var pushResult: String?
     var emailResult: String?
     func loadPush(api: APIClient) async {
-        guard !pushBusy else { return }; pushBusy = true; pushError = nil
+        guard !pushBusy, savedPush == nil || savedPush == push else { return }; pushBusy = true; pushError = nil
         defer { pushBusy = false }
-        do { push = try await api.request("/v1/mobile/notifications"); pushLoaded = true }
+        do { push = try await api.request("/v1/mobile/notifications"); pushLoaded = true; savedPush = push }
         catch is CancellationError {} catch { pushError = error.localizedDescription }
     }
     func loadEmail(api: APIClient) async {
-        guard !emailBusy else { return }; emailBusy = true; emailError = nil
+        guard !emailBusy, savedEmail == nil || savedEmail == email else { return }; emailBusy = true; emailError = nil
         defer { emailBusy = false }
         do { let result: DataEnvelope<EmailPreferences> = try await api.request("/v1/account/email-preferences"); email = result.data; savedEmail = result.data }
         catch is CancellationError {} catch { emailError = error.localizedDescription }

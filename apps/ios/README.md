@@ -35,11 +35,13 @@ Keep simulator signing enabled: Xcode performs local ad-hoc signing, which Keych
 - Today: personal welcome, introductions, Vera guidance, and profile completeness.
 - Connections: search, member profiles, shared interests, warm introduction notes, date details, mutual chat consent, messaging, reporting, and blocking.
 - Vera: server-backed AI concierge conversation, drafts, send/error state, retry, and explicit AI identification.
-- You: profile edits, photo selection/upload/removal, verification status, relationship reflections, account export and deletion request, blocked-member management, and sign-out.
+- You: matching preferences and availability, independent communication settings, existing membership management, optional trust credentials, profile edits, photo selection/upload/removal, verification status, relationship reflections, account export and deletion request, blocked-member management, and sign-out.
 - Photos use the system picker, are downsampled to 1600 pixels, and are re-encoded without location metadata before upload.
 - RCFA question text and answer options come from the server. Answers, validity checks, and scoring stay on the backend. No per-question traits or single compatibility score are displayed.
 
 Intake is native and resumable; provider authentication and identity verification use secure browser flows. The app preserves the existing membership model. Connections and both conversation histories paginate independently, pending messages have duplicate-safe retries, and protected drafts are cleared at sign-out. Authenticated foreground updates and discreet APNs notifications are implemented behind rollout flags. Vera provides typed, editable action cards with explicit approval. Shared date plans support proposals, change requests, acceptance, cancellation, day-of check-ins, Maps, Calendar, and private follow-up using the existing mutual-consent rules.
+
+See [essential member capabilities, verification, and rollout flags](../../docs/MEMBER-CAPABILITIES.md).
 
 See [journey release evidence and deployment order](docs/JOURNEY-RELEASE.md). Staging, signing, physical-device APNs, live-model evaluations, and TestFlight acceptance are required before rollout.
 

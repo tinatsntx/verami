@@ -37,3 +37,21 @@ Actual iPhone Air simulator capture at the largest accessibility text setting.
 | ![Date proposal](screenshots/date-proposal.png) | ![Cancelled date](screenshots/date-cancelled.png) |
 
 These are actual captures from the passing date proposal, approval-boundary, and cancellation UI test. The sample partner never silently approves the proposal.
+
+## Essential account capabilities
+
+Actual iPhone 17e simulator captures from the preference save/discard, independent communications, membership, and credential scenarios. The credential form requests verification only after the explicit member action; preview requests send no email.
+
+| Preferences & availability | Communication settings |
+| --- | --- |
+| ![Preferences saved](screenshots/member-preferences.png) | ![Independent channel settings](screenshots/communications.png) |
+
+| Existing membership | Optional credentials |
+| --- | --- |
+| ![Membership details](screenshots/membership.png) | ![Credential claims](screenshots/credentials.png) |
+
+| Verification request | Largest accessibility text, dark mode |
+| --- | --- |
+| ![Explicit domain verification](screenshots/credential-verification.png) | ![Credentials with large text](screenshots/credentials-large-text-dark.png) |
+
+See [member capability behavior, evidence, and pending staging acceptance](../../../docs/MEMBER-CAPABILITIES.md).

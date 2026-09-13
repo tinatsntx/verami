@@ -92,7 +92,7 @@ export function errorHandler(logger: { error: (meta: any, msg?: string) => void 
     logger.error(
       {
         requestId,
-        path: req.path,
+        path: req.path.replace(/(deletion-export\/download\/)[^/]+/, "$1:redacted"),
         method: req.method,
         status,
         code: normalizeErrorCode(code),

@@ -40,7 +40,7 @@ describeDb('member preference persistence and shared-client concurrency', () => 
   });
   it('accepts a lost-response retry and rejects a conflicting stale write', async () => {
     const initial = (await get()).body;
-    const body = { willingToTravelKm: 60 };
+    const body = { willingToTravelKm: 60, city: "  Austin  " };
     const first = await patch(initial.revision, body).expect(200);
     expect((await patch(initial.revision, body).expect(200)).body.revision).toBe(first.body.revision);
     await patch(initial.revision, { willingToTravelKm: 100 }).expect(409);

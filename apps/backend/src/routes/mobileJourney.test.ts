@@ -27,6 +27,7 @@ describeDb('mobile journey: pagination, duplicate-safe sends and delivery privac
       const match = await prisma.match.create({ data: { a: ids[0], b: id, status: 'chat_open', aChatConfirmedAt: new Date(), bChatConfirmedAt: new Date(), chatOpenedAt: new Date() } });
       matchId ??= match.id;
     }
+    await prisma.credentialClaim.create({ data: { userId: ids[1], type: "license", label: "Private credential", method: "domain_email", licenseNumber: "PRIVATE-LICENSE-123", verificationEmail: "private@example.edu", verificationTokenHash: "PRIVATE-TOKEN-HASH" } });
     await prisma.matchMessage.createMany({ data: Array.from({ length: 123 }, (_, i) => ({ matchId, senderId: ids[1], body: `History ${i}`, createdAt: new Date(Date.now() - (123 - i) * 1000) })) });
     const session = await prisma.nativeSession.create({ data: { userId: ids[0], expiresAt: new Date(Date.now() + 86400_000) } }); sessionId = session.id;
     const device = await prisma.mobileDevice.create({ data: { userId: ids[0], sessionId, token: 'a'.repeat(64), environment: 'sandbox' } }); deviceId = device.id;
@@ -43,7 +44,7 @@ describeDb('mobile journey: pagination, duplicate-safe sends and delivery privac
     const second = await request(app).get('/v1/me/connections').query({ limit: 5, before: first.body.nextCursor }).set(auth()).expect(200);
     expect(first.body.connections).toHaveLength(5); expect(second.body.connections).toHaveLength(2);
     expect(new Set([...first.body.connections, ...second.body.connections].map(x => x.matchId)).size).toBe(7);
-    expect(JSON.stringify(first.body)).not.toMatch(/example.invalid|scoringKey|partnerFeedback/);
+    expect(JSON.stringify(first.body)).not.toMatch(/example.invalid|scoringKey|partnerFeedback|PRIVATE-LICENSE|PRIVATE-TOKEN|private@example.edu|verificationEmail|licenseNumber/);
   });
   it('opens at the newest 100 messages and retrieves older history without overlap', async () => {
     const query = { email, matchId, limit: 100 };

@@ -27,6 +27,7 @@ final class AppStore {
     var memberMembership: MemberMembership?
     var membershipLoading = false
     var membershipError: String?
+    var previewCredentials: [CredentialClaim] = []
     var previewEmail = EmailPreferences.preview
     var previewPush = NotificationPreferences()
     var previewPreferences = MemberPreferences.preview
@@ -99,7 +100,7 @@ final class AppStore {
         connectionGeneration += 1; configuration = nil; connectionItems = []; connectionsCursor = nil; connectionsError = nil; connectionsLoading = false; eventCursor = nil
         MemberPhotoCache.shared.clear()
         NotificationCoordinator.shared.clear()
-        memberMembership = nil; membershipError = nil; membershipLoading = false; previewEmail = .preview; previewPush = .init()
+        memberMembership = nil; membershipError = nil; membershipLoading = false; previewEmail = .preview; previewPush = .init(); previewCredentials = []
         previewPreferences = .preview; dashboard = nil; profile = nil; previewDateJourneys = [:]; previewIntake = nil; previewIntakeStep = 0; isPreview = false; phase = .welcome; tab = .today; error = nil; loading = false
         if !preview, let credentials {
             let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": credentials.refreshToken]), authenticated: false)

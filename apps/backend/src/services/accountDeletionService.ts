@@ -956,6 +956,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       : null,
   });
 
+  const credentials = await prisma.credentialClaim.findMany({ where: { userId }, select: { id: true, type: true, label: true, domain: true, licenseState: true, licenseNumber: true, status: true, method: true, verificationEmail: true, verificationEmailSentAt: true, verifiedAt: true, createdAt: true, updatedAt: true } });
   const memberBlocks = await prisma.memberBlock.findMany({ where: { blockerId: userId }, select: { blockedId: true, createdAt: true } });
   const nativeSessions = await prisma.nativeSession.findMany({ where: { userId }, select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } });
   const mobileDevices = await prisma.mobileDevice.findMany({ where: { userId }, select: { id: true, environment: true, enabled: true, updatedAt: true } });
@@ -971,6 +972,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       expiresAt,
       downloadToken,
       payload: { ...payload,
+        credentials: credentials.map(claim => ({ ...claim, verificationEmailSentAt: claim.verificationEmailSentAt?.toISOString() ?? null, verifiedAt: claim.verifiedAt?.toISOString() ?? null, createdAt: claim.createdAt.toISOString(), updatedAt: claim.updatedAt.toISOString() })),
         mobileDeliveries: mobileDeliveries.map(delivery => ({ ...delivery, deliveredAt: delivery.deliveredAt?.toISOString() ?? null })),
         mobileDevices: mobileDevices.map(device => ({ ...device, updatedAt: device.updatedAt.toISOString() })),
         notificationPreferences,

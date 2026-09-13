@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import type { Request } from "express";
 import sg from "@sendgrid/mail";
 
-const DOMAIN_PATTERN = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const TOKEN_BYTES = 32;
 const DEFAULT_TTL_MINUTES = 30;
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
@@ -162,6 +162,8 @@ export function buildCredentialRedirectUrl(baseUrl: string, ok: boolean, reason?
   return target.toString();
 }
 
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
 function buildCredentialVerifyHtml(params: {
   label: string;
   domain: string;
@@ -171,12 +173,12 @@ function buildCredentialVerifyHtml(params: {
   return `
     <div style="font-family:Inter,system-ui,sans-serif">
       <h2 style="margin:0 0 12px">Verify your credential</h2>
-      <p>We received a request to verify <b>${params.label}</b> with a ${params.domain} email.</p>
-      <p><a href="${params.verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0F172A;color:#fff;text-decoration:none;border-radius:8px">Verify credential</a></p>
+      <p>We received a request to verify <b>${escapeHtml(params.label)}</b> with a ${escapeHtml(params.domain)} email.</p>
+      <p><a href="${escapeHtml(params.verifyUrl)}" style="display:inline-block;padding:12px 18px;background:#0F172A;color:#fff;text-decoration:none;border-radius:8px">Verify credential</a></p>
       <p style="color:#6B7280;font-size:14px">This link expires in ${params.ttlMinutes} minutes.</p>
       <p style="color:#6B7280;font-size:14px">If you did not request this, you can ignore this email.</p>
-      <p style="color:#6B7280;font-size:14px">Verification only confirms access to the email domain, not employment or enrollment.</p>
-      <p style="color:#6B7280;font-size:14px">If the button doesn't work, paste this link into your browser:<br>${params.verifyUrl}</p>
+      <p style="color:#6B7280;font-size:14px">Verification only confirms access to the email domain, not employment, enrollment, or licensing.</p>
+      <p style="color:#6B7280;font-size:14px">If the button doesn't work, paste this link into your browser:<br>${escapeHtml(params.verifyUrl)}</p>
     </div>
   `;
 }
