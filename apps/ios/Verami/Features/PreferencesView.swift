@@ -10,6 +10,7 @@ struct PreferencesView: View {
     @State private var notice: String?
     @State private var discard = false
     @State private var conflict: MemberPreferences?
+    @FocusState private var focusedField: String?
     private var changed: Bool { original.map { !edited.changes(from: $0).isEmpty } ?? false }
     var body: some View {
         Form {
@@ -18,7 +19,7 @@ struct PreferencesView: View {
                 Text("Make space for what matters now. These preferences help shape future introductions; your existing conversations and date plans stay in place.").foregroundStyle(Palette.secondary)
             }.listRowBackground(Palette.softSurface)
             if original != nil {
-                PreferenceFields(edited: $edited)
+                PreferenceFields(edited: $edited, focusedField: $focusedField)
             } else if error == nil { ProgressView("Opening your preferences…") }
             if let error { Section { ErrorNotice(message: error) { Task { await load() } } } }
             if let latest = conflict {
@@ -31,7 +32,8 @@ struct PreferencesView: View {
             .safeAreaInset(edge: .top) { if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline).padding(12).frame(maxWidth: .infinity).background(Palette.softSurface).accessibilityIdentifier("preferencesNotice") } }
             .navigationBarBackButtonHidden().disabled(busy)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if changed { discard = true } else { dismiss() } } }
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focusedField = nil }.accessibilityIdentifier("preferencesKeyboardDone") }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { focusedField = nil; if changed { discard = true } else { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) { Button(busy ? "Saving…" : "Save") { Task { await save() } }.disabled(busy || !changed || edited.validation != nil || conflict != nil).accessibilityIdentifier("savePreferences") }
             }
             .confirmationDialog("Discard your unsaved changes?", isPresented: $discard, titleVisibility: .visible) {
@@ -59,6 +61,7 @@ struct PreferencesView: View {
     }
     private func save() async {
         guard let original, edited.validation == nil else { return }
+        focusedField = nil
         busy = true; error = nil; notice = nil; defer { busy = false }
         if store.isPreview { store.previewPreferences = edited; self.original = edited; notice = "Saved in this preview"; return }
         struct Update: Encodable { let revision: String; let changes: [String: JSONValue] }
@@ -76,6 +79,7 @@ struct PreferencesView: View {
 
 private struct PreferenceFields: View {
     @Binding var edited: MemberPreferences
+    var focusedField: FocusState<String?>.Binding
     var body: some View {
         Section("Your connection") {
             choice("Looking for", "relationshipIntent", [("long_term", "A lasting relationship"), ("casual", "Something casual"), ("exploring", "Exploring")])
@@ -110,10 +114,10 @@ private struct PreferenceFields: View {
     @ViewBuilder private func hint(_ key: String) -> some View { if let message = edited.validation(for: key) { Text(message).font(.caption).foregroundStyle(Palette.accent) } }
     private var lifestyle: [(String, String)] { [("no", "No"), ("sometimes", "Sometimes"), ("yes", "Yes")] }
     private func text(_ title: String, _ key: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField(title, text: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("preference_\(key)") }
+        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField(title, text: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })).textInputAutocapitalization(.never).autocorrectionDisabled().focused(focusedField, equals: key).accessibilityIdentifier("preference_\(key)") }
     }
     private func number(_ title: String, _ key: String) -> some View {
-        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField("Not set", text: Binding(get: { if case .number(let n) = edited.settings[key] { return n.formatted(.number.grouping(.never).precision(.fractionLength(0))) }; return edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : Double($0).map(JSONValue.number) ?? .string($0) })).keyboardType(.numberPad).accessibilityIdentifier("preference_\(key)") }
+        VStack(alignment: .leading) { Text(title).font(.subheadline); TextField("Not set", text: Binding(get: { if case .number(let n) = edited.settings[key] { return n.formatted(.number.grouping(.never).precision(.fractionLength(0))) }; return edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : Double($0).map(JSONValue.number) ?? .string($0) })).keyboardType(.numberPad).focused(focusedField, equals: key).accessibilityIdentifier("preference_\(key)") }
     }
     private func choice(_ title: String, _ key: String, _ options: [(String, String)]) -> some View {
         Picker(title, selection: Binding(get: { edited.string(key) }, set: { edited.settings[key] = $0.isEmpty ? .null : .string($0) })) {
@@ -121,6 +125,6 @@ private struct PreferenceFields: View {
         }
     }
     private func tags(_ title: String, _ key: String, _ options: [String], limit: Int = 20) -> some View {
-        TagChoices(title: title, options: options, selected: Binding(get: { edited.strings(key) }, set: { edited.settings[key] = .array($0.map(JSONValue.string)) }), limit: limit)
+        TagChoices(title: title, options: options, selected: Binding(get: { edited.strings(key) }, set: { edited.settings[key] = .array($0.map(JSONValue.string)) }), limit: limit, focusedField: focusedField)
     }
 }

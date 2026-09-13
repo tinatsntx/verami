@@ -154,6 +154,7 @@ struct TagChoices: View {
     let options: [String]
     @Binding var selected: [String]
     var limit = 10
+    var focusedField: FocusState<String?>.Binding? = nil
     @State private var custom = ""
     private var all: [String] { Array(Set(options + selected)).sorted() }
     var body: some View {
@@ -166,8 +167,12 @@ struct TagChoices: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(value) ? .isSelected : [])
                 }
             }
-            HStack { TextField("Add your own", text: $custom).textFieldStyle(.roundedBorder); Button("Add") { if let value = custom.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, !selected.contains(value), selected.count < limit { selected.append(String(value.prefix(80))); custom = "" } }.frame(minHeight: 44).disabled(custom.nonEmpty == nil || selected.count >= limit) }
+            HStack { customField.textFieldStyle(.roundedBorder); Button("Add") { if let value = custom.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, !selected.contains(value), selected.count < limit { selected.append(String(value.prefix(80))); custom = "" } }.frame(minHeight: 44).disabled(custom.nonEmpty == nil || selected.count >= limit) }
         }
+    }
+    @ViewBuilder private var customField: some View {
+        if let focusedField { TextField("Add your own", text: $custom).focused(focusedField, equals: "custom_" + title) }
+        else { TextField("Add your own", text: $custom) }
     }
 }
 

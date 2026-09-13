@@ -100,6 +100,7 @@ final class VeramiUITests: XCTestCase {
         city.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (city.value as? String ?? "").count) + "Dallas")
         app.buttons["savePreferences"].tap()
         XCTAssertTrue(app.staticTexts["preferencesNotice"].waitForExistence(timeout: 5) || app.otherElements["preferencesNotice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Saving finishes text entry before showing confirmation")
         capture("Preferences saved")
         reveal(city, in: app); city.tap(); city.typeText(" changed")
         app.navigationBars.buttons["Cancel"].tap(); app.buttons["Discard changes"].tap()
