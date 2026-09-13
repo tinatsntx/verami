@@ -9,7 +9,7 @@ final class VeramiUITests: XCTestCase {
     }
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<24 {
-            let top = app.navigationBars.firstMatch.frame.maxY + 12
+            let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY + 12 : app.frame.minY + 60
             let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
             if element.exists && element.isHittable && element.frame.minY >= top && element.frame.maxY <= bottom { return }
             let upward = !element.exists || element.frame.midY > bottom
@@ -24,6 +24,19 @@ final class VeramiUITests: XCTestCase {
     }
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    func testTodayOpensReplyAndProfileWithoutSending() {
+        let app = launchPreview()
+        reveal(app.buttons["todayPrimaryAction"], in: app)
+        XCTAssertTrue(app.buttons["todayPrimaryAction"].label.contains("Reply to Jamie"))
+        capture("Today with portrait")
+        app.buttons["todayPrimaryAction"].tap()
+        XCTAssertTrue(app.navigationBars["Jamie"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["sendMessage"].isEnabled)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        reveal(app.buttons["todayProfile"], in: app); app.buttons["todayProfile"].tap()
+        XCTAssertTrue(app.buttons["openConversation"].waitForExistence(timeout: 5))
+        capture("Personal profile")
     }
     func testPreviewNavigationAndVeraConversation() {
         let app = launchPreview(); capture("Today")

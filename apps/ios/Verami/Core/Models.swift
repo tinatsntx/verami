@@ -130,13 +130,22 @@ enum PreviewContent {
     static let connections: [Connection] = [
         Connection(matchId: "preview-jamie", partnerId: "jamie", partnerName: "Jamie", status: "active", introWindowClosed: false, unread: true,
                    lastMessage: .init(id: "hello", text: "A bookstore and coffee sounds like my kind of afternoon.", createdAt: "2026-09-10T09:00:00Z", isYou: false),
-                   warmIntro: .init(headline: "A little curiosity. A lot in common.", whyThisCouldWork: ["You both make room for curiosity and meaningful conversation.", "A quiet weekend and a spontaneous adventure both sound good to you."], conversationStarter: "What’s a book you wish you could read again for the first time?", goodNextStep: "Start with a conversation, then see how it feels.", safetyNote: nil), plan: nil),
+                   warmIntro: .init(headline: "A little curiosity. A lot in common.", whyThisCouldWork: ["You both make room for curiosity and meaningful conversation.", "A quiet weekend and a spontaneous adventure both sound good to you."], conversationStarter: "What’s a book you wish you could read again for the first time?", goodNextStep: "Start with a conversation, then see how it feels.", safetyNote: nil), plan: nil, photos: ["preview://jamie"]),
         Connection(matchId: "preview-morgan", partnerId: "morgan", partnerName: "Morgan", status: "active", introWindowClosed: false, unread: false, lastMessage: nil,
-                   warmIntro: .init(headline: "Your next good conversation.", whyThisCouldWork: ["You both value being present and showing up for the people you care about."], conversationStarter: "What does a really good Sunday look like for you?", goodNextStep: "Share a small thing that made your week.", safetyNote: nil), plan: nil)
+                   warmIntro: .init(headline: "Your next good conversation.", whyThisCouldWork: ["You both value being present and showing up for the people you care about."], conversationStarter: "What does a really good Sunday look like for you?", goodNextStep: "Share a small thing that made your week.", safetyNote: nil), plan: nil, photos: ["preview://morgan"])
     ]
     static let profile = Profile(displayName: "Alex", email: "preview@example.invalid", pronouns: "", city: "Austin", state: "TX", headline: "Making room for something real.", lookingFor: "A lasting relationship", bio: "Happiest with a good book, a long walk, and people who ask good questions.", photos: [], snapshotSummary: .init(relationshipIntent: "A lasting relationship", values: ["Curiosity", "Kindness", "Growth"], interests: ["Bookshops", "Weekend walks", "Cooking"], dealbreakers: []))
+    static func portraitAsset(for path: String?) -> String? {
+        switch path { case "preview://jamie": "PreviewJamie"; case "preview://morgan": "PreviewMorgan"; default: nil }
+    }
     static func profile(for connection: Connection) -> Profile {
-        Profile(displayName: connection.partnerName, city: "Austin", state: "TX", headline: connection.warmIntro?.headline, lookingFor: "A lasting relationship", bio: "A curious mind, a kind heart, and a soft spot for unhurried weekends. Always looking for my next favorite little place.", photos: [], snapshotSummary: .init(relationshipIntent: "A lasting relationship", values: ["Curiosity", "Kindness", "Being present"], interests: ["Books", "Coffee", "The outdoors"], dealbreakers: []), age: 29)
+        let jamie = connection.id == "preview-jamie"
+        return Profile(displayName: connection.partnerName, city: "Austin", state: "TX",
+            headline: jamie ? "One more chapter. One more cup." : "A good Sunday starts outside.",
+            lookingFor: "A lasting relationship",
+            bio: jamie ? "I’m the person who goes into a bookshop for ten minutes and comes out an hour later. Most weekends involve a trail, something homemade, and catching up with my favorite people." : "Usually planning a morning walk, trying a recipe I’m only half qualified to make, or finding live music with friends. I appreciate people who are curious and keep their word.",
+            photos: connection.photos ?? [],
+            snapshotSummary: .init(relationshipIntent: "A lasting relationship", values: ["Curiosity", "Kindness", "Being present"], interests: jamie ? ["Bookshops", "Coffee", "Weekend trails"] : ["Cooking", "Live music", "Morning walks"], dealbreakers: []), age: jamie ? 29 : 32)
     }
 }
 

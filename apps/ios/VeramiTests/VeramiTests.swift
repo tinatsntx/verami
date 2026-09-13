@@ -1,8 +1,20 @@
 import XCTest
+import UIKit
 @testable import Verami
 
 @MainActor
 final class VeramiTests: XCTestCase {
+    func testFictionalPortraitsAreBundledAndNeverRemotePhotoURLs() {
+        for connection in PreviewContent.connections {
+            let path = connection.photos?.first
+            let name = PreviewContent.portraitAsset(for: path)
+            XCTAssertNotNil(name)
+            XCTAssertNotNil(name.flatMap { UIImage(named: $0) })
+            XCTAssertNil(MemberPhotoCache.url(path))
+        }
+        XCTAssertNil(PreviewContent.portraitAsset(for: "preview://someone-else"))
+        XCTAssertNil(PreviewContent.portraitAsset(for: "https://example.com/portrait.jpg"))
+    }
     func testPKCEPublishedVector() throws {
         let pkce = PKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", state: "state")
         XCTAssertEqual(pkce.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")

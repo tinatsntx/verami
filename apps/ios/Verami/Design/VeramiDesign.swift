@@ -74,9 +74,56 @@ struct PrimaryButton: View {
                 if loading { ProgressView().tint(.white) }
                 Text(title).font(.system(.body, design: .rounded, weight: .semibold))
                 if let icon, !loading { Image(systemName: icon) }
-            }.frame(maxWidth: .infinity, minHeight: 54)
-        }.buttonStyle(.plain).foregroundStyle(.white).background(Palette.primary, in: RoundedRectangle(cornerRadius: 18))
+            }.frame(maxWidth: .infinity, minHeight: 30)
+        }.buttonStyle(VeramiActionStyle())
             .disabled(loading).opacity(loading ? 0.75 : 1)
+    }
+}
+
+struct VeramiActionStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+    var prominent = true
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.body.weight(.semibold))
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(prominent ? Color.white : Palette.interactive)
+            .background(prominent ? Palette.primary : Palette.softSurface, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.5)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+struct SettingsIntro: View {
+    let icon: String
+    let title: String
+    let detail: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: icon).font(.title2).foregroundStyle(Palette.interactive)
+                .frame(width: 50, height: 50).background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 17)).accessibilityHidden(true)
+            Text(title).font(.title2.bold()).tracking(-0.4).fixedSize(horizontal: false, vertical: true)
+            Text(detail).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
+    }
+}
+
+struct StatusNotice: View {
+    let title: String
+    var detail: String? = nil
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.interactive).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.subheadline.weight(.semibold))
+                if let detail { Text(detail).font(.caption).foregroundStyle(Palette.secondary) }
+            }.fixedSize(horizontal: false, vertical: true)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.softSurface, in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
     }
 }
 

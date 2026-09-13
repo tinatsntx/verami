@@ -8,26 +8,24 @@ struct ConnectionsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Eyebrow(text: "People, with possibility")
-                Text("Good conversations\nstart here.").font(.system(size: 37, design: .default)).tracking(-1.2)
-                Text("Take your time. Be curious. Be yourself.").font(.subheadline).foregroundStyle(Palette.secondary)
+                SettingsIntro(icon: "bubble.left.and.bubble.right", title: "People worth making time for.", detail: "A hello, a shared curiosity, a plan to meet. Pick up wherever you left off.")
                 if let error = store.connectionsError { ErrorNotice(message: error) { Task { await store.loadConnections(search: search) } } }
                 if store.connectionsLoading && filtered.isEmpty { ProgressView("Finding your connections…") }
                 if filtered.isEmpty && !store.connectionsLoading {
                     EmptyState(icon: "bubble.left.and.bubble.right", title: search.isEmpty ? "Your next hello is ahead." : "No connections found", detail: search.isEmpty ? "Thoughtful introductions will appear here when they’re ready." : "Try another name.")
                 } else {
-                    SectionHeading(title: "Your connections", subtitle: "\(filtered.count) \(filtered.count == 1 ? "person" : "people") to get to know")
+                    Eyebrow(text: "\(filtered.count) \(filtered.count == 1 ? "connection" : "connections")")
                     ForEach(filtered) { connection in
                         NavigationLink(value: connection) {
                             HStack(alignment: .top, spacing: 15) {
                                 Group {
-                                    if let photo = connection.photos?.first { MemberPhoto(path: photo).frame(width: 58, height: 58).clipShape(Circle()) }
+                                    if let photo = connection.photos?.first { MemberPhoto(path: photo, label: "\(connection.partnerName)’s profile photo").frame(width: 72, height: 86).clipShape(RoundedRectangle(cornerRadius: 18)) }
                                     else { Avatar(name: connection.partnerName, size: 58) }
                                 }
                                 VStack(alignment: .leading, spacing: 7) {
-                                    HStack { Text(connection.partnerName).font(.headline); Spacer(); if connection.unread { Circle().fill(Palette.primary).frame(width: 8, height: 8).accessibilityLabel("Unread messages") } }
+                                    HStack { Text(connection.partnerName).font(.title3.weight(.semibold)); Spacer(); if connection.unread { Image(systemName: "circle.fill").font(.system(size: 8)).foregroundStyle(Palette.interactive).accessibilityLabel("Unread messages") } }
                                     Text(connection.lastMessage?.text ?? connection.warmIntro?.headline ?? "A new introduction, just for you.").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                                    Text(connection.introWindowClosed ? "Conversation closed" : connection.lastMessage == nil ? "A new introduction" : "Continue your conversation").font(.caption).foregroundStyle(Palette.accent)
+                                    Label(connection.introWindowClosed ? "Conversation closed" : connection.lastMessage == nil ? "New introduction" : connection.unread ? "Your turn to reply" : "Your conversation", systemImage: connection.lastMessage == nil ? "sparkle" : "bubble.left").font(.caption.weight(.medium)).foregroundStyle(Palette.interactive)
                                 }
                             }.padding(20).card()
                         }.buttonStyle(.plain).accessibilityIdentifier("connection-\(connection.id)")
@@ -71,19 +69,27 @@ struct ConnectionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 25) {
-                ProfileGallery(profile: profile).frame(height: 420).clipShape(RoundedRectangle(cornerRadius: 26))
+                ProfileGallery(profile: profile).frame(height: 355).clipShape(RoundedRectangle(cornerRadius: 26))
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.system(size: 39, design: .default)).tracking(-1)
+                        Text(connection.partnerName + (profile?.age.map { ", \($0)" } ?? "")).font(.largeTitle.bold()).tracking(-0.8)
                         if let location = profile?.location, !location.isEmpty { Label(location, systemImage: "mappin").font(.subheadline).foregroundStyle(Palette.secondary) }
                     }
                     Spacer()
-                    Image(systemName: "leaf").font(.title).foregroundStyle(Palette.secondary)
                 }
                 if let error { ErrorNotice(message: error) { Task { await load() } } }
                 if loading { ProgressView("Getting to know the details…") }
-                if let headline = profile?.headline?.nonEmpty { Text(headline).font(.system(.title2, design: .default)).lineSpacing(4) }
-                if let bio = profile?.bio?.nonEmpty { Text(bio).font(.body).foregroundStyle(Palette.secondary).lineSpacing(5) }
+                if let intent = profile?.lookingFor?.nonEmpty { Pill(text: intent, icon: "heart") }
+                if profile?.headline?.nonEmpty != nil || profile?.bio?.nonEmpty != nil {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Eyebrow(text: "In \(connection.partnerName)’s words")
+                        if let headline = profile?.headline?.nonEmpty { Text(headline).font(.title2.weight(.medium)).lineSpacing(3) }
+                        if let bio = profile?.bio?.nonEmpty { Text(bio).font(.body).foregroundStyle(Palette.secondary).lineSpacing(5) }
+                    }.padding(22).card()
+                }
+                if let interests = profile?.snapshotSummary?.interests, !interests.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) { SectionHeading(title: "A few favorite things"); FlowPills(values: interests) }
+                }
                 if let intro = connection.warmIntro {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack { Image(systemName: "sparkle"); Eyebrow(text: "A note from your concierge") }
@@ -104,13 +110,15 @@ struct ConnectionDetailView: View {
                         if let venue = plan.venue { Text(venue).foregroundStyle(Palette.secondary) }
                     }.padding(22).card()
                 }
-                NavigationLink { ConversationView(destination: .connection(connection)) } label: {
-                    Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(.white).background(Palette.primary, in: RoundedRectangle(cornerRadius: 18))
-                }.accessibilityIdentifier("openConversation")
-                NavigationLink { DateJourneyView(connection: connection) } label: { Label("Make a date plan", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity, minHeight: 52) }.accessibilityIdentifier("openDatePlan")
+                NavigationLink { DateJourneyView(connection: connection) } label: { Label("Make a date plan", systemImage: "calendar.badge.plus") }.buttonStyle(VeramiActionStyle(prominent: false)).accessibilityIdentifier("openDatePlan")
                 Button("Report a concern") { showReport = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Palette.secondary)
             }.padding(24)
         }.screen().navigationTitle("Your introduction").navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) {
+                NavigationLink { ConversationView(destination: .connection(connection)) } label: { Label(connection.lastMessage == nil ? "Say hello" : "Continue the conversation", systemImage: "bubble.left") }
+                    .buttonStyle(VeramiActionStyle()).accessibilityIdentifier("openConversation")
+                    .padding(.horizontal, 22).padding(.vertical, 12).background(Palette.canvas)
+            }
             .task { await load() }
             .sheet(isPresented: $showReport) { ReportView(connection: connection) }
     }
@@ -125,20 +133,27 @@ struct ConnectionDetailView: View {
 
 struct ProfileArtwork: View {
     let profile: Profile?
-    private var url: URL? { MemberPhotoCache.url(profile?.photos.first) }
+    var fallbackPhoto: String? = nil
+    @Environment(AppStore.self) private var store
+    private var path: String? { profile?.photos.first ?? fallbackPhoto }
+    private var hasPhoto: Bool { MemberPhotoCache.url(path) != nil || (store.isPreview && PreviewContent.portraitAsset(for: path) != nil) }
     var body: some View {
         GeometryReader { proxy in
-            if let url {
-                MemberPhoto(path: url.absoluteString).frame(width: proxy.size.width, height: proxy.size.height).clipped()
+            if hasPhoto {
+                MemberPhoto(path: path).frame(width: proxy.size.width, height: proxy.size.height).clipped()
             } else {
-                ConnectionArtwork().overlay(alignment: .bottomLeading) {
-                    if let name = profile?.displayName { Text(name).font(.system(size: 70, weight: .regular, design: .default)).tracking(-3).foregroundStyle(Palette.interactive).padding(24).accessibilityHidden(true) }
+                ZStack {
+                    Palette.softSurface
+                    VStack(spacing: 12) {
+                        Image(systemName: "person.crop.circle").font(.system(size: 64, weight: .ultraLight))
+                        Text(profile == nil ? "Opening their profile…" : "Their story starts here").font(.subheadline)
+                    }.foregroundStyle(Palette.secondary)
                 }
             }
-        }.accessibilityLabel(url == nil ? "Profile illustration" : "Profile photo")
+        }.accessibilityLabel(hasPhoto ? (store.isPreview ? "Fictional preview portrait" : "Profile photo") : "No profile photo available")
     }
 }
 struct FlowPills: View {
     let values: [String]
-    var body: some View { ViewThatFits(in: .horizontal) { HStack { ForEach(values.prefix(3), id: \.self) { Pill(text: $0) } }; VStack(alignment: .leading) { ForEach(values, id: \.self) { Pill(text: $0) } } } }
+    var body: some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), alignment: .leading)], alignment: .leading, spacing: 10) { ForEach(Array(Set(values)).sorted(), id: \.self) { Pill(text: $0).frame(maxWidth: .infinity, alignment: .leading) } } }
 }

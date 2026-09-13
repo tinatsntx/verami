@@ -53,7 +53,7 @@ struct MemberShell: View {
     }
     private var previewBanner: some View {
         HStack {
-            Label(typeSize.isAccessibilitySize ? "Preview" : "Preview · sample people & conversations", systemImage: "eye").font(.caption2)
+            Label(typeSize.isAccessibilitySize ? "Preview" : "Preview · fictional people & photos", systemImage: "eye").font(.caption2)
             Spacer(minLength: 8)
             Button("Exit") { Task { await store.signOut() } }.font(.caption.weight(.semibold)).frame(minHeight: 44).accessibilityIdentifier("exitPreview")
         }.padding(.horizontal, 20).foregroundStyle(Palette.ink).background(Palette.softSurface)

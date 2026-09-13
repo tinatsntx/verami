@@ -41,6 +41,7 @@ import ImageIO
 struct MemberPhoto: View {
     let path: String?
     var label = "Profile photo"
+    @Environment(AppStore.self) private var store
     @State private var photo: UIImage?
     @State private var failed = false
     @State private var attempt = 0
@@ -49,12 +50,13 @@ struct MemberPhoto: View {
             ZStack {
                 Palette.softSurface
                 if let photo { Image(uiImage: photo).resizable().scaledToFill().frame(width: proxy.size.width, height: proxy.size.height).clipped() }
-                else if failed { VStack(spacing: 8) { Image(systemName: "photo"); Button("Reload photo") { attempt += 1 }.frame(minHeight: 44) }.font(.caption) }
+                else if failed { VStack(spacing: 8) { Image(systemName: "photo").font(.title2); Text("Photo unavailable"); Button("Reload photo") { attempt += 1 }.frame(minHeight: 44) }.font(.caption).foregroundStyle(Palette.secondary) }
                 else { ProgressView().tint(Palette.interactive) }
             }.frame(width: proxy.size.width, height: proxy.size.height)
         }.accessibilityLabel(label)
             .task(id: "\(path ?? "")-\(attempt)") {
                 photo = nil; failed = false
+                if store.isPreview, let asset = PreviewContent.portraitAsset(for: path) { photo = UIImage(named: asset); failed = photo == nil; return }
                 guard let url = MemberPhotoCache.url(path) else { failed = true; return }
                 do { photo = try await MemberPhotoCache.shared.load(url) } catch is CancellationError {} catch { failed = true }
             }
