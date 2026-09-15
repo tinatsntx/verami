@@ -21,6 +21,14 @@ function page(search = query) {
   );
 }
 describe('native sign-in bridge', () => {
+  it('keeps staging callbacks separate and rejects arbitrary callback schemes', () => {
+    const value = 'a'.repeat(43);
+    expect(nativeCallback(value, value, 'verami-staging')).toBe(
+      `verami-staging://auth/callback?code=${value}&state=${value}`,
+    );
+    expect(() => nativeCallback(value, value, 'https')).toThrow();
+    expect(() => nativeCallback(value, value, 'other-app')).toThrow();
+  });
   beforeEach(() => {
     mocks.session = null;
     mocks.post.mockReset();

@@ -48,7 +48,7 @@ struct YouView: View {
                     SectionHeading(title: "Trust starts with the little things")
                     verificationRow("Phone verification", complete: store.dashboard?.verification.phoneVerified == true)
                     verificationRow("Profile verification", complete: store.dashboard?.verification.selfieStatus == "approved")
-                    Link(destination: URL(string: "https://intake.verami.app/dashboard/verification")!) { Label("Manage verification", systemImage: "arrow.up.right").font(.subheadline).frame(minHeight: 44) }
+                    Link(destination: AppEnvironment.current.webURL("dashboard/verification")) { Label("Manage verification", systemImage: "arrow.up.right").font(.subheadline).frame(minHeight: 44) }
                 }.padding(22).card()
                 Button(store.isPreview ? "Leave preview" : "Sign out") { confirmSignOut = true }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(Palette.secondary)
                 VStack(spacing: 9) { VeramiMark(size: 25); Text("Made with intention. Verami 1.0").font(.caption2) }.foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)

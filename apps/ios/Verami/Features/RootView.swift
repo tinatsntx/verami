@@ -8,6 +8,12 @@ struct RootView: View {
             if store.phase == .welcome { WelcomeView() } else { MemberShell() }
         }
         .environment(store).tint(Palette.interactive)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if AppEnvironment.current.isStaging {
+                Label("Verami Staging · test accounts only", systemImage: "wrench.and.screwdriver")
+                    .font(.caption).frame(maxWidth: .infinity).padding(8).background(Palette.softSurface)
+            }
+        }
         .preferredColorScheme(testColorScheme)
         .task { await store.restore() }
         .task(id: "\(scenePhase)-\(store.phase)-\(store.isPreview)") {

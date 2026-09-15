@@ -4,6 +4,50 @@ import UIKit
 
 @MainActor
 final class VeramiTests: XCTestCase {
+    private func environmentInfo(staging: Bool) -> [String: Any] {
+        ["VeramiEnvironment": staging ? "staging" : "production",
+         "VeramiAPIOrigin": staging ? "https://staging-api.example.com" : "https://api.verami.app",
+         "VeramiWebOrigin": staging ? "https://staging-web.example.com" : "https://intake.verami.app",
+         "CFBundleIdentifier": staging ? "app.verami.ios.staging" : "app.verami.ios"]
+    }
+    func testEnvironmentSeparatesServiceURLsAndAppIdentity() throws {
+        let staging = try AppEnvironment(info: environmentInfo(staging: true))
+        let production = try AppEnvironment(info: environmentInfo(staging: false))
+        XCTAssertNotEqual(staging.keychainService, production.keychainService)
+        XCTAssertEqual(production.keychainService, "app.verami.ios.session")
+        XCTAssertEqual(staging.webURL("dashboard/verification").absoluteString, "https://staging-web.example.com/dashboard/verification")
+        XCTAssertEqual(MemberPhotoCache.url("profile-photos/test.jpg", baseURL: staging.apiOrigin)?.host, "staging-api.example.com")
+        XCTAssertEqual(staging.callbackScheme, "verami-staging")
+    }
+    func testEnvironmentRejectsProductionMixingAndUnsafeOrigins() {
+        for origin in ["https://api.verami.app", "https://intake.verami.app", "http://staging.example.com", "https://user:secret@staging.example.com", "https://staging.example.com/path", "https://staging.example.com?token=secret", "https://unconfigured.invalid", "https://staging.example.com:443", "https://staging.example.com#fragment"] {
+            var info = environmentInfo(staging: true); info["VeramiAPIOrigin"] = origin
+            XCTAssertThrowsError(try AppEnvironment(info: info))
+        }
+        var mixed = environmentInfo(staging: true); mixed["CFBundleIdentifier"] = "app.verami.ios"
+        XCTAssertThrowsError(try AppEnvironment(info: mixed))
+        mixed = environmentInfo(staging: false); mixed["VeramiWebOrigin"] = "https://other.example.com"
+        XCTAssertThrowsError(try AppEnvironment(info: mixed))
+        XCTAssertThrowsError(try AppEnvironment(info: [:]))
+    }
+    func testStagingCallbackCannotAuthenticateProductionApp() throws {
+        let pkce = PKCE(verifier: "test", state: "state"), code = String(repeating: "a", count: 43)
+        let callback = URL(string: "verami-staging://auth/callback?state=state&code=\(code)")!
+        XCTAssertThrowsError(try pkce.code(from: callback))
+        XCTAssertEqual(try pkce.code(from: callback, callbackScheme: "verami-staging"), code)
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "verami://auth/callback?state=state&code=\(code)")!, callbackScheme: "verami-staging"))
+    }
+    func testEnvironmentKeychainsRemainIndependent() throws {
+        let prefix = "verami.tests.\(UUID().uuidString)."
+        let production = KeychainStore(service: prefix + (try AppEnvironment(info: environmentInfo(staging: false))).keychainService)
+        let staging = KeychainStore(service: prefix + (try AppEnvironment(info: environmentInfo(staging: true))).keychainService)
+        defer { try? production.clear(); try? staging.clear() }
+        try production.save(.init(accessToken: "production", refreshToken: "production-refresh", expiresAt: Date()))
+        XCTAssertNil(try staging.read())
+        try staging.save(.init(accessToken: "staging", refreshToken: "staging-refresh", expiresAt: Date()))
+        try staging.clear()
+        XCTAssertEqual(try production.read()?.accessToken, "production")
+    }
     func testFictionalPortraitsAreBundledAndNeverRemotePhotoURLs() {
         for connection in PreviewContent.connections {
             let path = connection.photos?.first

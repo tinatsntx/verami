@@ -1,0 +1,157 @@
+# Separate Blueprint. Never attach the production Verami environment group.
+# Review paid resources and supply staging-only OAuth credentials before applying.
+previews:
+  generation: off
+projects:
+  - name: Verami - Staging
+    environments:
+      - name: Staging
+        networking:
+          isolation: enabled
+        databases:
+          - name: verami-staging-postgres
+            databaseName: verami_staging
+            user: verami_staging
+            region: oregon
+            plan: 0.1c-256mb
+            postgresMajorVersion: '16'
+            diskSizeGB: 1
+            storageAutoscalingEnabled: false
+            ipAllowList: []
+        envVarGroups:
+          - name: verami-staging-auth
+            envVars:
+              - key: JWT_ACCESS_SECRET
+                generateValue: true
+          - name: verami-staging-backend
+            envVars:
+              - key: NODE_VERSION
+                value: '20'
+              - key: NODE_ENV
+                value: production
+              - key: EMAIL_JWT_SECRET
+                generateValue: true
+              - key: CONCIERGE_STATE_SECRET
+                generateValue: true
+              - key: NATIVE_AUTH_ENABLED
+                value: 'true'
+              - key: NATIVE_JOURNEY_ENABLED
+                value: 'true'
+              - key: NATIVE_MEMBER_SETTINGS_ENABLED
+                value: 'true'
+              - key: CREDENTIALS_ENABLED
+                value: '1'
+              # Enable only after staging APNs credentials and delivery checks.
+              - key: NATIVE_PUSH_ENABLED
+                value: 'false'
+              - key: APNS_BUNDLE_ID
+                value: app.verami.ios.staging
+              # Billing reconciliation needs dedicated PayPal sandbox configuration.
+              - key: PAYMENTS_PROVIDER
+                value: none
+              - key: SELFIE_STORAGE_PROVIDER
+                value: local
+              - key: TRUST_MODE_PHONE_VERIFICATION
+                value: disabled
+              - key: TRUST_MODE_SELFIE_REVIEW
+                value: manual_review_only
+              - key: TRUST_MODE_SELFIE_AGE_GATE
+                value: disabled
+              - key: TRUST_MODE_ID_AGE_CHECK
+                value: disabled
+              - key: TRUST_MODE_FACE_CHECK
+                value: disabled
+              - key: TRUST_MODE_CHEMISTRY
+                value: disabled
+              - key: TRUST_MODE_CREDENTIAL_CLAIMS
+                value: manual_review_only
+              - key: TRUST_MODE_LAUNCH_GATE
+                value: internal_eval_only
+        services:
+          - type: web
+            name: verami-staging-api
+            runtime: node
+            region: oregon
+            plan: 0.5c-512mb
+            branch: codex/verami-native-iphone
+            autoDeployTrigger: off
+            buildCommand: npm ci && npm run build --workspace apps/backend
+            # Existing startup atomically bootstraps only an empty DB, then migrates.
+            startCommand: npm run start --workspace apps/backend
+            healthCheckPath: /health
+            disk:
+              name: verami-staging-uploads
+              mountPath: /opt/render/project/src/apps/backend/uploads
+              sizeGB: 1
+            envVars: &backendEnvironment
+              - fromGroup: verami-staging-auth
+              - fromGroup: verami-staging-backend
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: verami-staging-postgres
+                  property: connectionString
+              - key: FRONTEND_ORIGIN
+                fromService:
+                  type: web
+                  name: verami-staging-web
+                  envVarKey: RENDER_EXTERNAL_URL
+          - type: web
+            name: verami-staging-web
+            runtime: node
+            region: oregon
+            plan: 0.5c-512mb
+            branch: codex/verami-native-iphone
+            autoDeployTrigger: off
+            buildCommand: npm ci && npm run build --workspace apps/web
+            startCommand: npm run start --workspace apps/web
+            healthCheckPath: /health
+            envVars:
+              - fromGroup: verami-staging-auth
+              - key: NODE_VERSION
+                value: '20'
+              - key: NODE_ENV
+                value: production
+              - key: AUTH_SECRET
+                generateValue: true
+              - key: AUTH_URL
+                fromService:
+                  type: web
+                  name: verami-staging-web
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: VITE_API_BASE_URL
+                fromService:
+                  type: web
+                  name: verami-staging-api
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: VITE_MEMBER_API_BASE_URL
+                fromService:
+                  type: web
+                  name: verami-staging-api
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: VITE_NATIVE_CALLBACK_SCHEME
+                value: verami-staging
+              - key: GOOGLE_CLIENT_ID
+                sync: false
+              - key: GOOGLE_CLIENT_SECRET
+                sync: false
+          - type: worker
+            name: verami-staging-worker
+            runtime: node
+            region: oregon
+            plan: 0.5c-512mb
+            branch: codex/verami-native-iphone
+            autoDeployTrigger: off
+            buildCommand: npm ci && npm run build --workspace apps/backend
+            startCommand: npm run start:worker --workspace apps/backend
+            envVars: *backendEnvironment
+          - type: cron
+            name: verami-staging-maintenance
+            runtime: node
+            region: oregon
+            plan: starter
+            branch: codex/verami-native-iphone
+            autoDeployTrigger: off
+            schedule: '10 * * * *'
+            buildCommand: npm ci && npm run build --workspace apps/backend
+            startCommand: CRON_ONCE=true CRON_TASK=all npm run start:cron --workspace apps/backend
+            envVars: *backendEnvironment

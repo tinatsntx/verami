@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>VeramiEnvironment</key><string>$(VERAMI_ENVIRONMENT)</string>
+<key>VeramiAPIOrigin</key><string>$(VERAMI_API_ORIGIN)</string>
+<key>VeramiWebOrigin</key><string>$(VERAMI_WEB_ORIGIN)</string>
   <key>APNSEnvironment</key><string>$(APNS_ENVIRONMENT)</string>
-<key>CFBundleDisplayName</key><string>Verami</string>
+<key>CFBundleDisplayName</key><string>$(INFOPLIST_KEY_CFBundleDisplayName)</string>
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
@@ -13,7 +16,7 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
-<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.verami.auth</string><key>CFBundleURLSchemes</key><array><string>verami</string></array></dict></array>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER).auth</string><key>CFBundleURLSchemes</key><array><string>$(VERAMI_CALLBACK_SCHEME)</string></array></dict></array>
 <key>NSPhotoLibraryUsageDescription</key><string>Choose the photos you want to share on your Verami profile.</string>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict></plist>

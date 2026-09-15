@@ -19,7 +19,7 @@ actor APIClient {
     private let keychain: KeychainStore
     private var sessionGeneration = 0
     private var refreshTask: Task<SessionCredentials, Error>?
-    init(baseURL: URL = URL(string: "https://api.verami.app")!, session: URLSession? = nil, keychain: KeychainStore = .init()) {
+    init(baseURL: URL = AppEnvironment.current.apiOrigin, session: URLSession? = nil, keychain: KeychainStore = .init()) {
         self.baseURL = baseURL
         self.keychain = keychain
         if let session { self.session = session } else {

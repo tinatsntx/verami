@@ -3,7 +3,7 @@ import Security
 
 struct KeychainStore: Sendable {
     let service: String
-    init(service: String = "app.verami.ios.session") { self.service = service }
+    init(service: String = AppEnvironment.current.keychainService) { self.service = service }
     private var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "member"] }
     func read() throws -> SessionCredentials? {
         var request = query

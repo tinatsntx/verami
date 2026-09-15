@@ -27,6 +27,15 @@ jobs:
           PY
       - name: Unit and UI tests
         run: apps/ios/scripts/test.sh
+      - name: Validate environment isolation
+        run: python3 apps/ios/scripts/test-environment.py
+      - name: Compile isolated staging app
+        run: >-
+          xcodebuild -project apps/ios/Verami.xcodeproj -scheme 'Verami Staging'
+          -configuration Staging -destination 'generic/platform=iOS'
+          -derivedDataPath apps/ios/.build-staging-device CODE_SIGNING_ALLOWED=NO
+          VERAMI_STAGING_API_ORIGIN=https://staging-api.example.com
+          VERAMI_STAGING_WEB_ORIGIN=https://staging-web.example.com build
       - name: Compile Release for iPhone
         run: >-
           xcodebuild -project apps/ios/Verami.xcodeproj -scheme Verami

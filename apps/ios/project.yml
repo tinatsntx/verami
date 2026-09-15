@@ -1,4 +1,9 @@
 name: Verami
+configs:
+  Debug: debug
+  Release: release
+  StagingDebug: debug
+  Staging: release
 options:
   bundleIdPrefix: app.verami
   deploymentTarget:
@@ -19,6 +24,14 @@ targets:
     type: application
     platform: iOS
     sources: [Verami]
+    configFiles:
+      StagingDebug: Config/Staging.xcconfig
+      Staging: Config/Staging.xcconfig
+    preBuildScripts:
+      - name: Validate environment isolation
+        script: /usr/bin/python3 "$SRCROOT/scripts/validate-environment.py"
+        inputFiles: ["$(SRCROOT)/scripts/validate-environment.py"]
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.verami.ios
@@ -27,9 +40,28 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Verami
         CODE_SIGN_ENTITLEMENTS: Verami/Resources/Verami.entitlements
         APNS_ENVIRONMENT: development
+        VERAMI_ENVIRONMENT: production
+        VERAMI_API_ORIGIN: https://api.verami.app
+        VERAMI_WEB_ORIGIN: https://intake.verami.app
+        VERAMI_CALLBACK_SCHEME: verami
       configs:
         Release:
           APNS_ENVIRONMENT: production
+        StagingDebug:
+          PRODUCT_BUNDLE_IDENTIFIER: app.verami.ios.staging
+          INFOPLIST_KEY_CFBundleDisplayName: Verami Staging
+          VERAMI_ENVIRONMENT: staging
+          VERAMI_CALLBACK_SCHEME: verami-staging
+          VERAMI_API_ORIGIN: $(VERAMI_STAGING_API_ORIGIN)
+          VERAMI_WEB_ORIGIN: $(VERAMI_STAGING_WEB_ORIGIN)
+        Staging:
+          PRODUCT_BUNDLE_IDENTIFIER: app.verami.ios.staging
+          INFOPLIST_KEY_CFBundleDisplayName: Verami Staging
+          APNS_ENVIRONMENT: production
+          VERAMI_ENVIRONMENT: staging
+          VERAMI_CALLBACK_SCHEME: verami-staging
+          VERAMI_API_ORIGIN: $(VERAMI_STAGING_API_ORIGIN)
+          VERAMI_WEB_ORIGIN: $(VERAMI_STAGING_WEB_ORIGIN)
 
   VeramiTests:
     type: bundle.unit-test
@@ -48,6 +80,18 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
+  Verami Staging:
+    build:
+      targets:
+        Verami: all
+    run:
+      config: StagingDebug
+    test:
+      config: StagingDebug
+      targets: [VeramiTests, VeramiUITests]
+      gatherCoverageData: true
+    archive:
+      config: Staging
   Verami:
     build:
       targets:

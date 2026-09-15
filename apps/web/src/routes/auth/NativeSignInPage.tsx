@@ -17,9 +17,15 @@ export function nativeSignInParameters(
     ? { challenge, state }
     : null;
 }
-export function nativeCallback(code: string, state: string) {
+export function nativeCallback(
+  code: string,
+  state: string,
+  scheme = import.meta.env.VITE_NATIVE_CALLBACK_SCHEME || 'verami',
+) {
   if (!opaque.test(code) || !opaque.test(state)) throw new Error('Invalid sign-in response');
-  return `verami://auth/callback?${new URLSearchParams({ code, state })}`;
+  if (scheme !== 'verami' && scheme !== 'verami-staging')
+    throw new Error('Invalid native build configuration');
+  return `${scheme}://auth/callback?${new URLSearchParams({ code, state })}`;
 }
 export function NativeSignInPage() {
   const { session, loading } = useAuthSession();

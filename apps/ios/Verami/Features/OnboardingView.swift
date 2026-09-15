@@ -184,6 +184,6 @@ struct VerificationLink: View {
     @State private var showBrowser = false
     var body: some View {
         Button { showBrowser = true } label: { Label("Complete verification", systemImage: "checkmark.shield").frame(minHeight: 48) }
-            .sheet(isPresented: $showBrowser) { MemberBrowser(url: URL(string: "https://intake.verami.app/dashboard/verification")!) }
+            .sheet(isPresented: $showBrowser) { MemberBrowser(url: AppEnvironment.current.webURL("dashboard/verification")) }
     }
 }

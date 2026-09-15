@@ -51,6 +51,7 @@
 		F35FE8B6F66992DFCDF56F94 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */; };
 		F5EDB7F1E5233026E8C0A38F /* MemberPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33574C7C47FB0C8EF9807766 /* MemberPreferences.swift */; };
 		FC8B0133267566BC6BDC8D90 /* DateJourneyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E551FC93636D8206B8930E22 /* DateJourneyView.swift */; };
+		FD5878F7C3713BA41FAB0174 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -89,6 +90,7 @@
 		393F435922DA076FFBADB326 /* MemberBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberBrowser.swift; sourceTree = "<group>"; };
 		3F402949E56F9A715DEE6DEA /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
 		4CA8630258921DBC1D74196C /* NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTests.swift; sourceTree = "<group>"; };
+		5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Staging.xcconfig; sourceTree = "<group>"; };
 		5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatePlanEditor.swift; sourceTree = "<group>"; };
 		675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiApp.swift; sourceTree = "<group>"; };
@@ -101,6 +103,7 @@
 		90EF6CBD825657032DDEBD77 /* DateReflection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateReflection.swift; sourceTree = "<group>"; };
 		96A7762D3D5BCA037EFC1109 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
 		989DE2417F42A2C2E5529EC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiTests.swift; sourceTree = "<group>"; };
 		A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionsView.swift; sourceTree = "<group>"; };
 		BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeraCardReview.swift; sourceTree = "<group>"; };
@@ -183,6 +186,7 @@
 		5C24D750FC7D80105ADD4C89 = {
 			isa = PBXGroup;
 			children = (
+				DE0A7CF7BCFA4BFF97087A19 /* Config */,
 				2C9DC5BD1E15C776C51E3876 /* Verami */,
 				F967CF515281E3C15796D615 /* VeramiTests */,
 				6AA5B0FE855C6BF24FADE4C8 /* VeramiUITests */,
@@ -212,6 +216,7 @@
 			isa = PBXGroup;
 			children = (
 				372EB28A16EDEFBF74408690 /* APIClient.swift */,
+				9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */,
 				E70CB3EFF6F8449232FC2A98 /* AppStore.swift */,
 				6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */,
 				BD85425CB498B039712BF170 /* DateJourney.swift */,
@@ -225,6 +230,14 @@
 				D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */,
 			);
 			path = Core;
+			sourceTree = "<group>";
+		};
+		DE0A7CF7BCFA4BFF97087A19 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		F967CF515281E3C15796D615 /* VeramiTests */ = {
@@ -275,6 +288,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = DDB17074FF8A1946D45BA1A7 /* Build configuration list for PBXNativeTarget "Verami" */;
 			buildPhases = (
+				3C160F015CC1E9AC07FF6641 /* Validate environment isolation */,
 				F125468A8468DB0DD1019073 /* Sources */,
 				000D525840C865FE8FEE60A2 /* Resources */,
 			);
@@ -364,6 +378,29 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3C160F015CC1E9AC07FF6641 /* Validate environment isolation */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/validate-environment.py",
+			);
+			name = "Validate environment isolation";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/python3 \"$SRCROOT/scripts/validate-environment.py\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		B323F56618B0476A1DD142D8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -390,6 +427,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D9C087420BF54C9FDF62BF9E /* APIClient.swift in Sources */,
+				FD5878F7C3713BA41FAB0174 /* AppEnvironment.swift in Sources */,
 				4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */,
 				8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */,
 				2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */,
@@ -460,8 +498,46 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "https://api.verami.app";
+				VERAMI_CALLBACK_SCHEME = verami;
+				VERAMI_ENVIRONMENT = production;
+				VERAMI_WEB_ORIGIN = "https://intake.verami.app";
 			};
 			name = Debug;
+		};
+		14E87E56B013F94A8A591B44 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = Staging;
+		};
+		2C115D7BBC85FBDB0013EAC5 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = StagingDebug;
 		};
 		3E7BC9A4FB1287EB40551A9F /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -584,6 +660,30 @@
 			};
 			name = Release;
 		};
+		4EF54DBCE22D049887BFFAC2 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */;
+			buildSettings = {
+				APNS_ENVIRONMENT = development;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Verami Staging";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios.staging;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "$(VERAMI_STAGING_API_ORIGIN)";
+				VERAMI_CALLBACK_SCHEME = "verami-staging";
+				VERAMI_ENVIRONMENT = staging;
+				VERAMI_WEB_ORIGIN = "$(VERAMI_STAGING_WEB_ORIGIN)";
+			};
+			name = StagingDebug;
+		};
 		61A79CE47CCB126DA973FB28 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -600,8 +700,36 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "https://api.verami.app";
+				VERAMI_CALLBACK_SCHEME = verami;
+				VERAMI_ENVIRONMENT = production;
+				VERAMI_WEB_ORIGIN = "https://intake.verami.app";
 			};
 			name = Release;
+		};
+		67090B539A6B485E883031E6 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */;
+			buildSettings = {
+				APNS_ENVIRONMENT = production;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Verami Staging";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios.staging;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "$(VERAMI_STAGING_API_ORIGIN)";
+				VERAMI_CALLBACK_SCHEME = "verami-staging";
+				VERAMI_ENVIRONMENT = staging;
+				VERAMI_WEB_ORIGIN = "$(VERAMI_STAGING_WEB_ORIGIN)";
+			};
+			name = Staging;
 		};
 		7AF7B820E0C56E26CA878C15 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -666,6 +794,110 @@
 			};
 			name = Release;
 		};
+		8169924F266951D8D95AC773 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = StagingDebug;
+		};
+		8EA903CC27BE004872026CED /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = Staging;
+		};
+		C591CCF7BBF062F9D4D85627 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = StagingDebug;
+		};
 		D9DFAED41E04030636DE7B42 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -683,6 +915,69 @@
 			};
 			name = Debug;
 		};
+		F8AA3E58D1C16323E2272EA2 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Staging;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -691,6 +986,8 @@
 			buildConfigurations = (
 				3E7BC9A4FB1287EB40551A9F /* Debug */,
 				44FA7B75EB92AE81F4F01F74 /* Release */,
+				14E87E56B013F94A8A591B44 /* Staging */,
+				2C115D7BBC85FBDB0013EAC5 /* StagingDebug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -700,6 +997,8 @@
 			buildConfigurations = (
 				436443203FC5E6992A5D27A5 /* Debug */,
 				7AF7B820E0C56E26CA878C15 /* Release */,
+				F8AA3E58D1C16323E2272EA2 /* Staging */,
+				C591CCF7BBF062F9D4D85627 /* StagingDebug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -709,6 +1008,8 @@
 			buildConfigurations = (
 				04D42944CA3AB234B0B128D9 /* Debug */,
 				61A79CE47CCB126DA973FB28 /* Release */,
+				67090B539A6B485E883031E6 /* Staging */,
+				4EF54DBCE22D049887BFFAC2 /* StagingDebug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -718,6 +1019,8 @@
 			buildConfigurations = (
 				D9DFAED41E04030636DE7B42 /* Debug */,
 				429B2CD3046D470EF30C5463 /* Release */,
+				8EA903CC27BE004872026CED /* Staging */,
+				8169924F266951D8D95AC773 /* StagingDebug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

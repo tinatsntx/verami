@@ -19,8 +19,8 @@ struct PKCE: Sendable {
         return base64URL(Data(bytes))
     }
     static func base64URL(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
-    func code(from url: URL) throws -> String {
-        guard url.scheme == "verami", url.host == "auth", url.path == "/callback", let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.unauthorized }
+    func code(from url: URL, callbackScheme: String = "verami") throws -> String {
+        guard url.scheme == callbackScheme, url.host == "auth", url.path == "/callback", let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.unauthorized }
         let items = components.queryItems ?? []
         guard items.filter({ $0.name == "state" }).count == 1, items.first(where: { $0.name == "state" })?.value == state,
               items.filter({ $0.name == "code" }).count == 1, let code = items.first(where: { $0.name == "code" })?.value,
@@ -34,10 +34,11 @@ final class WebAuthentication: NSObject, ASWebAuthenticationPresentationContextP
     private var session: ASWebAuthenticationSession?
     func authenticate() async throws -> (code: String, verifier: String) {
         let pkce = try PKCE()
-        var components = URLComponents(string: "https://intake.verami.app/native/sign-in")!
+        let environment = AppEnvironment.current
+        var components = URLComponents(url: environment.webURL("native/sign-in"), resolvingAgainstBaseURL: false)!
         components.queryItems = [.init(name: "challenge", value: pkce.challenge), .init(name: "state", value: pkce.state)]
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
-            let auth = ASWebAuthenticationSession(url: components.url!, callbackURLScheme: "verami") { url, error in
+            let auth = ASWebAuthenticationSession(url: components.url!, callbackURLScheme: environment.callbackScheme) { url, error in
                 if let error { continuation.resume(throwing: error) }
                 else if let url { continuation.resume(returning: url) }
                 else { continuation.resume(throwing: APIError.unauthorized) }
@@ -48,7 +49,7 @@ final class WebAuthentication: NSObject, ASWebAuthenticationPresentationContextP
             if !auth.start() { session = nil; continuation.resume(throwing: APIError.unavailable) }
         }
         defer { session = nil }
-        return (try pkce.code(from: callback), pkce.verifier)
+        return (try pkce.code(from: callback, callbackScheme: environment.callbackScheme), pkce.verifier)
     }
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()

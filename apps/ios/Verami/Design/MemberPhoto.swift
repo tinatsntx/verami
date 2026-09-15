@@ -11,10 +11,10 @@ import ImageIO
         let config = URLSessionConfiguration.ephemeral; config.urlCache = nil; config.httpCookieStorage = nil
         session = URLSession(configuration: config, delegate: SecureRedirectDelegate(), delegateQueue: nil)
     }
-    static func url(_ raw: String?) -> URL? {
+    static func url(_ raw: String?, baseURL: URL = AppEnvironment.current.apiOrigin) -> URL? {
         guard let raw else { return nil }
         let path = raw.hasPrefix("profile-photos/") ? "/uploads/" + raw : raw
-        guard let url = URL(string: path, relativeTo: URL(string: "https://api.verami.app")!)?.absoluteURL,
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
               url.scheme == "https", url.user == nil, url.password == nil else { return nil }
         return url
     }
