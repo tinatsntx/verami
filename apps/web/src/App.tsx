@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { SessionProvider } from "./hooks/useSession";
 import { AuthSessionProvider } from "./hooks/useAuthSession";
@@ -59,7 +59,6 @@ export function App() {
   return (
     <AuthSessionProvider>
       <SessionProvider>
-        <IntakeWizardProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/launch-gate" replace />} />
             <Route path="/launch-gate" element={<LaunchGatePage />} />
@@ -69,7 +68,11 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
-              <Route element={<RequireLaunchGate />}>
+              <Route element={
+                <RequireLaunchGate>
+                  <IntakeWizardProvider><Outlet /></IntakeWizardProvider>
+                </RequireLaunchGate>
+              }>
                 <Route element={<RequireIntakeComplete />}>
                   <Route path="/dashboard" element={<DashboardLayout />}>
                     <Route index element={<DashboardOverviewPage />} />
@@ -123,7 +126,6 @@ export function App() {
             <Route path="/admin/deletion" element={<AdminDeletionConsole />} />
             <Route path="*" element={<Navigate to="/intake/account" replace />} />
           </Routes>
-        </IntakeWizardProvider>
       </SessionProvider>
     </AuthSessionProvider>
   );
