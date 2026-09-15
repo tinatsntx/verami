@@ -71,6 +71,7 @@ type BuildMemberJourneyOptions = {
   completedStepIds?: MemberJourneyStepId[];
   attentionStepIds?: MemberJourneyStepId[];
   customSummaries?: Partial<Record<MemberJourneyStepId, string>>;
+  stepHrefs?: Partial<Record<MemberJourneyStepId, string>>;
 };
 
 const STEP_DEFINITIONS: MemberJourneyDefinition[] = [
@@ -132,6 +133,7 @@ function createJourneyModel({
   completedStepIds = [],
   attentionStepIds = [],
   customSummaries = {},
+  stepHrefs = {},
 }: BuildMemberJourneyOptions): MemberJourneyModel {
   const completed = new Set<MemberJourneyStepId>(completedStepIds);
   const attention = new Set<MemberJourneyStepId>(attentionStepIds);
@@ -142,6 +144,7 @@ function createJourneyModel({
     nextAction,
     steps: STEP_DEFINITIONS.map((step) => ({
       ...step,
+      href: stepHrefs[step.id] ?? step.href,
       status: completed.has(step.id) ? "complete" : attention.has(step.id) ? "attention" : "upcoming",
       isCurrent: step.id === currentStepId,
       summary: customSummaries[step.id] ?? DEFAULT_STEP_SUMMARIES[step.id],

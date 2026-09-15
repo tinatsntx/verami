@@ -40,12 +40,14 @@ export function IntakeLayout() {
     summary:
       "Join, build your profile, verify trust basics, use guided follow-up, review curated matches, and keep safety tools visible at every step.",
     currentStepId: resolvedMemberStep,
-    completedStepIds: resolvedMemberStep === "verify" ? ["join"] : ["join", "verify"],
+    // Visiting a profile page does not establish that trust checks have passed.
+    completedStepIds: ["join"],
     attentionStepIds: [resolvedMemberStep],
+    stepHrefs: { [resolvedMemberStep]: "#intake-form" },
     nextAction: {
-      label: "Return to dashboard",
-      detail: "You can pause this flow and come back later without losing progress.",
-      href: "/dashboard",
+      label: "Continue filling out your profile",
+      detail: "Return to the form above, complete the current step, then use its continue button. You can also pause and come back later.",
+      href: "#intake-form",
     },
     customSummaries: {
       verify: "Contact and selfie checks reduce trust blockers before messaging opens.",
@@ -135,7 +137,7 @@ export function IntakeLayout() {
           </div>
         )}
         <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} />
-        <main className="verami-form rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_32px_rgba(30,27,75,0.04)] sm:p-8">
+        <main id="intake-form" tabIndex={-1} aria-label="Current profile step" className="verami-form scroll-mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_32px_rgba(30,27,75,0.04)] sm:p-8">
           <Outlet />
         </main>
         <details className="mt-5 rounded-2xl border border-slate-200 bg-white/60 p-4">
