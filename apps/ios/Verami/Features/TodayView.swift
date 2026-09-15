@@ -16,13 +16,13 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
-                    VeramiWordmark(size: 30)
+                    VeramiWordmark(size: 30).accessibilityIdentifier("todayWordmark")
                     Spacer()
                     Button { store.tab = .you } label: { Avatar(name: store.firstName, size: 42) }.accessibilityLabel("Your profile")
                 }.padding(.top, 10)
                 VStack(alignment: .leading, spacing: 8) {
                     Eyebrow(text: Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    Text("A little possibility,\n\(store.firstName).").font(.system(size: headingSize, weight: .bold)).tracking(-0.8).fixedSize(horizontal: false, vertical: true)
+                    Text(store.needsSetup ? "A good place\nto begin." : "A little possibility,\n\(store.firstName).").font(.system(size: headingSize, weight: .bold)).tracking(-0.8).fixedSize(horizontal: false, vertical: true)
                     Text(connection == nil ? "There’s no need to rush a good connection." : "Make time for the person, one conversation at a time.").font(.subheadline).foregroundStyle(Palette.secondary)
                 }
                 if let error = store.error { ErrorNotice(message: error) { Task { await store.refresh() } } }
@@ -119,7 +119,7 @@ struct SetupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsIntro(icon: "person.crop.circle.badge.plus", title: "Let’s start with you.", detail: "Your preferences, a few photos, and verification. We’ll save your place as you go.")
-            NavigationLink { OnboardingView() } label: { Label("Continue your profile", systemImage: "arrow.right") }.buttonStyle(VeramiActionStyle())
+            NavigationLink { OnboardingView() } label: { Label("Continue your profile", systemImage: "arrow.right") }.buttonStyle(VeramiActionStyle()).accessibilityIdentifier("continueProfile")
         }.padding(22).card()
     }
 }

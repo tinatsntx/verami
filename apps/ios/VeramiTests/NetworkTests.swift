@@ -25,6 +25,88 @@ private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
 }
 @MainActor
 final class NetworkTests: XCTestCase {
+    private static let newMemberConfiguration = Data(#"{"user":{"id":"new-member","email":"new@example.invalid","intakeComplete":false},"journeyEnabled":true,"eventsEnabled":false,"pushEnabled":false,"rcfaEnabled":true}"#.utf8)
+    private static func dashboardFixture(status: String = "not_started") -> Data {
+        Data("""
+        {"user":{"id":"new-member","name":"New","email":"new@example.invalid"},"counts":{"unreadMessages":0,"newMatches":0},"intake":{"status":"\(status)"},"profileReadinessPercent":0,"verification":{"phoneVerified":false,"selfieStatus":"none"},"membership":{"status":"inactive","tier":"FREE_CORE"},"messages":{"matches":[]}}
+        """.utf8)
+    }
+    func testNewMemberWithoutProfileKeepsDashboardAndCanResumeOnboarding() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "new-member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let config = Self.newMemberConfiguration, dashboard = Self.dashboardFixture()
+        NetworkFixture.shared.reset { request in
+            switch request.url!.path {
+            case "/v1/mobile/config": return (200, config, 0)
+            case "/v1/me/dashboard": return (200, dashboard, 0)
+            case "/v1/me/profile": return (404, Data(#"{"error":{"code":"PROFILE_NOT_FOUND","message":"profile_not_found","requestId":null}}"#.utf8), 0)
+            default: return (500, Data(), 0)
+            }
+        }
+        let store = AppStore(api: client(keychain))
+        for _ in 0..<2 {
+            await store.refresh()
+            XCTAssertNil(store.error)
+            XCTAssertEqual(store.dashboard?.user.id, "new-member")
+            XCTAssertTrue(store.needsSetup)
+            XCTAssertNil(store.profile)
+            XCTAssertFalse(store.loading)
+        }
+    }
+    func testMissingProfileDoesNotHideFailuresOrUndoCompletedOnboarding() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let config = Self.newMemberConfiguration
+        for (intake, status, code) in [("not_started", 503, "UNAVAILABLE"), ("not_started", 404, "NOT_FOUND"), ("submitted", 404, "PROFILE_NOT_FOUND")] {
+            let dashboard = Self.dashboardFixture(status: intake)
+            NetworkFixture.shared.reset { request in
+                switch request.url!.path {
+                case "/v1/mobile/config": return (200, config, 0)
+                case "/v1/me/dashboard": return (200, dashboard, 0)
+                default: return (status, Data("{\"error\":{\"code\":\"\(code)\",\"message\":\"Try again.\"}}".utf8), 0)
+                }
+            }
+            let store = AppStore(api: client(keychain))
+            await store.refresh()
+            XCTAssertNotNil(store.error)
+            XCTAssertEqual(store.dashboard?.intake.status, intake)
+            XCTAssertEqual(store.needsSetup, intake != "submitted")
+            XCTAssertFalse(store.loading)
+        }
+    }
+    func testProfileAppearsAfterOnboardingWithoutSigningInAgain() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let config = Self.newMemberConfiguration, draftDashboard = Self.dashboardFixture(status: "in_progress")
+        NetworkFixture.shared.reset { request in
+            switch request.url!.path {
+            case "/v1/mobile/config": return (200, config, 0)
+            case "/v1/me/dashboard": return (200, draftDashboard, 0)
+            default: return (404, Data(#"{"error":{"code":"PROFILE_NOT_FOUND","message":"profile_not_found"}}"#.utf8), 0)
+            }
+        }
+        let store = AppStore(api: client(keychain))
+        await store.refresh()
+        XCTAssertTrue(store.needsSetup)
+        XCTAssertNil(store.error)
+        let submittedDashboard = Self.dashboardFixture(status: "submitted")
+        NetworkFixture.shared.reset { request in
+            if request.url!.path == "/v1/me/dashboard" { return (200, submittedDashboard, 0) }
+            return (200, Data(#"{"profile":{"displayName":"New Member","photos":[]}}"#.utf8), 0)
+        }
+        await store.refresh()
+        XCTAssertFalse(store.needsSetup)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.profile?.displayName, "New Member")
+        XCTAssertEqual(store.dashboard?.intake.status, "submitted")
+    }
+    func testMissingProfileIsRecognizedByStatusAndCodeNotMessage() {
+        let missing = Data(#"{"error":{"code":"PROFILE_NOT_FOUND","message":"profile_not_found"}}"#.utf8)
+        XCTAssertEqual(APIClient.responseError(status: 404, data: missing), .profileNotFound)
+        XCTAssertNotEqual(APIClient.responseError(status: 500, data: missing), .profileNotFound)
+        XCTAssertNotEqual(APIClient.responseError(status: 404, data: Data(#"{"error":{"code":"NOT_FOUND","message":"profile_not_found"}}"#.utf8)), .profileNotFound)
+        XCTAssertFalse(APIError.profileNotFound.localizedDescription.contains("profile_not_found"))
+    }
     private func client(_ keychain: KeychainStore = .init(service: "verami.tests.network")) -> APIClient {
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [MockURLProtocol.self]
         return APIClient(session: URLSession(configuration: config), keychain: keychain)

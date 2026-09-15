@@ -41,7 +41,13 @@ final class AppStore {
     init(api: APIClient = APIClient()) { self.api = api }
 
     func restore() async {
-        if ProcessInfo.processInfo.arguments.contains("--preview") { startPreview(); return }
+        if ProcessInfo.processInfo.arguments.contains("--preview") {
+            startPreview()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--preview-onboarding") { profile = nil; dashboard = nil; connectionItems = []; needsSetup = true }
+            #endif
+            return
+        }
         do {
             guard try keychain.read() != nil else { return }
             phase = .member
@@ -77,11 +83,20 @@ final class AppStore {
                 guard generation == requestGeneration else { return }
                 configuration = config; needsSetup = !config.user.intakeComplete
             }
-            async let summary: Dashboard = api.request("/v1/me/dashboard")
-            async let member: ProfileEnvelope = api.request("/v1/me/profile")
-            let (nextDashboard, nextProfile) = try await (summary, member)
+            let nextDashboard: Dashboard = try await api.request("/v1/me/dashboard")
             guard generation == requestGeneration else { return }
-            dashboard = nextDashboard; profile = nextProfile.profile; needsSetup = nextDashboard.intake.status != "submitted"
+            dashboard = nextDashboard; needsSetup = nextDashboard.intake.status != "submitted"
+            // New members can have a valid account and saved intake before a
+            // profile exists. Keep their dashboard and treat only that specific
+            // response as an expected onboarding state; real failures still surface.
+            do {
+                let nextProfile: ProfileEnvelope = try await api.request("/v1/me/profile")
+                guard generation == requestGeneration else { return }
+                profile = nextProfile.profile
+            } catch APIError.profileNotFound where needsSetup {
+                guard generation == requestGeneration else { return }
+                profile = nil
+            }
         } catch {
             guard generation == requestGeneration else { return }
             if case APIError.unauthorized = error {

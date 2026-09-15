@@ -35,6 +35,24 @@ final class VeramiUITests: XCTestCase {
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
+    func testNewMemberHomeOpensOnboardingWithoutAProfile() {
+        let app = launchPreview(["--preview-onboarding"])
+        XCTAssertTrue(app.staticTexts["A good place\nto begin."].exists)
+        XCTAssertFalse(app.staticTexts["profile_not_found"].exists)
+        let banner = notice("stagingBanner", in: app)
+        if banner.exists {
+            let wordmark = notice("todayWordmark", in: app)
+            XCTAssertTrue(wordmark.exists)
+            XCTAssertGreaterThanOrEqual(wordmark.frame.minY, banner.frame.maxY)
+        }
+        capture("New member home")
+        let continueProfile = app.buttons["continueProfile"]
+        reveal(continueProfile, in: app); continueProfile.tap()
+        XCTAssertTrue(app.staticTexts["A good place to begin"].waitForExistence(timeout: 5))
+        let consent = app.switches["I consent to phone verification messages"].firstMatch
+        XCTAssertEqual(consent.value as? String, "0")
+        capture("New member onboarding")
+    }
     func testTodayOpensReplyAndProfileWithoutSending() {
         let app = launchPreview()
         reveal(app.buttons["todayPrimaryAction"], in: app)

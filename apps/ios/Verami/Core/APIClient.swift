@@ -1,13 +1,14 @@
 import Foundation
 
 enum APIError: LocalizedError, Equatable {
-    case unauthorized, invalidResponse, insecureURL, unavailable, server(Int, String)
+    case unauthorized, invalidResponse, insecureURL, unavailable, profileNotFound, server(Int, String)
     var errorDescription: String? {
         switch self {
         case .unauthorized: "Your session has ended. Please sign in again."
         case .invalidResponse: "We couldn’t read the response. Please try again."
         case .insecureURL: "A secure connection is required."
         case .unavailable: "We couldn’t connect to Verami. Please try again."
+        case .profileNotFound: "We couldn’t load your profile. Please try again."
         case .server(_, let message): message
         }
     }
@@ -64,6 +65,8 @@ actor APIClient {
     static func responseError(status: Int, data: Data) -> APIError {
         // Only present explicit public messages. Never expose server internals or response bodies.
         let envelope = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let details = envelope?["error"] as? [String: Any]
+        if status == 404, (details?["code"] as? String)?.uppercased() == "PROFILE_NOT_FOUND" { return .profileNotFound }
         let message = envelope?["userMessage"] as? String ?? (envelope?["error"] as? [String: Any])?["message"] as? String
         return .server(status, message ?? (status == 429 ? "Please pause a moment before trying again." : status == 403 ? "This feature isn’t available for your account yet." : "Something went wrong. Please try again."))
     }
