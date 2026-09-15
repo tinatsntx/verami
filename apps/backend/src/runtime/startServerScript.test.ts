@@ -248,6 +248,10 @@ describe('empty database baseline', () => {
     expect(baselineSql).toContain('set_account_deletion_updated_at()');
     expect(baselineSql).toContain('trg_account_deletion_requests_updated_at');
     expect(baselineSql).toContain('trg_account_data_export_jobs_updated_at');
+    expect(baselineSql).toContain('CREATE TABLE IF NOT EXISTS "user_match_metrics"');
+    expect(baselineSql).toContain('CREATE TABLE IF NOT EXISTS "match_system_kpi_daily"');
+    expect(baselineSql).toContain('ADD COLUMN IF NOT EXISTS "date_stake_authorizations"');
+    expect(baselineSql).toContain('ADD COLUMN IF NOT EXISTS "no_show_or_failed_dates"');
   });
 
   it('keeps the migration-only artifact allowlist synchronized with raw migration SQL', () => {
