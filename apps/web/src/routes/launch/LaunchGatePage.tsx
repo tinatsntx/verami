@@ -116,6 +116,7 @@ export function LaunchGatePage() {
   const [zipInput, setZipInput] = useState("");
   const [zipError, setZipError] = useState<string | null>(null);
   const [isZipChecking, setIsZipChecking] = useState(false);
+  const [isContinuing, setIsContinuing] = useState(false);
   const [lastDecision, setLastDecision] = useState<LaunchStatusDecision | null>(null);
 
   const callbackUrl = useMemo(() => {
@@ -345,13 +346,19 @@ export function LaunchGatePage() {
   }, [runCheck, zipFromQuery]);
 
   const handleContinue = useCallback(async () => {
-    if (sessionUserId) {
-      const destination = await resolveContinueTarget(callbackUrlWithLocation);
-      navigate(destination, { replace: true });
-      return;
+    if (isContinuing) return;
+    setIsContinuing(true);
+    try {
+      if (sessionUserId) {
+        const destination = await resolveContinueTarget(callbackUrlWithLocation);
+        navigate(destination, { replace: true });
+        return;
+      }
+      navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrlWithLocation)}`, { replace: true });
+    } finally {
+      setIsContinuing(false);
     }
-    navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrlWithLocation)}`, { replace: true });
-  }, [callbackUrlWithLocation, navigate, resolveContinueTarget, sessionUserId]);
+  }, [callbackUrlWithLocation, isContinuing, navigate, resolveContinueTarget, sessionUserId]);
 
   const handleZipCheck = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -460,8 +467,10 @@ export function LaunchGatePage() {
               type="button"
               className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
               onClick={handleContinue}
+              disabled={isContinuing}
+              aria-busy={isContinuing}
             >
-              {sessionUserId ? launchCopy.launchGate.eligible.primaryCta : "Create account & start intake"}
+              {isContinuing ? "Opening your account…" : sessionUserId ? launchCopy.launchGate.eligible.primaryCta : "Create account & start intake"}
             </button>
             {!sessionUserId && (
               <button

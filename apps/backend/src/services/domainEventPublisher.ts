@@ -257,17 +257,33 @@ export function startDomainEventPublisher(): { stop: () => void } {
     1000,
     300_000,
   );
+  const lockDb = createPublisherLockClient();
   let inFlight = false;
+  let stopped = false;
+
+  const disconnectLock = async () => {
+    try {
+      await lockDb.$disconnect();
+    } catch (error) {
+      console.error('[domain-events] publisher lock disconnect failed', error);
+    }
+  };
 
   const tick = async () => {
-    if (inFlight) return;
+    if (inFlight || stopped) return;
     inFlight = true;
     try {
-      await publishBatch();
+      // Reuse one dedicated client across ticks. Constructing Prisma engines
+      // every few seconds can grow native memory even after disconnecting them.
+      await publishBatch({ lockDb });
     } catch (error) {
       console.error('[domain-events] publisher tick failed', error);
+      // Drop the session after failures, including an unsuccessful unlock.
+      // The same client reconnects on the next tick without allocating a new engine.
+      await disconnectLock();
     } finally {
       inFlight = false;
+      if (stopped) await disconnectLock();
     }
   };
 
@@ -275,6 +291,12 @@ export function startDomainEventPublisher(): { stop: () => void } {
   const timer = setInterval(tick, intervalMs);
 
   return {
-    stop: () => clearInterval(timer),
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(timer);
+      // An active batch must retain its lock until publishing has finished.
+      if (!inFlight) void disconnectLock();
+    },
   };
 }
