@@ -32,13 +32,11 @@ function run(command, args) {
 }
 
 function startServer() {
-  const nodeProcess = spawnSync(process.execPath, ['dist/server.js'], {
-    cwd: projectRoot,
-    stdio: 'inherit',
-    env: process.env,
-  });
-
-  process.exit(nodeProcess.status ?? 1);
+  // Migrations have finished and their database client is disconnected. Run the
+  // server in this process instead of retaining an idle Node supervisor beside
+  // it; this also delivers container shutdown signals directly to the server.
+  process.chdir(projectRoot);
+  require(path.join(projectRoot, 'dist/server.js'));
 }
 
 function normalizeFailureCode(status) {

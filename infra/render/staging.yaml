@@ -77,7 +77,7 @@ projects:
             autoDeployTrigger: off
             buildCommand: npm ci --include=dev && npm run build --workspace apps/backend
             # Existing startup atomically bootstraps only an empty DB, then migrates.
-            startCommand: npm run start --workspace apps/backend
+            startCommand: node apps/backend/scripts/start-server.cjs
             healthCheckPath: /health
             disk:
               name: verami-staging-uploads
