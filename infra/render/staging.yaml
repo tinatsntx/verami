@@ -75,7 +75,7 @@ projects:
             plan: 0.5c-512mb
             branch: codex/verami-native-iphone
             autoDeployTrigger: off
-            buildCommand: npm ci && npm run build --workspace apps/backend
+            buildCommand: npm ci --include=dev && npm run build --workspace apps/backend
             # Existing startup atomically bootstraps only an empty DB, then migrates.
             startCommand: npm run start --workspace apps/backend
             healthCheckPath: /health
@@ -102,7 +102,7 @@ projects:
             plan: 0.5c-512mb
             branch: codex/verami-native-iphone
             autoDeployTrigger: off
-            buildCommand: npm ci && npm run build --workspace apps/web
+            buildCommand: npm ci --include=dev && npm run build --workspace apps/web
             startCommand: npm run start --workspace apps/web
             healthCheckPath: /health
             envVars:
@@ -141,7 +141,7 @@ projects:
             plan: 0.5c-512mb
             branch: codex/verami-native-iphone
             autoDeployTrigger: off
-            buildCommand: npm ci && npm run build --workspace apps/backend
+            buildCommand: npm ci --include=dev && npm run build --workspace apps/backend
             startCommand: npm run start:worker --workspace apps/backend
             envVars: *backendEnvironment
           - type: cron
@@ -152,6 +152,6 @@ projects:
             branch: codex/verami-native-iphone
             autoDeployTrigger: off
             schedule: '10 * * * *'
-            buildCommand: npm ci && npm run build --workspace apps/backend
+            buildCommand: npm ci --include=dev && npm run build --workspace apps/backend
             startCommand: CRON_ONCE=true CRON_TASK=all npm run start:cron --workspace apps/backend
             envVars: *backendEnvironment
