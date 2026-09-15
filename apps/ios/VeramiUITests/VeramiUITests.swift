@@ -9,10 +9,12 @@ final class VeramiUITests: XCTestCase {
     }
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
-            if element.exists && element.isHittable { return }
             let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY + 12 : app.frame.minY + 80
             var bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 12 : app.frame.maxY - 40
             if app.keyboards.firstMatch.exists { bottom = min(bottom, app.keyboards.firstMatch.frame.minY - 12) }
+            // SwiftUI can report an offscreen row as hittable beneath navigation
+            // chrome. Keep the tap target inside the visible content area.
+            if element.exists && element.isHittable && element.frame.midY >= top && element.frame.midY <= bottom { return }
             let height = max(80, bottom - top)
             let upward = !element.exists || element.frame.midY > bottom
             let startY = top + height * (upward ? 0.82 : 0.18)
