@@ -1,10 +1,10 @@
 import { publishMobileDomainEvent } from './mobileEvents';
-import type { DomainEvent, PrismaClient } from "../prismaClient";
+import { PrismaClient, type DomainEvent } from '../prismaClient';
 
-import { prisma } from "../db/prisma";
-import { projectMatchMetricsEvent } from "./matchMetricsProjector";
+import { prisma } from '../db/prisma';
+import { projectMatchMetricsEvent } from './matchMetricsProjector';
 
-const LOCK_KEY = BigInt("7429180351");
+const LOCK_KEY = BigInt('7429180351');
 const DEFAULT_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 50;
 const DEFAULT_MAX_ATTEMPTS = 5;
@@ -14,6 +14,7 @@ type PublishEventFn = (event: DomainEvent) => Promise<void>;
 
 type PublishBatchOptions = {
   db?: PrismaClient;
+  lockDb?: PrismaClient;
   publish?: PublishEventFn;
   now?: Date;
   batchSize?: number;
@@ -31,7 +32,12 @@ type PublishBatchResult = {
   skippedCount: number;
 };
 
-function parseNumberEnv(name: string, fallback: number, min = 1, max = Number.MAX_SAFE_INTEGER): number {
+function parseNumberEnv(
+  name: string,
+  fallback: number,
+  min = 1,
+  max = Number.MAX_SAFE_INTEGER,
+): number {
   const raw = Number(process.env[name]);
   if (!Number.isFinite(raw)) {
     return fallback;
@@ -46,7 +52,10 @@ function backoffMs(attempts: number): number {
   return Math.min(delay, 60_000);
 }
 
-function eligibleForRetry(event: Pick<DomainEvent, "attempts" | "lastAttemptAt">, now: Date): boolean {
+function eligibleForRetry(
+  event: Pick<DomainEvent, 'attempts' | 'lastAttemptAt'>,
+  now: Date,
+): boolean {
   if (!event.lastAttemptAt) return true;
   const elapsed = now.getTime() - event.lastAttemptAt.getTime();
   return elapsed >= backoffMs(event.attempts);
@@ -71,12 +80,21 @@ async function releaseLock(db: PrismaClient): Promise<void> {
   await db.$queryRaw`SELECT pg_advisory_unlock(${LOCK_KEY})`;
 }
 
+export function createPublisherLockClient(databaseURL = process.env.DATABASE_URL): PrismaClient {
+  if (!databaseURL) throw new Error('DATABASE_URL is required for the event publisher lock');
+  const url = new URL(databaseURL);
+  // Session advisory locks must be released on the same physical connection.
+  // Keep this client separate from concurrent publishing and other worker queries.
+  url.searchParams.set('connection_limit', '1');
+  return new PrismaClient({ datasources: { db: { url: url.toString() } } });
+}
+
 async function defaultPublish(event: DomainEvent): Promise<void> {
   await projectMatchMetricsEvent(event, { db: prisma });
   await publishMobileDomainEvent(event);
   console.info(
     JSON.stringify({
-      event: "domain_event.published",
+      event: 'domain_event.published',
       id: event.id,
       type: event.type,
       aggregateType: event.aggregateType,
@@ -86,11 +104,43 @@ async function defaultPublish(event: DomainEvent): Promise<void> {
 }
 
 export async function publishBatch(options: PublishBatchOptions = {}): Promise<PublishBatchResult> {
+  if (options.useAdvisoryLock !== false) {
+    if (options.db && !options.lockDb) {
+      throw new Error('An injected publisher database requires its own dedicated lockDb');
+    }
+    const lockDb = options.lockDb ?? createPublisherLockClient();
+    let locked = false;
+    try {
+      locked = await tryAcquireLock(lockDb);
+      if (!locked) {
+        console.info(JSON.stringify({ event: 'domain_events.publisher.lock_skipped' }));
+        return {
+          locked: false,
+          unpublishedCount: 0,
+          fetchedCount: 0,
+          processedCount: 0,
+          publishedCount: 0,
+          failedCount: 0,
+          skippedCount: 0,
+        };
+      }
+      return await publishBatch({ ...options, useAdvisoryLock: false });
+    } finally {
+      try {
+        if (locked) await releaseLock(lockDb);
+      } finally {
+        // Closing an owned session also releases its locks if publishing or unlock fails.
+        if (!options.lockDb) await lockDb.$disconnect();
+      }
+    }
+  }
   const db = options.db ?? prisma;
   const publish = options.publish ?? defaultPublish;
   const now = options.now ?? new Date();
-  const batchSize = options.batchSize ?? parseNumberEnv("EVENTS_PUBLISHER_BATCH_SIZE", DEFAULT_BATCH_SIZE, 1, 500);
-  const maxAttempts = options.maxAttempts ?? parseNumberEnv("MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, 1, 20);
+  const batchSize =
+    options.batchSize ?? parseNumberEnv('EVENTS_PUBLISHER_BATCH_SIZE', DEFAULT_BATCH_SIZE, 1, 500);
+  const maxAttempts =
+    options.maxAttempts ?? parseNumberEnv('MAX_ATTEMPTS', DEFAULT_MAX_ATTEMPTS, 1, 20);
 
   const result: PublishBatchResult = {
     locked: true,
@@ -102,119 +152,111 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
     skippedCount: 0,
   };
 
-  if (options.useAdvisoryLock !== false) {
-    const locked = await tryAcquireLock(db);
-    if (!locked) {
-      result.locked = false;
-      console.info(JSON.stringify({ event: "domain_events.publisher.lock_skipped" }));
-      return result;
-    }
-  }
-
-  try {
-    result.unpublishedCount = await db.domainEvent.count({ where: { publishedAt: null } });
-    if (result.unpublishedCount === 0) {
-      return result;
-    }
-
-    const candidates = await db.domainEvent.findMany({
-      where: {
-        publishedAt: null,
-        attempts: { lt: maxAttempts },
-      },
-      orderBy: { createdAt: "asc" },
-      take: batchSize * 3,
-    });
-
-    const eligible = candidates.filter((event) => eligibleForRetry(event, now)).slice(0, batchSize);
-    result.fetchedCount = eligible.length;
-    if (eligible.length === 0) {
-      result.skippedCount = candidates.length;
-      return result;
-    }
-
-    const ids = eligible.map((event) => event.id);
-    await db.domainEvent.updateMany({
-      where: { id: { in: ids } },
-      data: {
-        attempts: { increment: 1 },
-        lastAttemptAt: now,
-      },
-    });
-
-    const outcomes = await Promise.allSettled(
-      eligible.map(async (event) => {
-        try {
-          await publish(event);
-          await db.domainEvent.update({
-            where: { id: event.id },
-            data: { publishedAt: now, lastError: null },
-          });
-          return true;
-        } catch (error) {
-          const errorMessage = formatError(error);
-          await db.domainEvent.update({
-            where: { id: event.id },
-            data: { lastError: errorMessage },
-          });
-          console.warn(
-            JSON.stringify({
-              event: "domain_events.publisher.failed",
-              id: event.id,
-              type: event.type,
-              aggregateType: event.aggregateType,
-              aggregateId: event.aggregateId,
-              attempts: event.attempts + 1,
-              error: errorMessage,
-            }),
-          );
-          throw error;
-        }
-      }),
-    );
-
-    for (const outcome of outcomes) {
-      result.processedCount += 1;
-      if (outcome.status === "fulfilled") {
-        result.publishedCount += 1;
-      } else {
-        result.failedCount += 1;
-      }
-    }
-
-    console.info(
-      JSON.stringify({
-        event: "domain_events.publisher.batch",
-        unpublishedCount: result.unpublishedCount,
-        fetchedCount: result.fetchedCount,
-        processedCount: result.processedCount,
-        publishedCount: result.publishedCount,
-        failedCount: result.failedCount,
-        skippedCount: result.skippedCount,
-      }),
-    );
-
+  result.unpublishedCount = await db.domainEvent.count({ where: { publishedAt: null } });
+  if (result.unpublishedCount === 0) {
     return result;
-  } finally {
-    if (options.useAdvisoryLock !== false) {
-      await releaseLock(db);
+  }
+
+  const candidates = await db.domainEvent.findMany({
+    where: {
+      publishedAt: null,
+      attempts: { lt: maxAttempts },
+    },
+    orderBy: { createdAt: 'asc' },
+    take: batchSize * 3,
+  });
+
+  const eligible = candidates.filter((event) => eligibleForRetry(event, now)).slice(0, batchSize);
+  result.fetchedCount = eligible.length;
+  if (eligible.length === 0) {
+    result.skippedCount = candidates.length;
+    return result;
+  }
+
+  const ids = eligible.map((event) => event.id);
+  await db.domainEvent.updateMany({
+    where: { id: { in: ids } },
+    data: {
+      attempts: { increment: 1 },
+      lastAttemptAt: now,
+    },
+  });
+
+  const outcomes = await Promise.allSettled(
+    eligible.map(async (event) => {
+      try {
+        await publish(event);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { publishedAt: now, lastError: null },
+        });
+        return true;
+      } catch (error) {
+        const errorMessage = formatError(error);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { lastError: errorMessage },
+        });
+        console.warn(
+          JSON.stringify({
+            event: 'domain_events.publisher.failed',
+            id: event.id,
+            type: event.type,
+            aggregateType: event.aggregateType,
+            aggregateId: event.aggregateId,
+            attempts: event.attempts + 1,
+            error: errorMessage,
+          }),
+        );
+        throw error;
+      }
+    }),
+  );
+
+  for (const outcome of outcomes) {
+    result.processedCount += 1;
+    if (outcome.status === 'fulfilled') {
+      result.publishedCount += 1;
+    } else {
+      result.failedCount += 1;
     }
   }
+
+  console.info(
+    JSON.stringify({
+      event: 'domain_events.publisher.batch',
+      unpublishedCount: result.unpublishedCount,
+      fetchedCount: result.fetchedCount,
+      processedCount: result.processedCount,
+      publishedCount: result.publishedCount,
+      failedCount: result.failedCount,
+      skippedCount: result.skippedCount,
+    }),
+  );
+
+  return result;
 }
 
-export function domainEventPublisherEnabled(envValue = process.env.EVENTS_PUBLISHER_ENABLED): boolean {
-  return envValue !== "0";
+export function domainEventPublisherEnabled(
+  envValue = process.env.EVENTS_PUBLISHER_ENABLED,
+): boolean {
+  return envValue !== '0';
 }
 
 export function startDomainEventPublisher(): { stop: () => void } {
   if (!domainEventPublisherEnabled()) {
-    console.info(JSON.stringify({ event: "domain_events.publisher.disabled" }));
+    console.info(JSON.stringify({ event: 'domain_events.publisher.disabled' }));
     return {
       stop: () => undefined,
     };
   }
 
-  const intervalMs = parseNumberEnv("EVENTS_PUBLISHER_INTERVAL_MS", DEFAULT_INTERVAL_MS, 1000, 300_000);
+  const intervalMs = parseNumberEnv(
+    'EVENTS_PUBLISHER_INTERVAL_MS',
+    DEFAULT_INTERVAL_MS,
+    1000,
+    300_000,
+  );
   let inFlight = false;
 
   const tick = async () => {
@@ -223,7 +265,7 @@ export function startDomainEventPublisher(): { stop: () => void } {
     try {
       await publishBatch();
     } catch (error) {
-      console.error("[domain-events] publisher tick failed", error);
+      console.error('[domain-events] publisher tick failed', error);
     } finally {
       inFlight = false;
     }
