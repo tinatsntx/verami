@@ -57,7 +57,7 @@ describe("mobile selfie setup", () => {
     await userEvent.upload(picker, file);
 
     expect(mocks.uploadPhoto).toHaveBeenCalledWith(file);
-    expect(await screen.findByRole("img", { name: "Profile photo 1" })).toHaveAttribute(
+    expect(await screen.findByRole("img", { name: "Profile 1" })).toHaveAttribute(
       "src",
       "https://api.example.com/uploads/profile-photos/test-user/photo.jpg",
     );

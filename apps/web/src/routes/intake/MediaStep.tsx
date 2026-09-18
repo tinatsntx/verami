@@ -720,7 +720,7 @@ export function MediaStep() {
               {profilePhotos.map((photo, index) => (
                 <li key={`${photo}-${index}`} className="rounded-md border border-slate-200 p-2">
                   <div className="aspect-[4/5] overflow-hidden rounded-md bg-slate-100">
-                    <img src={photo} alt={`Profile photo ${index + 1}`} className="h-full w-full object-cover" />
+                    <img src={photo} alt={`Profile ${index + 1}`} className="h-full w-full object-cover" />
                   </div>
                   <button
                     type="button"
