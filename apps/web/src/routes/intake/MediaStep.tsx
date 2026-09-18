@@ -2,6 +2,11 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useNavigate } from "react-router-dom";
 
 import { readErrorEnvelope, resolveRequestId, logRequestId } from "../../api/errorEnvelope";
+import {
+  fetchDashboardProfilePhotos,
+  removeDashboardProfilePhoto,
+  uploadDashboardProfilePhoto,
+} from "../../api/dashboard";
 import { HttpError } from "../../api/http";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
@@ -148,6 +153,11 @@ export function MediaStep() {
   const [faceCheckError, setFaceCheckError] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [profilePhotos, setProfilePhotos] = useState<string[]>([]);
+  const [profilePhotoLimit, setProfilePhotoLimit] = useState(3);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [photoUploadNotice, setPhotoUploadNotice] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const identityStatusRef = useRef<IdentityStatusResponse | null>(null);
@@ -217,6 +227,26 @@ export function MediaStep() {
       window.clearInterval(intervalId);
     };
   }, [applyFetchedIdentityStatus, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void fetchDashboardProfilePhotos()
+      .then((response) => {
+        if (cancelled) return;
+        setProfilePhotos(response.photos);
+        setProfilePhotoLimit(response.limit);
+      })
+      .catch((error) => {
+        console.error("profile photo load failed during intake", error);
+        if (!cancelled) {
+          setPhotoUploadError("We couldn’t load your saved profile photos. You can still try adding one.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (identityStatus?.selfieStatus === "approved") {
@@ -621,12 +651,91 @@ export function MediaStep() {
     updateDraft("media", { photos: [...(draft.media.photos ?? []), value.trim()] });
   };
 
+  const uploadPhoto = async (file: File) => {
+    setPhotoUploading(true);
+    setPhotoUploadError(null);
+    setPhotoUploadNotice(null);
+    try {
+      const response = await uploadDashboardProfilePhoto(file);
+      setProfilePhotos(response.photos);
+      setProfilePhotoLimit(response.limit);
+      setPhotoUploadNotice("Photo added from your device.");
+    } catch (error) {
+      const envelope = await readErrorEnvelope(error);
+      setPhotoUploadError(envelope?.message ?? "We couldn’t upload that photo yet. Try another image.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const removeUploadedPhoto = async (index: number) => {
+    setPhotoUploading(true);
+    setPhotoUploadError(null);
+    setPhotoUploadNotice(null);
+    try {
+      const response = await removeDashboardProfilePhoto(index);
+      setProfilePhotos(response.photos);
+      setProfilePhotoLimit(response.limit);
+      setPhotoUploadNotice("Photo removed.");
+    } catch (error) {
+      const envelope = await readErrorEnvelope(error);
+      setPhotoUploadError(envelope?.message ?? "We couldn’t remove that photo yet.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Let matches meet you</legend>
 
         <div className="space-y-2">
+          <label htmlFor="profilePhotoFile" className="block text-sm font-medium text-slate-700">
+            Choose a photo from your device
+          </label>
+          <input
+            id="profilePhotoFile"
+            name="profilePhotoFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            disabled={photoUploading || profilePhotos.length >= profilePhotoLimit}
+            className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-medium file:text-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) {
+                void uploadPhoto(file);
+              }
+              event.currentTarget.value = "";
+            }}
+          />
+          <p className="text-xs text-slate-500">
+            Opens Photos or your file picker. JPG, PNG, WEBP, HEIC, or HEIF; max 10MB. {profilePhotos.length} / {profilePhotoLimit} uploaded.
+          </p>
+          {photoUploadNotice ? <p className="text-sm text-emerald-700" role="status">{photoUploadNotice}</p> : null}
+          {photoUploadError ? <p className="text-sm text-red-600" role="alert">{photoUploadError}</p> : null}
+
+          {profilePhotos.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {profilePhotos.map((photo, index) => (
+                <li key={`${photo}-${index}`} className="rounded-md border border-slate-200 p-2">
+                  <div className="aspect-[4/5] overflow-hidden rounded-md bg-slate-100">
+                    <img src={photo} alt={`Profile photo ${index + 1}`} className="h-full w-full object-cover" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void removeUploadedPhoto(index)}
+                    disabled={photoUploading}
+                    className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <div className="border-t border-slate-200 pt-4">
           <label htmlFor="photoUrl" className="block text-sm font-medium text-slate-700">
             Photo link (optional)
           </label>
@@ -652,7 +761,7 @@ export function MediaStep() {
               Add
             </button>
           </div>
-          <p className="text-xs text-slate-500">Use a direct image link, or upload photos from your phone in Profile after setup. This link is optional.</p>
+          <p className="text-xs text-slate-500">If you already have a direct image link, you can add it here instead.</p>
           {photoError && (
             <p className="text-sm text-red-600" role="alert">
               {photoError}
@@ -673,8 +782,9 @@ export function MediaStep() {
                 </button>
               </li>
             ))}
-            {!(draft.media.photos ?? []).length && <li className="text-sm text-slate-500">No media added yet.</li>}
+            {!(draft.media.photos ?? []).length && !profilePhotos.length ? <li className="text-sm text-slate-500">No photos added yet.</li> : null}
           </ul>
+          </div>
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">

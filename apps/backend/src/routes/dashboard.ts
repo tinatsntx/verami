@@ -23,6 +23,7 @@ import { isPhoneVerified, resolvePhoneVerifiedAt } from '../services/phoneVerifi
 import {
   PROFILE_PHOTO_KEY_PREFIX,
   PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX,
+  normalizeProfilePhotoUpload,
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
@@ -6014,19 +6015,19 @@ dashboardRouter.post(
       throw new AppError(401, 'unauthorized');
     }
 
-    const file = (req as { file?: Express.Multer.File }).file;
-    if (!file) {
+    const rawFile = (req as { file?: Express.Multer.File }).file;
+    if (!rawFile) {
       throw new AppError(400, 'validation_error', 'Upload a photo to continue.', {
         reason: 'photo_required',
         fields: { file: ['Upload a photo to continue.'] },
       });
     }
 
-    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    if (!allowedMimeTypes.has(file.mimetype)) {
-      throw new AppError(400, 'validation_error', 'Upload a JPG, PNG, or WEBP image.', {
+    const file = await normalizeProfilePhotoUpload(rawFile);
+    if (!file) {
+      throw new AppError(400, 'validation_error', 'Upload a JPG, PNG, WEBP, HEIC, or HEIF image.', {
         reason: 'invalid_photo_type',
-        fields: { file: ['Upload a JPG, PNG, or WEBP image.'] },
+        fields: { file: ['Upload a JPG, PNG, WEBP, HEIC, or HEIF image.'] },
       });
     }
 

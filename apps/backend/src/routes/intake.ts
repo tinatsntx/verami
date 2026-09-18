@@ -58,6 +58,7 @@ type IntakeUser = {
     verifiedAt: Date | null;
   } | null;
   selfieStatus: string | null;
+  profile: { photos: unknown } | null;
 };
 
 function requireAuthenticatedUserId(userId: string | undefined): string {
@@ -84,6 +85,7 @@ async function loadIntakeUser(userId: string): Promise<IntakeUser> {
         },
       },
       selfieStatus: true,
+      profile: { select: { photos: true } },
     },
   });
   if (!user) {
@@ -282,6 +284,14 @@ export async function submitIntakeSubmission(
     dealbreakers: submission.dealbreakers,
   };
   const submittedAt = new Date();
+  const existingProfilePhotos = Array.isArray(user.profile?.photos)
+    ? user.profile.photos.filter(
+        (photo): photo is string => typeof photo === "string" && photo.trim().length > 0,
+      )
+    : [];
+  const profilePhotos = Array.from(
+    new Set([...existingProfilePhotos, ...(submission.media.photos ?? [])]),
+  );
 
   const updatedUser = await prisma.$transaction(async (tx) => {
     const updated = await tx.user.update({
@@ -293,7 +303,7 @@ export async function submitIntakeSubmission(
             update: {
               displayName: submission.basics.displayName,
               birthdate,
-              photos: submission.media.photos ?? [],
+              photos: profilePhotos,
               consentMatchmaking: submission.review.matchmakingConsent,
               consentVerification: submission.review.verificationConsent,
             },
@@ -302,7 +312,7 @@ export async function submitIntakeSubmission(
               birthdate,
               visibility: "standard",
               bio: null,
-              photos: submission.media.photos ?? [],
+              photos: profilePhotos,
               consentMatchmaking: submission.review.matchmakingConsent,
               consentVerification: submission.review.verificationConsent,
             },

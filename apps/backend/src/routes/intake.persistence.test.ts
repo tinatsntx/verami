@@ -132,6 +132,7 @@ describe("authenticated durable intake", () => {
       phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
       phoneVerification: null,
       selfieStatus: "approved",
+      profile: { photos: [] },
     } as never);
     draftFindUniqueMock.mockResolvedValue(null);
     txUserUpdateMock.mockResolvedValue({ id: USER_ID });
@@ -231,6 +232,7 @@ describe("authenticated durable intake", () => {
       phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
       phoneVerification: null,
       selfieStatus: "approved",
+      profile: { photos: [] },
     } as never);
 
     const response = await request(app)
@@ -366,6 +368,32 @@ describe("authenticated durable intake", () => {
       update: expect.objectContaining({ status: "SUBMITTED", currentStep: "review" }),
     }));
     expect(txUserUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(txDraftUpsertMock.mock.invocationCallOrder[0]);
+  });
+
+  it("preserves device-uploaded profile photos when intake is submitted", async () => {
+    userFindUniqueMock.mockResolvedValue({
+      id: USER_ID,
+      email: USER_EMAIL,
+      intakeComplete: false,
+      valuesMap: { map: { existing_key: "kept" } },
+      phoneVerified: true,
+      phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
+      phoneVerification: null,
+      selfieStatus: "approved",
+      profile: { photos: [`profile-photos/${USER_ID}/mobile-upload.jpg`] },
+    } as never);
+
+    await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${tokenFor(USER_ID)}`)
+      .send(buildSubmission())
+      .expect(200);
+
+    const userUpdate = txUserUpdateMock.mock.calls[0]?.[0];
+    expect(userUpdate.data.profile.upsert.update.photos).toEqual([
+      `profile-photos/${USER_ID}/mobile-upload.jpg`,
+      "https://example.com/new-photo.jpg",
+    ]);
   });
 
   it("returns the committed intake when post-submit credit reconciliation must retry", async () => {

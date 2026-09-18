@@ -37,7 +37,7 @@ export function ProfilePhotoManagerCard({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -56,7 +56,7 @@ export function ProfilePhotoManagerCard({
         >
           {photoSaving ? "Uploading..." : "Choose photo"}
         </button>
-        <p className="text-xs text-slate-500">JPG, PNG, or WEBP. Max 10MB.</p>
+        <p className="text-xs text-slate-500">JPG, PNG, WEBP, HEIC, or HEIF. Max 10MB.</p>
       </div>
       {photoNotice ? <p className="mt-2 text-sm text-emerald-700">{photoNotice}</p> : null}
       {photoError ? <p className="mt-2 text-sm text-rose-600">{photoError}</p> : null}

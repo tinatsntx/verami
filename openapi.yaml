@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Duet Concierge API
+  title: Verami API
   version: 0.1.0
   description: >-
-    Early-stage schema for Duet Concierge services. This file is authoritative for
+    Early-stage schema for Verami services. This file is authoritative for
     request/response contracts and will expand alongside deterministic intake, matching,
     and verification features.
 servers:

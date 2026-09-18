@@ -1,4 +1,4 @@
-# Duet Concierge Monorepo
+# Verami Monorepo
 
 AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo runs as an npm workspace: backend API (Express + TypeScript), web intake wizard (Vite + React), Expo mobile client, and shared packages.
 
