@@ -38,6 +38,8 @@
 .warm-spark a { text-underline-offset: 4px; }
 .warm-spark :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { min-width: 0; min-height: 48px; border: 1px solid var(--spark-control); font-size: 1rem; border-radius: 12px; }
 .warm-spark input[type="checkbox"] { accent-color: var(--spark-primary); width: 20px; height: 20px; border-color: var(--spark-control); }
+.warm-spark .verami-form input[type="checkbox"] { accent-color: var(--spark-primary); }
+.warm-spark .verami-form :is(input,select,textarea,button,a):focus-visible { outline: 3px solid var(--spark-focus); outline-offset: 3px; }
 .warm-spark label:has(input[type="checkbox"]) { min-height: 44px; padding-block: 8px; align-items: flex-start; }
 .warm-spark input::placeholder { color: var(--spark-muted); opacity: 1; }
 .warm-spark :is(input,select):disabled { color: var(--spark-muted); background: #f3edf2; opacity: 1; }

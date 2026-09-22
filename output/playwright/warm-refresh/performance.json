@@ -1,0 +1,85 @@
+{
+  "conditions": "Chromium local HTTP, 390x844, new context per run, routing disables HTTP cache, no throttling, 5 interleaved baseline/after runs. Diagnostic only, not real-device or production metrics.",
+  "runs": [
+    {
+      "name": "baseline",
+      "run": 0,
+      "bodyBytes": 37010,
+      "requests": 4,
+      "domReadyMs": 113,
+      "lcpMs": 128
+    },
+    {
+      "name": "warm",
+      "run": 0,
+      "bodyBytes": 35758,
+      "requests": 6,
+      "domReadyMs": 127.19999992847443,
+      "lcpMs": 136
+    },
+    {
+      "name": "baseline",
+      "run": 1,
+      "bodyBytes": 37010,
+      "requests": 4,
+      "domReadyMs": 92.29999995231628,
+      "lcpMs": 100
+    },
+    {
+      "name": "warm",
+      "run": 1,
+      "bodyBytes": 35758,
+      "requests": 6,
+      "domReadyMs": 32.800000071525574,
+      "lcpMs": 128
+    },
+    {
+      "name": "baseline",
+      "run": 2,
+      "bodyBytes": 37010,
+      "requests": 4,
+      "domReadyMs": 30.5,
+      "lcpMs": 100
+    },
+    {
+      "name": "warm",
+      "run": 2,
+      "bodyBytes": 35758,
+      "requests": 6,
+      "domReadyMs": 28.299999952316284,
+      "lcpMs": 124
+    },
+    {
+      "name": "baseline",
+      "run": 3,
+      "bodyBytes": 37010,
+      "requests": 4,
+      "domReadyMs": 25.5,
+      "lcpMs": 100
+    },
+    {
+      "name": "warm",
+      "run": 3,
+      "bodyBytes": 35758,
+      "requests": 6,
+      "domReadyMs": 113.5,
+      "lcpMs": 120
+    },
+    {
+      "name": "baseline",
+      "run": 4,
+      "bodyBytes": 37010,
+      "requests": 4,
+      "domReadyMs": 90.30000007152557,
+      "lcpMs": 96
+    },
+    {
+      "name": "warm",
+      "run": 4,
+      "bodyBytes": 35758,
+      "requests": 6,
+      "domReadyMs": 33,
+      "lcpMs": 120
+    }
+  ]
+}
