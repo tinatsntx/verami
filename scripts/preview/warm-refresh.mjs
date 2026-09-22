@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'vite';
+import { configureMemberFixture, serveMemberFixture, memberReviewLinks } from './member-fixtures.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const appOrigin = 'http://127.0.0.1:5173';
@@ -39,12 +40,13 @@ async function fixture(req, res, next) {
     state.signedIn = ['account', 'draft-error', 'save-error'].includes(state.scenario);
     state.draft = null;
     state.phoneVerified = false;
-    res.writeHead(302, { Location: state.signedIn ? '/intake/account' : '/login?callbackUrl=%2Fdashboard' });
+    const memberPath = configureMemberFixture(state);
+    res.writeHead(302, { Location: memberPath ?? (state.signedIn ? '/intake/account' : '/login?callbackUrl=%2Fdashboard') });
     return res.end();
   }
   if (p === '/api/auth/session') {
     if (state.scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 12_000));
-    return json(res, state.signedIn ? { user, backendToken: 'local-synthetic-token' } : {});
+    return json(res, state.signedIn ? { user: { ...user, ...(state.complete ? { intakeComplete: true } : {}) }, backendToken: 'local-synthetic-token' } : {});
   }
   if (p === '/api/auth/providers') return json(res, state.scenario === 'unavailable' ? {} : providers);
   if (p === '/api/auth/csrf') return json(res, { csrfToken: 'local-fixture' });
@@ -61,16 +63,17 @@ async function fixture(req, res, next) {
     ? { regionKey: 'texas', name: 'Texas', mode: 'PUBLIC', inviteRequired: false, radiusMiles: 40 }
     : { allowed: true, mode: 'IN_PILOT', reason: 'IN_PILOT', needsWaitlist: false, inviteAccepted: false, riskFlags: [], reasonCodes: ['GPS_IN_PILOT'], recommendedNextStep: 'CONTINUE', pilotRegionName: 'Texas' });
   if (p === '/me') return state.signedIn ? json(res, {
-    user: { ...user, phone: state.phoneVerified ? '+12125550123' : null, phoneVerifiedAt: state.phoneVerified ? now : null },
-    profile: null, intake: null, features: { canAccessIntake: true, canUseMessaging: false, canSeeDiscovery: false, profileStatus: 'VERIFIED_ONBOARDING' }, nextStep: 'COMPLETE_INTAKE',
+    user: { ...user, ...(state.complete ? { intakeComplete: true } : {}), phone: state.phoneVerified ? '+12125550123' : null, phoneVerifiedAt: state.phoneVerified ? now : null },
+    profile: null, intake: state.complete ? { status: 'SUBMITTED' } : null, features: { canAccessIntake: true, canUseMessaging: false, canSeeDiscovery: false, profileStatus: 'VERIFIED_ONBOARDING' }, nextStep: state.complete ? 'DASHBOARD' : 'COMPLETE_INTAKE',
   }) : json(res, { error: 'UNAUTHORIZED' }, 401);
-  if (p === '/v1/intake/status') return json(res, { progressPercent: 0, nextStepPath: '/intake/account', isComplete: false });
+  if (p === '/v1/intake/status') return json(res, { progressPercent: state.complete ? 100 : 0, nextStepPath: state.complete ? '/dashboard' : '/intake/account', isComplete: Boolean(state.complete) });
   if (p === '/v1/intake/draft') return state.scenario === 'draft-error' ? json(res, { error: 'Synthetic draft unavailable' }, 503) : json(res, { ok: true, draft: state.draft, updatedAt: state.draft ? now : null });
   if (p === '/v1/intake/save-draft') {
     if (state.scenario === 'save-error') return json(res, { message: 'Synthetic save failure. Your changes have not been saved.' }, 503);
     state.draft = JSON.parse(await body(req)).draft;
     return json(res, { ok: true, draft: state.draft, updatedAt: now });
   }
+  if (await serveMemberFixture(req, res, state, json)) return;
   if (p === '/api/identity/status') return json(res, { phoneVerified: state.phoneVerified, phoneVerifiedAt: state.phoneVerified ? now : null, selfieStatus: 'not_started', selfieReviewReason: null });
   if (p === '/api/identity/phone/start') return json(res, { ok: true });
   if (p === '/api/identity/phone/check') {
@@ -94,6 +97,7 @@ const vite = await createServer({
   plugins: [{ name: 'local-design-fixtures', configureServer(server) {
     server.middlewares.use((req, res, next) => {
       res.setHeader('Content-Security-Policy', csp);
+      res.setHeader('Permissions-Policy', 'camera=(), microphone=()');
       fixture(req, res, next).catch(() => json(res, { message: 'Local fixture error' }, 500));
     });
   }, transformIndexHtml: { order: 'post', handler: html => label(html).replace('</head>', `${admissionFixture}</head>`) } }],
@@ -107,7 +111,7 @@ const landing = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1:4173');
     res.setHeader('Content-Security-Policy', csp);
-    if (url.pathname === '/review') { res.writeHead(200, { 'Content-Type': mime['.html'] }); return res.end(review); }
+    if (url.pathname === '/review') { res.writeHead(200, { 'Content-Type': mime['.html'] }); return res.end(review.replace('</body>', `<h2>Continue the journey</h2><p><a href="/evidence/p2-review.html">New: compare the continued Warm Spark screens</a></p><p>All states below use fictional accounts. Assessment prompts retain repository wording, but ordering and responses here are layout fixtures, with no scoring. Camera and microphone access are disabled in this preview.</p><ol>${memberReviewLinks}</ol></body>`)); }
     if (url.pathname === '/baseline') {
       const original = await readFile(path.join(root, 'output/playwright/warm-refresh/baseline-index.html'), 'utf8');
       res.writeHead(200, { 'Content-Type': mime['.html'] }); return res.end(label(original));

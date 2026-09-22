@@ -16,7 +16,7 @@
     "Login error, unavailable and session-loading states are visible and announced",
     "Typing keeps focus; expanding journey and returning to form preserve the input node and value",
     "Successful fixture save resumes the phone and consent after reload",
-    "Invalid code stays blocked; simulated valid code enables next; Back preserves answers; theme ends at Basics",
+    "Invalid code stays blocked; simulated valid code enables next; Back preserves answers; theme continues to Basics",
     "Draft-load failure and save failure are visible; failed save retains entered value",
     "Six expanded, error and unavailable states pass reflow and axe",
     "Existing light-only theme survives dark preference; reduced motion removes transitions",

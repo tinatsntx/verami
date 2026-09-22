@@ -24,9 +24,11 @@ const fixture = async state => {
 };
 const screenshot = async name => page.screenshot({ path: `${output}/${name}.png` });
 const scanState = async name => {
+  await page.waitForFunction(() => document.getAnimations().every(animation =>
+    animation.effect?.getComputedTiming().iterations === Infinity || animation.playState !== 'running'));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${name} overflow`);
   const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-  assert.deepEqual(scan.violations.map(v => v.id), [], `${name} axe`);
+  assert.deepEqual(scan.violations.map(v => ({ id: v.id, targets: v.nodes.map(node => node.target) })), [], `${name} axe`);
   report.stateScans.push({ name, width: page.viewportSize().width, overflow: false, axeViolations: 0 });
 };
 
@@ -162,11 +164,11 @@ try {
   await screenshot('after-intake-verified-320');
   await page.getByRole('button', { name: 'Save and continue', exact: true }).click();
   await expect(page).toHaveURL(/\/intake\/basics$/);
-  await expect(page.locator('.warm-spark')).toHaveCount(0);
+  await expect(page.locator('.warm-spark.spark-intake')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/intake\/account$/);
   await expect(phone).toHaveValue('2125550123');
-  check('Invalid code stays blocked; simulated valid code enables next; Back preserves answers; theme ends at Basics');
+  check('Invalid code stays blocked; simulated valid code enables next; Back preserves answers; theme continues to Basics');
 
   await fixture('draft-error');
   await expect(page.getByRole('alert').filter({ hasText: "We couldn't load your saved details" })).toBeVisible();

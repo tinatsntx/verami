@@ -1,0 +1,479 @@
+{
+  "browser": "140.0.7339.16",
+  "baseline": "dd4bb4a41c8ce574387a99fae2cf7f750430b0e3",
+  "fixture": "Synthetic local data; camera denied; no scoring or live integration",
+  "screens": [
+    {
+      "name": "intake-basics",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-basics",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-basics",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-basics",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-location",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-location",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-location",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-location",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-preferences",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-preferences",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-preferences",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-preferences",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-dealbreakers",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-dealbreakers",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-dealbreakers",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-dealbreakers",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-media",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-media",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-media",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-media",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-review",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-review",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-review",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-review",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-rcfa",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-rcfa",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-rcfa",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-rcfa",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-chemistry",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-chemistry",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-chemistry",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake-chemistry",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "matches",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "matches",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "matches",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "matches",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "verification",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "verification",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "verification",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "verification",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "selfie",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "selfie",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "selfie",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "selfie",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "id-check",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "id-check",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "id-check",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "id-check",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "introductions",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "introductions",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "introductions",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "introductions",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    }
+  ],
+  "states": [
+    {
+      "name": "photo-upload-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "rcfa-next-public-item",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "chemistry-consent",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist-success",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "waitlist-failure",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "expanded-member-journey",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "introduction-interested",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "verification-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "selfie-invalid",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "id-invalid",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "rcfa-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "home-loading",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    }
+  ],
+  "checks": [
+    "intake-basics: four widths, reflow and axe",
+    "intake-location: four widths, reflow and axe",
+    "intake-preferences: four widths, reflow and axe",
+    "intake-dealbreakers: four widths, reflow and axe",
+    "intake-media: four widths, reflow and axe",
+    "intake-review: four widths, reflow and axe",
+    "intake-rcfa: four widths, reflow and axe",
+    "intake-chemistry: four widths, reflow and axe",
+    "waitlist: four widths, reflow and axe",
+    "home: four widths, reflow and axe",
+    "matches: four widths, reflow and axe",
+    "verification: four widths, reflow and axe",
+    "selfie: four widths, reflow and axe",
+    "id-check: four widths, reflow and axe",
+    "introductions: four widths, reflow and axe",
+    "Basics typing/focus, expanded progress, save/reload and required-field gating",
+    "Device picker remains present; failed local upload preserves the stored fictional photo",
+    "RCFA retains participant wording and one-item keyboard administration; fixture performs no scoring",
+    "Optional Chemistry consent dialog remains reachable without requesting analysis",
+    "Waitlist consent, successful local response, network failure and Texas diversion remain intact",
+    "Member journey expands; mobile More navigates and closes after selection",
+    "Loaded fictional introduction and existing interest handler work through the local fixture",
+    "Dashboard/verification failures, expired capture links and unavailable assessment remain readable",
+    "Account loading state is labelled and readable",
+    "Warm Spark is absent from messaging, payments, settings, privacy and profile editing",
+    "Existing light theme and reduced motion are preserved",
+    "No external requests or renderer errors"
+  ],
+  "blocked": [],
+  "pageErrors": [],
+  "status": "passed"
+}
