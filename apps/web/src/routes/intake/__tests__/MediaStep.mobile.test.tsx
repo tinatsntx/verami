@@ -63,4 +63,25 @@ describe("mobile selfie setup", () => {
     );
     expect(screen.getByText("Photo added from your device.")).toBeInTheDocument();
   });
+
+  it("passes a HEIC device selection to the existing upload handler", async () => {
+    mocks.uploadPhoto.mockResolvedValue({ ok: true, photos: ["https://api.example.com/converted.jpg"], limit: 3, remaining: 2, tier: "FREE_CORE" });
+    render(<MemoryRouter><MediaStep /></MemoryRouter>);
+    const file = new File(["synthetic-picker-bytes"], "portrait.heic", { type: "image/heic" });
+    await userEvent.upload(await screen.findByLabelText("Choose a photo from your device"), file);
+    expect(mocks.uploadPhoto).toHaveBeenCalledWith(file);
+    expect(await screen.findByRole("img", { name: "Profile 1" })).toHaveAttribute("src", "https://api.example.com/converted.jpg");
+  });
+
+  it("retains the server-loaded photo and announces an upload failure", async () => {
+    mocks.fetchPhotos.mockResolvedValue({ ok: true, photos: ["https://api.example.com/saved.jpg"], limit: 3, remaining: 2, tier: "FREE_CORE" });
+    mocks.uploadPhoto.mockRejectedValue(new Error("Synthetic upload unavailable"));
+    render(<MemoryRouter><MediaStep /></MemoryRouter>);
+    expect(await screen.findByRole("img", { name: "Profile 1" })).toHaveAttribute("src", "https://api.example.com/saved.jpg");
+    await userEvent.upload(screen.getByLabelText("Choose a photo from your device"), new File(["synthetic"], "new.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Profile 1" })).toHaveAttribute("src", "https://api.example.com/saved.jpg");
+    expect(screen.queryByText("Photo added from your device.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Choose a photo from your device")).toBeEnabled();
+  });
 });

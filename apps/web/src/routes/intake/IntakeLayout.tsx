@@ -9,6 +9,7 @@ import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { intakeSteps } from "../../config/intakeSteps";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import "../../styles/warm-spark.css";
 import {
   buildIntakeProgressModel,
   buildStaticMemberJourney,
@@ -18,6 +19,7 @@ import {
 
 export function IntakeLayout() {
   const location = useLocation();
+  const isFirstStep = /^\/intake\/account\/?$/.test(location.pathname);
   const navigate = useNavigate();
   const { session } = useAuthSession();
   const userId = session?.user?.id ?? null;
@@ -81,7 +83,7 @@ export function IntakeLayout() {
   }, [location.pathname, navigate, setCurrentStep, userEmail, userId]);
 
   return (
-    <div className="verami-canvas min-h-screen">
+    <div className={isFirstStep ? "warm-spark spark-first-intake min-h-screen" : "verami-canvas min-h-screen"}>
       <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-10">
         <header className="mb-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -96,9 +98,11 @@ export function IntakeLayout() {
             <Link to="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">Your account →</Link>
           </div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600">Your next chapter</p>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl">Let’s get to know you.</h1>
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl">{isFirstStep ? "Let’s start with you." : "Let’s get to know you."}</h1>
           <p className="max-w-xl text-sm leading-relaxed text-slate-600">
-            A little about you. A clearer picture of who fits. Your profile is saved as you go, so you can come back anytime.
+            {isFirstStep
+              ? "First, confirm your contact details. Then we’ll get to what makes you, you. Use Save progress if you need a pause."
+              : "A little about you. A clearer picture of who fits. Your profile is saved as you go, so you can come back anytime."}
           </p>
         </header>
         {alertMessages.length > 0 && (
