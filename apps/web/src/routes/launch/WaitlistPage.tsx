@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { launchCopy } from "../../content/launchCopy";
 import { isTexasLocation, isTexasState } from "../../lib/launchRegion";
 import { buildStaticMemberJourney } from "../../lib/memberJourney";
 import { WaitlistForm } from "./WaitlistForm";
+import "../../styles/warm-spark.css";
 
 export function WaitlistPage() {
   const location = useLocation();
@@ -30,8 +31,8 @@ export function WaitlistPage() {
 
   if (hasTexasEvidence) {
     return (
-      <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-3xl bg-white p-8 shadow-xl sm:p-12">
+      <main className="warm-spark spark-waitlist min-h-screen px-4 py-10 sm:px-8">
+        <div className="spark-entry-panel mx-auto flex w-full max-w-3xl flex-col gap-6 bg-white p-8 sm:p-12">
           <span className="inline-flex w-fit items-center rounded-full border border-brand-200 bg-brand-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
             Texas public beta
           </span>
@@ -69,8 +70,12 @@ export function WaitlistPage() {
   });
 
   return (
-    <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 rounded-3xl bg-white p-8 shadow-xl sm:p-12">
+    <main className="warm-spark spark-waitlist min-h-screen px-4 py-10 sm:px-8">
+      <div className="spark-entry-panel mx-auto flex w-full max-w-3xl flex-col gap-8 bg-white p-8 sm:p-12">
+        <Link to="/launch-gate" aria-label="Verami home" className="inline-flex w-fit min-h-11 items-center gap-2">
+          <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" />
+          <span className="text-xl font-semibold text-brand-900">verami</span>
+        </Link>
         <div className="space-y-3">
           <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.waitlist.header.title}</h1>
           <p className="text-sm text-slate-600 sm:text-base">{launchCopy.waitlist.header.subhead}</p>
@@ -83,9 +88,11 @@ export function WaitlistPage() {
           </button>
         </div>
 
-        <MemberJourneyCard model={journey} compact />
-
         <WaitlistForm source={source} state={state} zip={zip} />
+        <details className="spark-next-details">
+          <summary>What happens after joining?</summary>
+          <div className="mt-4"><MemberJourneyCard model={journey} compact /></div>
+        </details>
       </div>
     </main>
   );

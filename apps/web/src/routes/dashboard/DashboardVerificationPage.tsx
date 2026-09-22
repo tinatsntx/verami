@@ -454,8 +454,8 @@ export function DashboardVerificationPage() {
   };
 
   return (
-    <section className="space-y-4">
-      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
+    <section className="spark-verification space-y-4">
+      <header className="spark-member-hero rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Verification &amp; Safety</h1>
         <p className="text-sm text-slate-600">
           Phone verification is required. When member photo review is enabled, baseline selfie approval is required
@@ -463,11 +463,16 @@ export function DashboardVerificationPage() {
         </p>
       </header>
 
-      {dashboardJourney}
+      {dashboardJourney ? (
+        <details className="spark-next-details">
+          <summary>Your journey, at a glance</summary>
+          <div className="mt-4">{dashboardJourney}</div>
+        </details>
+      ) : null}
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-        {loading ? <p className="text-sm text-slate-600">Loading verification status…</p> : null}
-        {!loading && error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        {loading ? <p role="status" className="text-sm text-slate-600">Loading verification status…</p> : null}
+        {!loading && error ? <p role="alert" className="text-sm text-rose-600">{error}</p> : null}
         {!loading && (status || dashboardPhoneVerified !== null) ? (
           <div className="space-y-2 text-sm text-slate-700">
             <p>Phone: {phoneVerified ? "Verified" : "Not verified"}</p>

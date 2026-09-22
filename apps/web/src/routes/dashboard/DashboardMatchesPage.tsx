@@ -1303,8 +1303,8 @@ export function DashboardMatchesPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
+    <div className="spark-matches space-y-4">
+      <section className="spark-member-hero rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Matches</h1>
@@ -1336,11 +1336,16 @@ export function DashboardMatchesPage() {
         ) : null}
       </section>
 
-      {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
+      {memberJourney ? (
+        <details className="spark-next-details">
+          <summary>Your journey, at a glance</summary>
+          <div className="mt-4"><MemberJourneyCard model={memberJourney} compact /></div>
+        </details>
+      ) : null}
 
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-slate-900">Triage</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Your introductions</h2>
           <Link
             to="/dashboard/messages?tab=matches"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
@@ -1385,7 +1390,7 @@ export function DashboardMatchesPage() {
         ) : null}
 
         {filteredThreads.length > 0 ? (
-          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="spark-intro-columns mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <div className="space-y-2">
               {filteredThreads.map((thread) => {
                 const profile = profileCache[thread.matchId];
@@ -1519,7 +1524,7 @@ export function DashboardMatchesPage() {
               })}
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="spark-intro-detail rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-semibold text-slate-900">
                   {selectedProfile ? `${selectedProfile.displayName}` : 'Match detail'}
@@ -1528,7 +1533,7 @@ export function DashboardMatchesPage() {
 
               {!selectedThread ? (
                 <p className="mt-2 text-sm text-slate-600">Select a match to see details.</p>
-              ) : profileLoading ? (
+              ) : profileLoading && !selectedProfile ? (
                 <p className="mt-2 text-sm text-slate-600">Loading profile…</p>
               ) : selectedProfile ? (
                 <>
@@ -1582,7 +1587,7 @@ export function DashboardMatchesPage() {
                         packet={selectedWarmIntro}
                         partnerName={selectedThread.partnerName}
                         experimentHint={selectedWarmIntroHint}
-                        className="mt-3"
+                        className="spark-intro-card mt-3"
                         onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
                         onRespond={(intent) =>
                           handleWarmIntroResponse(
