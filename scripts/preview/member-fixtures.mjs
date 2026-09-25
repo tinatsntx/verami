@@ -13,12 +13,13 @@ const paths = {
   selfie: '/verify/selfie?token=synthetic-preview', 'selfie-invalid': '/verify/selfie?token=synthetic-expired',
   'id-check': '/verify/id-age-check?token=synthetic-preview', 'id-invalid': '/verify/id-age-check?token=synthetic-expired',
   'rcfa-error': '/intake/rcfa',
+  'intake-submitted': '/intake/account',
 };
 
 export function configureMemberFixture(state) {
   const step = state.scenario.replace(/^intake-/, '');
   const target = state.scenario.startsWith('intake-') && steps.includes(step) ? `/intake/${step}` : paths[state.scenario];
-  state.complete = memberStates.includes(state.scenario);
+  state.complete = memberStates.includes(state.scenario) || ['intake-submitted', 'intake-chemistry'].includes(state.scenario);
   state.rcfaAnswered = 0;
   state.introIntent = null;
   if (!target) return null;
@@ -140,7 +141,7 @@ export async function serveMemberFixture(req, res, state, json) {
     json(res, { ok: true, chemistry: {
       enabled: true, v2Enabled: true, status: 'off', updatedAt: null, photoCount: 0, maxPhotos: 3,
       consentAt: null, hasInsights: false, consentVersion: null, selectedPhotoIds: [], bodyConsentAt: null,
-      availablePhotos: [], insightsVersion: null,
+        availablePhotos: [{ id: 'synthetic-photo', url: '/api/__preview/photo.svg' }], insightsVersion: null,
       modules: { visualAttraction: true, styleTrendFit: true, premiumPolishCues: true, bodyPresentation: false },
       scan: { status: 'not_started', createdAt: null, expiresAt: null, uploadedCount: 0, mobileDeepLink: null, mobileWebLink: null, sessionTtlMinutes: 15 },
     } });

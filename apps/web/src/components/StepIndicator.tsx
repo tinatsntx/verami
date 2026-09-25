@@ -8,7 +8,7 @@ export function StepIndicator({ steps, currentStep, onStepChange }: { steps: Ste
   return (
     <details key={currentStep} className="group mb-5 rounded-2xl border border-brand-100 bg-white">
       <summary className="cursor-pointer rounded-2xl px-4 py-3 text-sm font-semibold text-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 sm:px-6">
-        Step {index + 1} of {steps.length} · {steps[index]?.title}
+        Viewing {index + 1} of {steps.length} · {steps[index]?.title}
         <span className="ml-2 text-xs font-normal text-slate-500">View steps</span>
         <span className="mt-3 flex gap-1" aria-hidden="true">
           {steps.map((step, position) => (

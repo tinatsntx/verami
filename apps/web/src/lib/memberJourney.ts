@@ -43,6 +43,7 @@ export type IntakeFlowStep = Step & {
   required: boolean;
   status: IntakeFlowStepStatus;
   note: string;
+  saved: boolean;
 };
 
 export type IntakeProgressModel = {
@@ -388,14 +389,15 @@ const INTAKE_FLOW_STEPS: Array<{
   },
 ];
 
-export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId): IntakeProgressModel {
+export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId, saved: { intakeSubmitted?: boolean; rcfaCompleted?: boolean } = {}): IntakeProgressModel {
   const currentIndex = Math.max(
     0,
     INTAKE_FLOW_STEPS.findIndex((step) => step.id === currentStepId),
   );
   const steps = INTAKE_FLOW_STEPS.map((step, index) => ({
     ...step,
-    status: (index < currentIndex ? "complete" : index === currentIndex ? "current" : "upcoming") as IntakeFlowStepStatus,
+    saved: step.id === "rcfa" ? Boolean(saved.rcfaCompleted) : step.id !== "chemistry" && Boolean(saved.intakeSubmitted),
+    status: (index === currentIndex ? "current" : "upcoming") as IntakeFlowStepStatus,
   }));
   const requiredSteps = steps.filter((step) => step.required);
   const optionalSteps = steps.filter((step) => !step.required);
@@ -403,11 +405,11 @@ export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId): Intak
   const currentStep = steps[currentIndex] ?? steps[0];
 
   return {
-    title: "Profile setup progress",
+    title: "Your profile steps",
     summary:
-      "Choose a step to open it. Your answers are saved before moving. Required checks still apply when you submit your profile.",
+      "Viewing tells you which page is open. Saved means your answers were submitted. Opening an earlier page does not start your profile over.",
     currentStepLabel: `${currentStep.title}: ${currentStep.note}`,
-    progressLabel: `Step ${currentIndex + 1} of ${steps.length}`,
+    progressLabel: `Viewing step ${currentIndex + 1} of ${steps.length}`,
     completionLabel: `${requiredSteps.length} required steps and ${optionalSteps.length} optional step`,
     resumeLabel:
       remainingOptional > 0

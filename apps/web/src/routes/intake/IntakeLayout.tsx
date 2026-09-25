@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { setLocalIntakeProgress } from "../../api/intakeStatus";
@@ -6,7 +6,9 @@ import { SignedInBar } from "../../components/SignedInBar";
 import { HomeScreenHelp } from "../../components/HomeScreenHelp";
 import { StepIndicator, type Step } from "../../components/StepIndicator";
 import { IntakeProgressCard } from "../../components/member/IntakeProgressCard";
-import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { getRcfaStatus } from "../../api/rcfa";
+import { hasCompletedRcfa } from "../../lib/rcfaGate";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { intakeSteps } from "../../config/intakeSteps";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
@@ -14,8 +16,6 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import "../../styles/warm-spark.css";
 import {
   buildIntakeProgressModel,
-  buildStaticMemberJourney,
-  resolveMemberJourneyStepFromPath,
   type IntakeFlowStepId,
 } from "../../lib/memberJourney";
 
@@ -39,6 +39,8 @@ export function IntakeLayout() {
   const { session } = useAuthSession();
   const { session: backendSession } = useSession();
   const intakeSubmitted = Boolean(backendSession?.user?.intakeComplete || backendSession?.intake?.status === "SUBMITTED");
+  const reviewingSavedProfile = intakeSubmitted && !/^\/intake\/(rcfa|chemistry)\/?$/.test(location.pathname);
+  const [rcfaCompleted, setRcfaCompleted] = useState<boolean | null>(null);
   const userId = session?.user?.id ?? null;
   const userEmail = session?.user?.email ?? null;
   const {
@@ -62,29 +64,18 @@ export function IntakeLayout() {
   const alertMessages = [sessionErrorMessage, networkMessage && networkMessage !== sessionErrorMessage ? networkMessage : null].filter(
     (message): message is string => Boolean(message),
   );
-  const resolvedMemberStep = resolveMemberJourneyStepFromPath(location.pathname);
-  const intakeJourney = buildStaticMemberJourney({
-    title: "Member journey",
-    summary:
-      "Join, build your profile, verify trust basics, use guided follow-up, review curated matches, and keep safety tools visible at every step.",
-    currentStepId: resolvedMemberStep,
-    // Visiting a profile page does not establish that trust checks have passed.
-    completedStepIds: ["join"],
-    attentionStepIds: [resolvedMemberStep],
-    stepHrefs: { [resolvedMemberStep]: "#intake-form" },
-    nextAction: {
-      label: "Continue filling out your profile",
-      detail: "Return to the form above, complete the current step, then use its continue button. You can also pause and come back later.",
-      href: "#intake-form",
-    },
-    customSummaries: {
-      verify: "Contact and selfie checks reduce trust blockers before messaging opens.",
-      profile: "Finish the core intake so curated matches and concierge follow-up feel grounded in your real preferences.",
-      matches: "Match fit stays human-readable and directional, not a deterministic score.",
-      plans: "Membership and Date Stakes only matter after profile and trust basics are in place.",
-    },
-  });
-  const intakeProgress = buildIntakeProgressModel((currentStep || intakeSteps[0].id) as IntakeFlowStepId);
+  const intakeProgress = buildIntakeProgressModel((currentStep || intakeSteps[0].id) as IntakeFlowStepId, { intakeSubmitted, rcfaCompleted: rcfaCompleted === true });
+
+  useEffect(() => {
+    let active = true;
+    setRcfaCompleted(null);
+    if (intakeSubmitted && FEATURE_RCFA_ENABLED) {
+      void getRcfaStatus().then((result) => {
+        if (active) setRcfaCompleted(hasCompletedRcfa(result.latest));
+      }).catch(() => { /* Keep completion unknown when the saved status is unavailable. */ });
+    }
+    return () => { active = false; };
+  }, [intakeSubmitted, location.pathname, userId]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -124,11 +115,22 @@ export function IntakeLayout() {
             <Link to="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">Your account →</Link>
           </div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600">Your next chapter</p>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl">{introduction?.title ?? "Let’s get to know you."}</h1>
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl">{reviewingSavedProfile ? "Your saved profile." : introduction?.title ?? "Let’s get to know you."}</h1>
           <p className="max-w-xl text-sm leading-relaxed text-slate-600">
-            {introduction?.guidance ?? "A little about you. A clearer picture of who fits. Your profile is saved as you go, so you can come back anytime."}
+            {reviewingSavedProfile ? "Review your answers, or see what comes next." : introduction?.guidance ?? "A little about you. A clearer picture of who fits. Your profile is saved as you go, so you can come back anytime."}
           </p>
         </header>
+        {reviewingSavedProfile && (
+          <section aria-label="Saved profile status" className="mb-5 space-y-3 rounded-2xl border border-brand-200 bg-brand-50 p-4">
+            <p className="font-semibold text-slate-900">{backendSession?.nextStep === "FIX_CHANGES" ? "Your profile needs an update" : "Your profile is submitted"}</p>
+            <p className="text-sm text-slate-700">Your saved answers are here. You do not need to start over.</p>
+            {rcfaCompleted === true && <p className="text-sm text-slate-700">RCFA check-in completed. Chemistry is optional.</p>}
+            <Link to={rcfaCompleted === false ? "/intake/rcfa" : "/dashboard"} className="flex min-h-12 items-center justify-center rounded-xl bg-brand-600 px-4 py-3 text-center font-semibold text-white">
+              {rcfaCompleted === false ? "Continue my RCFA check-in" : "See my next step"}
+            </Link>
+            <Link to="/dashboard/verification" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline">Check selfie review status</Link>
+          </section>
+        )}
         {alertMessages.length > 0 && (
           <div
             role="alert"
@@ -171,7 +173,7 @@ export function IntakeLayout() {
         <details className="mt-5 rounded-2xl border border-slate-200 bg-white/60 p-4">
           <summary className="cursor-pointer py-1 text-sm font-medium text-slate-600">Your progress & what comes next</summary>
           <div className="mt-4 space-y-4">
-            <MemberJourneyCard model={intakeJourney} compact />
+            <a href="#intake-form" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">Back to the form</a>
             <IntakeProgressCard model={intakeProgress} onStepChange={(step) => void changeStep(step)} />
           </div>
         </details>

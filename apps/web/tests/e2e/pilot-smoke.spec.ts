@@ -255,21 +255,16 @@ test.describe("Pilot intake smoke", () => {
     await continueBasics.click();
 
     await page.getByLabel("What should we call you?").fill("Jamie");
-    // Reproduce the mobile dead end: the expanded journey must return to the
+    // Reproduce the mobile dead end: expanded progress must return to the
     // existing form, keeping in-progress answers and keyboard focus intact.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByText('Your progress & what comes next', { exact: true }).click();
-    await page.getByText('View all 6 stages', { exact: true }).click();
-    const profileStage = page.getByRole('link', { name: /Build your profile/ });
-    await expect(page.getByRole('link', { name: /Verify trust basics/ })).not.toContainText(
-      'Ready',
-    );
-    await profileStage.click();
+    await expect(page.getByText('Action needed', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to the form' }).click();
     await expect(page).toHaveURL(/\/intake\/basics#intake-form$/);
     await expect(page.getByRole('main', { name: 'Current profile step' })).toBeFocused();
     await expect(page.getByLabel('What should we call you?')).toHaveValue('Jamie');
-    await page.getByRole('link', { name: 'Continue filling out your profile' }).click();
-    await expect(page.getByRole('main', { name: 'Current profile step' })).toBeFocused();
     await page.getByText('Your progress & what comes next', { exact: true }).click();
     await page.getByLabel("Date of birth").fill("02 / 14 / 1989");
     await page.getByRole("button", { name: "Woman", exact: true }).click();
