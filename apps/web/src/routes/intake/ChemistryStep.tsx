@@ -45,6 +45,7 @@ export function ChemistryStep() {
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
   const [chemistryModules, setChemistryModules] = useState<DashboardChemistryModules>(DEFAULT_CHEMISTRY_MODULES);
   const [bodyConsentConfirmed, setBodyConsentConfirmed] = useState(false);
+  const [selectionEdited, setSelectionEdited] = useState(false);
   const [showBodyConsentModal, setShowBodyConsentModal] = useState(false);
   const [chemistrySessionLink, setChemistrySessionLink] = useState<{
     mobileDeepLink: string;
@@ -80,7 +81,7 @@ export function ChemistryStep() {
   }, [loadChemistry]);
 
   useEffect(() => {
-    if (!chemistry) {
+    if (!chemistry || selectionEdited) {
       return;
     }
     setChemistryModules({ ...chemistry.modules });
@@ -90,10 +91,10 @@ export function ChemistryStep() {
         : chemistry.availablePhotos.map((photo) => photo.id),
     );
     setBodyConsentConfirmed(Boolean(chemistry.bodyConsentAt));
-  }, [chemistry]);
+  }, [chemistry, selectionEdited]);
 
   useEffect(() => {
-    if (!chemistry || (chemistry.status !== "pending" && !chemistrySessionLink)) {
+    if (!chemistry || chemistryBusy || chemistry.status !== "pending") {
       return;
     }
     const intervalId = window.setInterval(() => {
@@ -104,7 +105,7 @@ export function ChemistryStep() {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [chemistry, chemistrySessionLink, loadChemistry]);
+  }, [chemistry, chemistryBusy, loadChemistry]);
 
   const selectedPhotoIdSet = useMemo(() => new Set(selectedPhotoIds), [selectedPhotoIds]);
   const chemistryAvailable = chemistry?.enabled ?? false;
@@ -122,16 +123,17 @@ export function ChemistryStep() {
     : chemistrySelectedCount > 0
     ? `${chemistrySelectedCount} previously selected`
     : "0 selected";
-  const chemistryReadyForContinue = Boolean(
-    chemistrySessionLink || chemistry?.hasInsights || chemistry?.status === "pending" || chemistry?.status === "ready",
+  const chemistryActive = Boolean(chemistryAvailable && chemistry?.consentAt && chemistry.status === "ready" && chemistry.hasInsights);
+  const chemistryReadyForContinue = !selectionEdited && Boolean(
+    chemistrySessionLink || chemistryActive || (chemistryAvailable && chemistry?.consentAt && chemistry.status === "pending"),
   );
   const chemistryCanReset = Boolean(
     chemistryAvailable &&
       chemistry &&
-      (chemistry.hasInsights || chemistry.status === "pending" || chemistry.status === "ready" || chemistry.consentAt),
+      (chemistry.status === "pending" || chemistry.status === "ready" || chemistry.consentAt),
   );
   const canStartChemistry =
-    chemistryAvailable && chemistryHasPhotos && selectedPhotoIds.length > 0 && !chemistryBusy;
+    chemistryAvailable && chemistryHasPhotos && selectedAvailablePhotoIds.length > 0 && !chemistryBusy;
 
   const goToMembership = useCallback(() => {
     markMembershipGateRequired();
@@ -143,12 +145,14 @@ export function ChemistryStep() {
   }, [navigate]);
 
   const handlePhotoToggle = (photoId: string) => {
+    setSelectionEdited(true);
     setSelectedPhotoIds((current) =>
       current.includes(photoId) ? current.filter((value) => value !== photoId) : [...current, photoId],
     );
   };
 
   const confirmBodyPresentationConsent = () => {
+    setSelectionEdited(true);
     setBodyConsentConfirmed(true);
     setShowBodyConsentModal(false);
     setChemistryModules((current) => ({ ...current, bodyPresentation: true }));
@@ -157,12 +161,14 @@ export function ChemistryStep() {
   const handleBodyPresentationChange = (checked: boolean) => {
     if (checked) {
       if (bodyConsentConfirmed || chemistry?.bodyConsentAt) {
+        setSelectionEdited(true);
         setChemistryModules((current) => ({ ...current, bodyPresentation: true }));
         return;
       }
       setShowBodyConsentModal(true);
       return;
     }
+    setSelectionEdited(true);
     setChemistryModules((current) => ({ ...current, bodyPresentation: false }));
   };
 
@@ -176,7 +182,7 @@ export function ChemistryStep() {
     setChemistryNotice(null);
     try {
       const session = await createDashboardChemistryMobileSession({
-        selectedPhotoIds,
+        selectedPhotoIds: selectedAvailablePhotoIds,
         modules: chemistryModules,
         bodyPresentationConfirmed:
           chemistryModules.bodyPresentation && (bodyConsentConfirmed || Boolean(chemistry?.bodyConsentAt)),
@@ -186,8 +192,9 @@ export function ChemistryStep() {
         mobileWebLink: session.mobileWebLink,
         expiresAt: session.expiresAt,
       });
-      setChemistryNotice("Chemistry is ready on your phone. Complete the scan there, then come back here or continue onward.");
+      setChemistryNotice("Your Chemistry choices are saved. Open the scan below to finish turning on Chemistry.");
       await loadChemistry();
+      setSelectionEdited(false);
     } catch (error) {
       console.error("intake chemistry session failed", error);
       const envelope = await readErrorEnvelope(error);
@@ -202,7 +209,7 @@ export function ChemistryStep() {
     chemistryModules,
     goToMembership,
     loadChemistry,
-    selectedPhotoIds,
+    selectedAvailablePhotoIds,
   ]);
 
   const handleResetChemistry = useCallback(async () => {
@@ -220,6 +227,7 @@ export function ChemistryStep() {
     try {
       await resetDashboardChemistry();
       await loadChemistry();
+      setSelectionEdited(false);
       setChemistryNotice("Chemistry reset. Choose profile photos and start again whenever you're ready.");
     } catch (error) {
       console.error("intake chemistry reset failed", error);
@@ -238,14 +246,14 @@ export function ChemistryStep() {
     void handleStartChemistry();
   };
 
-  const nextLabel = chemistryReadyForContinue || !chemistryAvailable ? "Continue to membership" : "Continue with Chemistry";
+  const nextLabel = chemistryReadyForContinue || !chemistryAvailable ? "Continue to membership" : selectionEdited && chemistry?.consentAt ? "Save Chemistry changes" : "Continue with Chemistry";
 
   if (loading) {
     return <div className="rounded-lg border border-slate-200 bg-white p-6">Loading Chemistry…</div>;
   }
 
   return (
-    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
+    <section className="min-w-0 space-y-6 rounded-lg border border-slate-200 bg-white p-3 sm:p-6">
       <header className="space-y-2">
         <h2 className="text-lg font-semibold text-slate-900">Chemistry</h2>
         <p className="text-sm text-slate-700">
@@ -262,7 +270,7 @@ export function ChemistryStep() {
       {chemistryAvailable && chemistry ? (
         <>
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Included in Chemistry</p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -281,17 +289,18 @@ export function ChemistryStep() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Body / physique presentation</p>
                 <p className="mt-1 text-xs text-slate-500">
                   Keep this off by default, or add it with separate consent for broad chemistry presentation cues.
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+              <label className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
                 <input
                   type="checkbox"
                   checked={chemistryModules.bodyPresentation}
+                  disabled={chemistryBusy}
                   onChange={(event) => handleBodyPresentationChange(event.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                 />
@@ -301,7 +310,7 @@ export function ChemistryStep() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-900">Select profile photos for Chemistry</p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -334,6 +343,7 @@ export function ChemistryStep() {
                         <input
                           type="checkbox"
                           checked={selected}
+                          disabled={chemistryBusy}
                           onChange={() => handlePhotoToggle(photo.id)}
                           className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                         />
@@ -366,20 +376,20 @@ export function ChemistryStep() {
 
       {chemistrySessionLink ? (
         <section className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[180px,1fr]">
-          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+          <div className="hidden items-center justify-center rounded-xl border border-slate-200 bg-white p-2 md:flex">
             <QRCodeSVG value={chemistrySessionLink.mobileWebLink} size={168} includeMargin />
           </div>
           <div className="space-y-2 text-sm text-slate-700">
             <p className="font-semibold text-slate-900">Continue Chemistry on your phone</p>
-            <p>Scan this QR code or open the mobile link to complete Chemistry with the photos selected above.</p>
+            <p>Tap the button below to finish with your selected photos.</p>
             <div className="flex flex-wrap gap-2">
               <a
                 href={chemistrySessionLink.mobileWebLink}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-400 hover:text-brand-700"
+                className="inline-flex min-h-11 items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
               >
-                Open mobile scan link
+                Open Chemistry scan
               </a>
             </div>
             <p className="text-xs text-slate-500">Session expires: {formatDateTime(chemistrySessionLink.expiresAt)}</p>
@@ -387,16 +397,17 @@ export function ChemistryStep() {
         </section>
       ) : null}
 
-      <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+      <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2" aria-label="Saved Chemistry settings">
         <p>Status: {chemistry ? formatChemistryStatusLabel(chemistry.status) : "unavailable"}</p>
         <p>Consent captured: {formatDateTime(chemistry?.consentAt ?? null)}</p>
-        <p>Selected profile photos: {selectedPhotoIds.length}</p>
+        <p>Saved profile photos: {chemistry?.consentAt ? chemistry.selectedPhotoIds.length : 0}</p>
         <p>Body consent captured: {formatDateTime(chemistry?.bodyConsentAt ?? null)}</p>
       </div>
 
-      {chemistry?.hasInsights ? (
+      {selectionEdited ? <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">You have unsaved Chemistry choices. Use the continue button below to save them.</p> : null}
+      {chemistryActive ? (
         <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          Chemistry insights are active and can now help softly rerank curated match drops.
+          {selectionEdited ? "Your previous Chemistry results are active. Save your choices and finish a new scan to update them." : "Chemistry insights are active and can now help softly rerank curated match drops."}
         </p>
       ) : null}
       {chemistryAvailable && (chemistryCanReset || !chemistryHasPhotos) ? (
@@ -414,6 +425,7 @@ export function ChemistryStep() {
           <button
             type="button"
             onClick={goToProfile}
+            disabled={chemistryBusy}
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-brand-400 hover:text-brand-700"
           >
             Manage in Profile
@@ -429,19 +441,19 @@ export function ChemistryStep() {
       <WizardNavigation
         onBack={() => navigate("/intake/rcfa")}
         backLabel="Back to RCFA"
+        disableBack={chemistryBusy}
         onNext={handleNext}
         nextLabel={chemistryBusy ? "Starting..." : nextLabel}
         disableNext={chemistryBusy || (!chemistryReadyForContinue && chemistryAvailable && !canStartChemistry)}
-        endSlot={
-          <button
-            type="button"
-            onClick={goToMembership}
-            className="text-sm font-medium text-slate-600 hover:text-brand-700"
-          >
-            Skip for now
-          </button>
-        }
       />
+      <button
+        type="button"
+        onClick={goToMembership}
+        disabled={chemistryBusy}
+        className="min-h-11 w-full text-sm font-medium text-slate-600 hover:text-brand-700 disabled:opacity-60"
+      >
+        {selectionEdited ? "Continue without saving changes" : "Skip for now"}
+      </button>
 
       {showBodyConsentModal ? (
         <div

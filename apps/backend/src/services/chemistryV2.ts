@@ -524,9 +524,10 @@ export function parseChemistryConsentV2(value: unknown, availablePhotoIds: strin
 }
 
 export function parseChemistryInsightsV2(value: unknown): ChemistryInsightsV2 | null {
-  const sanitized = sanitizeChemistryInsightsV2(value);
-  const parsed = insightsSchema.safeParse(sanitized);
-  return parsed.success ? (parsed.data as ChemistryInsightsV2) : null;
+  // Stored results must exist before sanitization, which supplies generation defaults.
+  // Otherwise a database JSON null becomes a fabricated, apparently completed scan.
+  const parsed = insightsSchema.passthrough().safeParse(value);
+  return parsed.success ? sanitizeChemistryInsightsV2(parsed.data) : null;
 }
 
 export function parseChemistryV2SessionMetadata(value: unknown): ChemistryV2SessionMetadata | null {
