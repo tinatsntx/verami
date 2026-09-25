@@ -689,7 +689,7 @@ export function MediaStep() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <fieldset className="space-y-4">
+      <fieldset className="min-w-0 space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Let matches meet you</legend>
 
         <div className="space-y-2">
