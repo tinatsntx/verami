@@ -619,7 +619,7 @@ export function MediaStep() {
     }
   }, [cameraStream, faceCheckSession, markFaceCheckPending, refreshIdentity]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("media")) return;
     if (!canContinue) {
@@ -635,8 +635,8 @@ export function MediaStep() {
       return;
     }
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -662,7 +662,9 @@ export function MediaStep() {
       setPhotoUploadNotice("Photo added from your device.");
     } catch (error) {
       const envelope = await readErrorEnvelope(error);
-      setPhotoUploadError(envelope?.message ?? "We couldn’t upload that photo yet. Try another image.");
+      setPhotoUploadError(envelope?.message === "profile_not_found"
+        ? "We couldn’t prepare your profile for this photo. Save your progress, reload, and try again."
+        : envelope?.message ?? "We couldn’t upload that photo yet. Try another image.");
     } finally {
       setPhotoUploading(false);
     }
@@ -1103,4 +1105,3 @@ export function MediaStep() {
     </form>
   );
 }
-

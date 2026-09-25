@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export type WizardNavigationProps = {
   onBack?: () => void;
@@ -9,7 +9,7 @@ export type WizardNavigationProps = {
   disableBack?: boolean;
   disableNext?: boolean;
   saving?: boolean;
-  onSave?: () => void;
+  onSave?: () => void | Promise<void | boolean>;
   saveLabel?: string;
   endSlot?: ReactNode;
 };
@@ -26,6 +26,11 @@ export function WizardNavigation({
   saveLabel = "Save draft",
   endSlot,
 }: WizardNavigationProps) {
+  const [saved, setSaved] = useState(false);
+  const handleSave = async () => {
+    setSaved(false);
+    if (await onSave?.() !== false) setSaved(true);
+  };
   return (
     <div className="mt-8 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap gap-2">
@@ -45,13 +50,14 @@ export function WizardNavigation({
         {onSave && (
           <button
             type="button"
-            onClick={onSave}
+            onClick={() => void handleSave()}
             disabled={saving}
             className="min-h-11 rounded-xl border border-transparent bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-60"
           >
             {saving ? "Saving..." : saveLabel}
           </button>
         )}
+        {saved && <p role="status" className="w-full text-sm text-slate-600">Progress saved. Use Continue to move to the next step.</p>}
       </div>
       <div className="order-first flex items-center gap-3 sm:order-last">
         {endSlot}

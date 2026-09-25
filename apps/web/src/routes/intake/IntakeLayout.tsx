@@ -3,11 +3,13 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { setLocalIntakeProgress } from "../../api/intakeStatus";
 import { SignedInBar } from "../../components/SignedInBar";
-import { StepIndicator } from "../../components/StepIndicator";
+import { HomeScreenHelp } from "../../components/HomeScreenHelp";
+import { StepIndicator, type Step } from "../../components/StepIndicator";
 import { IntakeProgressCard } from "../../components/member/IntakeProgressCard";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { intakeSteps } from "../../config/intakeSteps";
 import { useAuthSession } from "../../hooks/useAuthSession";
+import { useSession } from "../../hooks/useSession";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import "../../styles/warm-spark.css";
 import {
@@ -35,6 +37,8 @@ export function IntakeLayout() {
   const introduction = stepIntroductions[location.pathname.replace(/^\/intake\//, "").replace(/\/$/, "")];
   const navigate = useNavigate();
   const { session } = useAuthSession();
+  const { session: backendSession } = useSession();
+  const intakeSubmitted = Boolean(backendSession?.user?.intakeComplete || backendSession?.intake?.status === "SUBMITTED");
   const userId = session?.user?.id ?? null;
   const userEmail = session?.user?.email ?? null;
   const {
@@ -44,7 +48,16 @@ export function IntakeLayout() {
     sessionErrorMessage,
     sessionReauthStatus,
     resendSessionLink,
+    saveDraft,
+    saving,
+    loadingDraft,
   } = useIntakeWizard();
+  const changeStep = async (step: Step) => {
+    if (saving || loadingDraft) return;
+    if (!intakeSubmitted && await saveDraft({ currentStep: step.id }) === false) return;
+    setCurrentStep(step.id);
+    navigate(step.path);
+  };
   const networkMessage = validationErrors.network;
   const alertMessages = [sessionErrorMessage, networkMessage && networkMessage !== sessionErrorMessage ? networkMessage : null].filter(
     (message): message is string => Boolean(message),
@@ -151,7 +164,7 @@ export function IntakeLayout() {
             )}
           </div>
         )}
-        <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} />
+        <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} onStepChange={(step) => void changeStep(step)} />
         <main id="intake-form" tabIndex={-1} aria-label="Current profile step" className="verami-form scroll-mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_32px_rgba(30,27,75,0.04)] sm:p-8">
           <Outlet />
         </main>
@@ -159,13 +172,14 @@ export function IntakeLayout() {
           <summary className="cursor-pointer py-1 text-sm font-medium text-slate-600">Your progress & what comes next</summary>
           <div className="mt-4 space-y-4">
             <MemberJourneyCard model={intakeJourney} compact />
-            <IntakeProgressCard model={intakeProgress} />
+            <IntakeProgressCard model={intakeProgress} onStepChange={(step) => void changeStep(step)} />
           </div>
         </details>
         <details className="mt-3 rounded-2xl border border-slate-200 bg-white/60 p-4">
           <summary className="cursor-pointer py-1 text-sm font-medium text-slate-600">Signed-in account</summary>
-          <div className="mt-3"><SignedInBar /></div>
+          <div className="mt-3"><SignedInBar beforeSignOut={intakeSubmitted ? undefined : saveDraft} /></div>
         </details>
+        <div className="mt-3"><HomeScreenHelp /></div>
         <p className="px-2 py-5 text-xs leading-relaxed text-slate-500">
           RCFA Quick follows with 44 neutral, non-diagnostic items. We use your answers for matching, verification,
           and member support as described in our <Link to="/privacy" className="underline">Privacy Policy</Link>.

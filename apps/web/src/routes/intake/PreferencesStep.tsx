@@ -65,12 +65,12 @@ export function PreferencesStep() {
   const previous = intakeSteps[currentIndex - 1];
   const next = intakeSteps[currentIndex + 1];
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("preferences")) return;
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };

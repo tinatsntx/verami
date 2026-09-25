@@ -8,6 +8,8 @@ test.describe("Pilot intake smoke", () => {
     const userId = "user-pilot-1";
     let phoneVerified = false;
     let intakeSubmitted = false;
+    let savedDraft: Record<string, unknown> | null = null;
+    let savedStep = "account";
     let releaseDraft: () => void = () => undefined;
     const draftReady = new Promise<void>((resolve) => { releaseDraft = resolve; });
     await mockAuthenticatedUser(page, {
@@ -48,7 +50,7 @@ test.describe("Pilot intake smoke", () => {
           profile: null,
           intake: intakeSubmitted
             ? { id: "intake-1", status: "SUBMITTED", updatedAt: now }
-            : null,
+            : savedDraft ? { id: "intake-1", status: "DRAFT", currentStep: savedStep, updatedAt: now } : null,
           features: {
             canAccessIntake: true,
             canUseMessaging: true,
@@ -66,7 +68,7 @@ test.describe("Pilot intake smoke", () => {
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
-        body: JSON.stringify({ ok: true, draft: null, updatedAt: null }),
+        body: JSON.stringify({ ok: true, draft: savedDraft, currentStep: savedStep, updatedAt: now }),
       });
     });
 
@@ -85,6 +87,9 @@ test.describe("Pilot intake smoke", () => {
 
     await context.route(apiPath("/v1/intake/save-draft(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
+      const payload = route.request().postDataJSON();
+      savedDraft = payload.draft;
+      savedStep = payload.currentStep;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
@@ -285,7 +290,20 @@ test.describe("Pilot intake smoke", () => {
     await page.getByLabel("Smoking").selectOption("no");
     await page.getByLabel("Drinking").selectOption("no");
     await page.getByLabel("Kids").selectOption("open");
-    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.getByRole("button", { name: "Continue to Photos & trust" }).click();
+
+    await expect(page).toHaveURL(/\/intake\/media$/);
+    expect(savedStep).toBe("media");
+    // A fresh sign-in entry must restore the durable step and saved answers.
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/intake\/media$/);
+    await page.getByText('Your progress & what comes next', { exact: true }).click();
+    await page.getByRole('link', { name: 'Open Boundaries', exact: true }).click();
+    await expect(page.getByLabel('Kids')).toHaveValue('open');
+    await page.getByRole('link', { name: 'Open Photos & trust', exact: true }).click();
+    await expect(page).toHaveURL(/\/intake\/media$/);
+    expect(savedStep).toBe("media");
+    await page.screenshot({ path: "output/playwright/profile-photo-resume-mobile.png", fullPage: true });
 
     await page.getByRole("button", { name: "Save and continue" }).click();
 

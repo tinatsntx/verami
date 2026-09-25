@@ -6,8 +6,8 @@ describe("buildIntakeProgressModel", () => {
   it("marks the current step, required progress, and optional chemistry correctly", () => {
     const model = buildIntakeProgressModel("preferences");
 
-    expect(model.progressLabel).toBe("3/8 required steps completed");
-    expect(model.completionLabel).toBe("5 required steps remain");
+    expect(model.progressLabel).toBe("Step 4 of 9");
+    expect(model.completionLabel).toBe("8 required steps and 1 optional step");
     expect(model.resumeLabel).toContain("1 optional polish step remains");
 
     const preferences = model.steps.find((step) => step.id === "preferences");
@@ -22,8 +22,8 @@ describe("buildIntakeProgressModel", () => {
   it("treats chemistry as optional after RCFA is complete", () => {
     const model = buildIntakeProgressModel("chemistry");
 
-    expect(model.progressLabel).toBe("8/8 required steps completed");
-    expect(model.completionLabel).toBe("Required profile setup is complete");
+    expect(model.progressLabel).toBe("Step 9 of 9");
+    expect(model.completionLabel).toBe("8 required steps and 1 optional step");
     expect(model.afterCompletion).toContain("Chemistry stays additive");
   });
 });

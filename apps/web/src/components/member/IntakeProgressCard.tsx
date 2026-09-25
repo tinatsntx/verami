@@ -1,11 +1,14 @@
+import { Link } from "react-router-dom";
+import type { Step } from "../StepIndicator";
 import type { IntakeProgressModel } from "../../lib/memberJourney";
 
 type IntakeProgressCardProps = {
   model: IntakeProgressModel;
   className?: string;
+  onStepChange?: (step: Step) => void;
 };
 
-export function IntakeProgressCard({ model, className = "" }: IntakeProgressCardProps) {
+export function IntakeProgressCard({ model, className = "", onStepChange }: IntakeProgressCardProps) {
   return (
     <article
       className={[
@@ -38,10 +41,14 @@ export function IntakeProgressCard({ model, className = "" }: IntakeProgressCard
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         {model.steps.map((step) => (
-          <div
+          <Link
             key={step.id}
+            to={step.path}
+            aria-label={`Open ${step.title}`}
+            aria-current={step.status === "current" ? "step" : undefined}
+            onClick={onStepChange ? (event) => { event.preventDefault(); onStepChange(step); } : undefined}
             className={[
-              "rounded-2xl border p-4",
+              "rounded-2xl border p-4 transition hover:border-brand-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600",
               step.status === "current"
                 ? "border-[var(--verami-color-primary)] bg-[rgba(79,70,229,0.06)]"
                 : "border-slate-200 bg-slate-50",
@@ -64,7 +71,7 @@ export function IntakeProgressCard({ model, className = "" }: IntakeProgressCard
                   </span>
                 ) : step.status === "complete" ? (
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    Done
+                    Earlier step
                   </span>
                 ) : (
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
@@ -75,7 +82,7 @@ export function IntakeProgressCard({ model, className = "" }: IntakeProgressCard
             </div>
             <p className="mt-2 text-sm text-slate-700">{step.description}</p>
             <p className="mt-2 text-xs text-slate-500">{step.note}</p>
-          </div>
+          </Link>
         ))}
       </div>
 

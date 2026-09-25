@@ -5,6 +5,7 @@ import { Prisma } from '../prismaClient';
 
 import { chemistryV2Enabled } from '../config/flags';
 import { prisma } from '../db/prisma';
+import { ensureIntakePhotoProfile } from '../services/intakePhotoProfile';
 import { type JourneyExperimentKey } from '../domain/experiments/journeyExperiments';
 import { AppError, asyncHandler } from '../middleware/errors';
 import { isGodModeRequest } from '../services/godMode';
@@ -5870,8 +5871,8 @@ dashboardRouter.get(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -5883,7 +5884,7 @@ dashboardRouter.get(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const storedPhotos = asProfilePhotos(user.profile?.photos);
     const filteredStoredPhotos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (filteredStoredPhotos.length !== storedPhotos.length) {
       await prisma.profile.update({
@@ -5942,8 +5943,8 @@ dashboardRouter.post(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -5955,7 +5956,8 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
+    const storedPhotos = asProfilePhotos(profile.photos);
     const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (photos.length !== storedPhotos.length) {
       await prisma.profile.update({
@@ -6046,8 +6048,8 @@ dashboardRouter.post(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -6059,7 +6061,8 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
+    const storedPhotos = asProfilePhotos(profile.photos);
     const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (photos.length !== storedPhotos.length) {
       await prisma.profile.update({

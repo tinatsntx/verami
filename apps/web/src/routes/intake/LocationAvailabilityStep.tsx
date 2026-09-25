@@ -516,12 +516,12 @@ export function LocationAvailabilityStep() {
     map.setView([coordinateLat, coordinateLng], Math.max(map.getZoom(), FOCUSED_ZOOM));
   }, [coordinateLat, coordinateLng]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("location")) return;
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };

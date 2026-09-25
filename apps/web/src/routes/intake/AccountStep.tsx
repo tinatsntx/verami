@@ -526,7 +526,7 @@ export function AccountStep() {
     showSuccess,
   ]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("account")) return;
     if (!emailVerified) {
@@ -542,8 +542,8 @@ export function AccountStep() {
       return;
     }
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };

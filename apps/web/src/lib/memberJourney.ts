@@ -399,23 +399,16 @@ export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId): Intak
   }));
   const requiredSteps = steps.filter((step) => step.required);
   const optionalSteps = steps.filter((step) => !step.required);
-  const completedRequired = requiredSteps.filter((step) => step.status === "complete").length;
-  const remainingRequired = requiredSteps.filter((step) => step.status !== "complete").length;
   const remainingOptional = optionalSteps.filter((step) => step.status !== "complete").length;
   const currentStep = steps[currentIndex] ?? steps[0];
 
   return {
     title: "Profile setup progress",
     summary:
-      "This is one guided flow: finish the required profile and trust steps, then move into readiness checks, curated matches, and real plans.",
+      "Choose a step to open it. Your answers are saved before moving. Required checks still apply when you submit your profile.",
     currentStepLabel: `${currentStep.title}: ${currentStep.note}`,
-    progressLabel: `${completedRequired}/${requiredSteps.length} required steps completed`,
-    completionLabel:
-      remainingRequired > 1
-        ? `${remainingRequired} required steps remain`
-        : remainingRequired === 1
-          ? "1 required step remains"
-          : "Required profile setup is complete",
+    progressLabel: `Step ${currentIndex + 1} of ${steps.length}`,
+    completionLabel: `${requiredSteps.length} required steps and ${optionalSteps.length} optional step`,
     resumeLabel:
       remainingOptional > 0
         ? `You can pause and resume later. ${remainingOptional} optional polish step remains after the required path.`

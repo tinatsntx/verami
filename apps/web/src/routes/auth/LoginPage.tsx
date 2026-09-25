@@ -5,8 +5,10 @@ import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { devSignIn, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { ConnectionArtwork } from "../../components/ConnectionArtwork";
+import { HomeScreenHelp } from "../../components/HomeScreenHelp";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { fetchSession } from "../../api/session";
+import { intakeSteps } from "../../config/intakeSteps";
 import { buildStaticMemberJourney, resolveMemberJourneyStepFromPath } from "../../lib/memberJourney";
 import "../../styles/warm-spark.css";
 
@@ -74,8 +76,8 @@ export function LoginPage() {
       const backendSession = await fetchSession();
       const intakeComplete = Boolean(backendSession?.user?.intakeComplete || backendSession?.intake?.status === "SUBMITTED");
 
-      if (!intakeComplete && isDashboardPath(target)) {
-        return INTAKE_START_PATH;
+      if (!intakeComplete && (isDashboardPath(target) || target === INTAKE_START_PATH)) {
+        return intakeSteps.find((step) => step.id === backendSession?.intake?.currentStep)?.path ?? INTAKE_START_PATH;
       }
 
       if (intakeComplete && target.startsWith("/intake")) {
@@ -311,6 +313,7 @@ export function LoginPage() {
               </Link>
               .
             </div>
+            <HomeScreenHelp />
             <details className="border-t border-slate-200 pt-3">
               <summary className="cursor-pointer py-2 text-sm font-medium text-slate-600">What happens after sign-in?</summary>
               <div className="mt-3"><MemberJourneyCard model={loginJourney} compact /></div>
