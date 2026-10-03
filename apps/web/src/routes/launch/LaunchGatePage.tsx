@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { checkLaunchStatus, type LaunchGeoInput, type LaunchStatusDecision } from "../../api/launch";
 import { fetchIntakeStatus } from "../../api/intakeStatus";
@@ -199,7 +199,7 @@ export function LaunchGatePage() {
     return query ? `/waitlist?${query}` : "/waitlist";
   }, [stateFromQuery, zipFromQuery]);
 
-  // A waitlist is a safe destination only after the server has made a hard
+  // A confirmed waitlist recommendation requires the server to make a hard
   // outside-Texas decision. Positive coarse Texas evidence (including the
   // privacy-safe state handoff) suppresses it even if a stale or transient
   // response says the user cannot continue yet.
@@ -590,6 +590,14 @@ export function LaunchGatePage() {
             </button>
             <p className="text-xs text-slate-500">If you already have an account, use the login link above.</p>
           </>
+        )}
+        {(view === "needs_geo" || view === "ineligible" || view === "error") && (
+          <Link
+            to={waitlistPath}
+            className="inline-flex min-h-11 w-fit items-center rounded text-sm font-semibold text-brand-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
+          >
+            Outside Texas? Join the nationwide waitlist.
+          </Link>
         )}
         <details className="mt-2 border-t border-slate-200 pt-4">
           <summary className="cursor-pointer py-2 text-sm font-medium text-slate-600">How Verami works</summary>
