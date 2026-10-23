@@ -11,6 +11,7 @@ import {
   requestAccountDeletion,
   requestDataExport,
   verifyDeletionReauthProof,
+  type PrivacyReauthIntent,
 } from "../services/accountDeletionService";
 
 export const accountDeletionRouter = Router();
@@ -26,18 +27,18 @@ const reauthRequestSchema = z
     confirmText: z.string().trim().optional(),
     password: z.string().trim().optional(),
     totp: z.string().trim().optional(),
-    intent: z.enum(["deletion", "export"]).default("deletion"),
+    intent: z.enum(["deletion", "export", "cancel_deletion"]).default("deletion"),
   })
   .strict();
 
-function requireDeletionReauth(req: Request): void {
+function requireDeletionReauth(req: Request, intent: PrivacyReauthIntent): void {
   const userId = req.user?.id;
   if (!userId) {
     throw new AppError(401, "unauthorized");
   }
   const timestamp = req.get("x-session-reauth") ?? undefined;
   const signature = req.get("x-session-reauth-signature") ?? undefined;
-  verifyDeletionReauthProof(userId, timestamp, signature);
+  verifyDeletionReauthProof(userId, timestamp, signature, intent);
 }
 
 accountDeletionRouter.get(
@@ -66,7 +67,7 @@ accountDeletionRouter.post(
       }
     }
 
-    const proof = issueDeletionReauthProof(userId);
+    const proof = issueDeletionReauthProof(userId, payload.intent);
     res.json({ data: proof });
   }),
 );
@@ -78,7 +79,7 @@ accountDeletionRouter.post(
     if (!userId) {
       throw new AppError(401, "unauthorized");
     }
-    requireDeletionReauth(req);
+    requireDeletionReauth(req, "deletion");
     const payload = deletionRequestSchema.parse(req.body ?? {});
     const state = await requestAccountDeletion(userId, payload.reason);
     res.status(202).json({ data: state });
@@ -92,7 +93,7 @@ accountDeletionRouter.post(
     if (!userId) {
       throw new AppError(401, "unauthorized");
     }
-    requireDeletionReauth(req);
+    requireDeletionReauth(req, "cancel_deletion");
     const state = await cancelAccountDeletionRequest(userId);
     res.json({ data: state });
   }),
@@ -117,7 +118,7 @@ accountDeletionRouter.post(
     if (!userId) {
       throw new AppError(401, "unauthorized");
     }
-    requireDeletionReauth(req);
+    requireDeletionReauth(req, "export");
     const state = await requestDataExport(userId);
     res.status(201).json({ data: state });
   }),
