@@ -44,7 +44,7 @@ beforeEach(() => {
   find.mockImplementation(async () => claim);
   update.mockImplementation(async ({ data }) => { claim = { ...claim, ...data }; return claim; });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('credential verification email rendering boundary', () => {
   it.each([
