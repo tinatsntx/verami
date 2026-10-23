@@ -1,12 +1,17 @@
 import { paymentsConfig } from "../config/payments.js";
 
-type PaypalOrder = {
+export type PaypalAmount = { currency_code: string; value: string };
+
+export type PaypalOrder = {
   id: string;
   status: string;
+  intent?: string;
   links?: Array<{ href: string; rel: string; method?: string }>;
   purchase_units?: Array<{
+    custom_id?: string;
+    amount?: PaypalAmount;
     payments?: {
-      authorizations?: Array<{ id: string; status: string }>;
+      authorizations?: Array<{ id: string; status: string; amount?: PaypalAmount }>;
     };
   }>;
 };
@@ -15,6 +20,7 @@ type CreateHoldOptions = {
   returnUrl?: string;
   cancelUrl?: string;
   customId?: string;
+  requestId?: string;
 };
 
 type PaypalTokenResponse = {
@@ -69,6 +75,7 @@ async function paypalRequest<T>(path: string, init: RequestInit = {}): Promise<T
     const text = await response.text();
     throw new Error(`PayPal request failed (${response.status}): ${text}`);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -89,6 +96,10 @@ export async function createHold(amountCents: number, currency: string, options:
   }
   const order = await paypalRequest<PaypalOrder>("/v2/checkout/orders", {
     method: "POST",
+    headers: {
+      Prefer: "return=representation",
+      ...(options.requestId ? { "PayPal-Request-Id": options.requestId } : {}),
+    },
     body: JSON.stringify({
       intent: "AUTHORIZE",
       purchase_units: [
@@ -120,6 +131,10 @@ export function getApprovalLink(order: PaypalOrder): string | null {
 export async function authorizeOrder(orderId: string): Promise<PaypalOrder> {
   return paypalRequest<PaypalOrder>(`/v2/checkout/orders/${orderId}/authorize`, {
     method: "POST",
+    headers: {
+      Prefer: "return=representation",
+      "PayPal-Request-Id": `date-stake-auth:${orderId}`,
+    },
   });
 }
 

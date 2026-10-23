@@ -11,8 +11,8 @@ import {
   setDateStakeStatus
 } from "../services/dateStakeService.js";
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
-import { authorizeOrder, createHold, getApprovalLink, getOrder, voidAuthorization } from "../paypal/stakeClient.js";
-import { AppError } from "../middleware/errors.js";
+import { voidAuthorization } from "../paypal/stakeClient.js";
+import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
 
 const router = Router();
 
@@ -40,52 +40,6 @@ const completeSchema = z.object({
 const cancelSchema = z.object({
   grace: z.boolean().optional()
 });
-
-const authorizeSchema = z
-  .object({
-    userId: z.string().uuid().optional(),
-    orderId: z.string().trim().min(1).optional(),
-    payerId: z.string().trim().min(1).optional(),
-  })
-  .strict();
-
-function parseOrigins(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
-}
-
-function pickStakesReturnBase(req: any): string {
-  const origin = req.get("origin")?.trim();
-  const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
-  const extraAllowed = [
-    "https://duet-concierge-web.onrender.com",
-    "https://verami-intake-web-node.onrender.com",
-    "https://verami.app",
-    "https://www.verami.app",
-    "https://intake.verami.app",
-  ];
-
-  const allowlist = new Set<string>([...allowedEnv, ...extraAllowed]);
-  if (process.env.NODE_ENV !== "production") {
-    ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"].forEach(
-      (candidate) => allowlist.add(candidate),
-    );
-  }
-
-  if (origin && allowlist.has(origin)) {
-    return origin.replace(/\/+$/, "");
-  }
-
-  return (
-    process.env.SELFIE_CAPTURE_BASE_URL ??
-    process.env.FRONTEND_ORIGIN ??
-    process.env.APP_URL ??
-    "https://intake.verami.app"
-  ).replace(/\/+$/, "");
-}
 
 router.post("/initiate", requireBasicIdentity(), async (req, res) => {
   try {
@@ -173,106 +127,11 @@ router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
   const update: any = {};
   if (userId === stake.initiatorId) update.initiatorOptIn = optIn;
   if (userId === stake.counterpartId) update.counterpartOptIn = optIn;
-  const updated = await setDateStakeStatus(id, stake.status, update);
+  const updated = await prisma.dateStake.update({ where: { id }, data: update });
   res.json({ ok: true, stake: updated });
 });
 
-router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) => {
-  try {
-    const { id } = req.params as { id: string };
-    const authorizePayload = authorizeSchema.parse(req.body ?? {});
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = await assertParticipant(id, userId);
-    if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-    if (!stake.initiatorOptIn || !stake.counterpartOptIn) {
-      return res.status(400).json({ ok: false, error: "both_participants_must_opt_in" });
-    }
-
-    let orderId = stake.paypalOrderId ?? authorizePayload.orderId ?? null;
-    if (!orderId) {
-      const baseUrl = pickStakesReturnBase(req);
-      const returnUrl = `${baseUrl}/stakes?stakeId=${encodeURIComponent(stake.id)}&approved=1`;
-      const cancelUrl = `${baseUrl}/stakes?stakeId=${encodeURIComponent(stake.id)}&cancelled=1`;
-      const order = await createHold(stake.amountCents, stake.currency, {
-        returnUrl,
-        cancelUrl,
-        customId: stake.id,
-      });
-      orderId = order.id;
-      const approvalUrl = getApprovalLink(order);
-      const pendingStake = await setDateStakeStatus(stake.id, stake.status, {
-        paypalOrderId: orderId,
-        updatedAt: new Date(),
-      });
-      if (approvalUrl) {
-        return res.json({
-          ok: true,
-          stake: pendingStake,
-          orderId,
-          approvalUrl,
-          requiresApproval: true,
-        });
-      }
-    }
-
-    if (!orderId) {
-      throw new AppError(500, "order_missing", "Unable to create PayPal order.");
-    }
-
-    let authorized;
-    try {
-      authorized = await authorizeOrder(orderId);
-    } catch (error: any) {
-      const message = String(error?.message ?? "").toLowerCase();
-      if (
-        message.includes("payer_action_required") ||
-        message.includes("order not approved") ||
-        message.includes("payer has not approved")
-      ) {
-        let approvalUrl: string | null = null;
-        try {
-          const order = await getOrder(orderId);
-          approvalUrl = getApprovalLink(order);
-        } catch {
-          approvalUrl = null;
-        }
-        return res.status(409).json({
-          ok: false,
-          error: "payer_approval_required",
-          orderId,
-          approvalUrl,
-        });
-      }
-      throw error;
-    }
-
-    const authorizationId = authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
-    const updated = await setDateStakeStatus(stake.id, "authorized", {
-      paypalOrderId: orderId,
-      paypalAuthorizationId: authorizationId,
-      authorizedAt: new Date(),
-      updatedAt: new Date()
-    });
-    await recordMatchRankingOutcomeForUsers({
-      userIds: [updated.initiatorId, updated.counterpartId],
-      type: "date_stake_authorized",
-      meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
-      requestId: (req as any).requestId ?? null,
-    });
-    res.json({
-      ok: true,
-      stake: updated,
-      orderId,
-      authorizationId
-    });
-  } catch (error: any) {
-    console.error("[date-stakes] authorize error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "authorize_failed" });
-  }
-});
+router.post("/:id/authorize-paypal", requireBasicIdentity(), authorizeDateStakeHandler);
 
 router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
@@ -283,14 +142,14 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   }
   const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  if (stake.paypalAuthorizationId) {
+  const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: grace ? "grace_cancel" : "cancelled" });
+  if (updated.paypalAuthorizationId) {
     try {
-      await voidAuthorization(stake.paypalAuthorizationId);
+      await voidAuthorization(updated.paypalAuthorizationId);
     } catch (error: any) {
       console.warn("[date-stakes] void on cancel failed", error?.message || error);
     }
   }
-  const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: grace ? "grace_cancel" : "cancelled" });
   res.json({ ok: true, stake: updated });
 });
 
