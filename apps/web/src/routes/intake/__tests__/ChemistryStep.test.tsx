@@ -50,9 +50,22 @@ describe("ChemistryStep", () => {
   ])("does not show active or bypass saving for inconsistent saved state %j", async (changes) => {
     fetchDashboardChemistryMock.mockResolvedValue({ ok: true, chemistry: chemistryFixture({ hasInsights: true, ...changes }) });
     render(<MemoryRouter><ChemistryStep /></MemoryRouter>);
-    expect(await screen.findByRole("button", { name: "Continue with Chemistry" })).toBeEnabled();
+    const continueButton = await screen.findByRole("button", { name: "Continue with Chemistry" });
+    await waitFor(() => expect(continueButton).toBeEnabled());
     expect(screen.queryByText(/Chemistry insights are active/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue to membership" })).not.toBeInTheDocument();
+  });
+
+  it("enables Continue after the saved photo selection finishes loading", async () => {
+    let resolveState!: (value: Awaited<ReturnType<typeof dashboardApi.fetchDashboardChemistry>>) => void;
+    fetchDashboardChemistryMock.mockReturnValue(new Promise((resolve) => { resolveState = resolve; }));
+    render(<MemoryRouter><ChemistryStep /></MemoryRouter>);
+    expect(screen.getByText("Loading Chemistry…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue with Chemistry" })).not.toBeInTheDocument();
+    await act(async () => { resolveState({ ok: true, chemistry: chemistryFixture({ status: "error", consentAt: "2026-09-25T12:00:00.000Z", hasInsights: true }) }); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue with Chemistry" })).toBeEnabled());
+    expect(createDashboardChemistryMobileSessionMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Chemistry insights are active/)).not.toBeInTheDocument();
   });
 
   it("saves separately confirmed body choices instead of navigating past them", async () => {
