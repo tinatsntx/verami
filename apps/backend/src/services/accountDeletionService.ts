@@ -220,22 +220,9 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
 
   for (const request of due) {
     const now = new Date();
-    const artifactPurge = await purgeUserSensitiveArtifacts(request.userId).catch((error) => {
-      console.warn("[account-deletion] artifact purge failed", {
-        requestId: request.id,
-        userId: request.userId,
-        error: serializeJobError(error),
-      });
-      return {
-        selfieKeysDeleted: 0,
-        faceCheckKeysDeleted: 0,
-        chemistryKeysDeleted: 0,
-      } satisfies ArtifactPurgeSummary;
-    });
-
-    summary.artifactPurge.selfieKeysDeleted += artifactPurge.selfieKeysDeleted;
-    summary.artifactPurge.faceCheckKeysDeleted += artifactPurge.faceCheckKeysDeleted;
-    summary.artifactPurge.chemistryKeysDeleted += artifactPurge.chemistryKeysDeleted;
+    let artifactPurge: ArtifactPurgeSummary = {
+      selfieKeysDeleted: 0, faceCheckKeysDeleted: 0, chemistryKeysDeleted: 0,
+    };
 
     try {
       const result = await prisma.$transaction(async (tx) => {
@@ -251,6 +238,11 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           };
         }
 
+        artifactPurge = await purgeUserSensitiveArtifacts(request.userId, tx);
+        summary.artifactPurge.selfieKeysDeleted += artifactPurge.selfieKeysDeleted;
+        summary.artifactPurge.faceCheckKeysDeleted += artifactPurge.faceCheckKeysDeleted;
+        summary.artifactPurge.chemistryKeysDeleted += artifactPurge.chemistryKeysDeleted;
+        await tx.profilePhotoUpload.deleteMany({ where: { userId: request.userId } });
         const deletingUser = await tx.user.findUnique({
           where: { id: current.userId },
           select: { email: true },
@@ -314,7 +306,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           outcome: "completed" as const,
           exportsExpired,
         };
-      });
+      }, { timeout: 60_000 });
 
       summary.exportsExpired += result.exportsExpired;
       if (result.outcome === "completed") {

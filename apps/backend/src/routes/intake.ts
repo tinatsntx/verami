@@ -284,16 +284,17 @@ export async function submitIntakeSubmission(
     dealbreakers: submission.dealbreakers,
   };
   const submittedAt = new Date();
-  const existingProfilePhotos = Array.isArray(user.profile?.photos)
-    ? user.profile.photos.filter(
-        (photo): photo is string => typeof photo === "string" && photo.trim().length > 0,
-      )
-    : [];
-  const profilePhotos = Array.from(
-    new Set([...existingProfilePhotos, ...(submission.media.photos ?? [])]),
-  );
-
   const updatedUser = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const currentProfile = await tx.profile.findUnique({
+      where: { userId: user.id }, select: { photos: true },
+    });
+    const existingProfilePhotos = Array.isArray(currentProfile?.photos)
+      ? currentProfile.photos.filter(
+          (photo): photo is string => typeof photo === "string" && photo.trim().length > 0,
+        )
+      : [];
+    const profilePhotos = Array.from(new Set([...existingProfilePhotos, ...(submission.media.photos ?? [])]));
     const updated = await tx.user.update({
       where: { id: user.id },
       data: {

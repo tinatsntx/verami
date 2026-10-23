@@ -28,6 +28,13 @@ describeDb('first intake photo with real persistence', () => {
   });
 
   afterAll(async () => {
+    const profile = await prisma.profile.findUnique({ where: { userId } });
+    for (const key of (profile?.photos ?? []) as string[]) {
+      if (key.startsWith(`profile-photos/${userId}/`) && !key.includes('..')) {
+        await fs.unlink(path.resolve(process.cwd(), 'uploads', key)).catch(() => undefined);
+      }
+    }
+    await prisma.profilePhotoUpload.deleteMany({ where: { userId } });
     await prisma.user.deleteMany({ where: { id: userId } });
     if (storedKey?.startsWith(`profile-photos/${userId}/`) && !storedKey.includes('..')) {
       await fs.unlink(path.resolve(process.cwd(), 'uploads', storedKey)).catch(() => undefined);
@@ -61,5 +68,19 @@ describeDb('first intake photo with real persistence', () => {
     expect(remove.status).toBe(200);
     expect(remove.body.photos).toEqual([]);
     expect((await prisma.profile.findUniqueOrThrow({ where: { userId } })).photos).toEqual([]);
+    await expect(fs.access(path.resolve(process.cwd(), 'uploads', storedKey!))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await prisma.profilePhotoUpload.count({ where: { userId } })).toBe(0);
+  });
+
+  it('serializes concurrent real uploads within quota without losing stored references', async () => {
+    const results = await Promise.all([1, 2, 3, 4].map((i) => request(app)
+      .post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from(`synthetic ${i}`), { filename: 'synthetic.jpg', contentType: 'image/jpeg' })));
+    expect(results.map((response) => response.status).sort()).toEqual([200, 200, 200, 403]);
+    const profile = await prisma.profile.findUniqueOrThrow({ where: { userId } });
+    const keys = profile.photos as string[];
+    expect(new Set(keys).size).toBe(3);
+    for (const key of keys) await fs.access(path.resolve(process.cwd(), 'uploads', key));
+    expect(await prisma.profilePhotoUpload.count({ where: { userId } })).toBe(0);
   });
 });

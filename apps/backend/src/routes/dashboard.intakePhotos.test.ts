@@ -5,14 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../services/userActivity', () => ({ recordUserActivity: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../services/profilePhotoStorage', async () => ({
   ...await vi.importActual<typeof import('../services/profilePhotoStorage')>('../services/profilePhotoStorage'),
-  uploadProfilePhoto: vi.fn().mockResolvedValue('profile-photos/owner/photo.jpg'),
+  uploadProfilePhoto: vi.fn(),
+  createProfilePhotoStorageKey: vi.fn(),
+  deleteProfilePhoto: vi.fn().mockResolvedValue(undefined),
   resolveProfilePhotoDisplayUrl: vi.fn(async (value: string) =>
     value.startsWith('https:') ? value : `/uploads/${value}`),
 }));
 
 import { createApp } from '../app';
 import { prisma } from '../db/prisma';
-import { uploadProfilePhoto } from '../services/profilePhotoStorage';
+import { uploadProfilePhoto, createProfilePhotoStorageKey, deleteProfilePhoto, resolveProfilePhotoDisplayUrl } from '../services/profilePhotoStorage';
 
 process.env.JWT_SECRET = 'test-jwt-secret';
 const userId = '11111111-1111-4111-8111-111111111111';
@@ -22,11 +24,53 @@ const userFind = vi.spyOn(prisma.user, 'findUnique');
 const draftFind = vi.spyOn(prisma.intakeDraft, 'findUnique');
 const profileUpsert = vi.spyOn(prisma.profile, 'upsert');
 const profileUpdate = vi.spyOn(prisma.profile, 'update');
+const profileFind = vi.spyOn(prisma.profile, 'findUnique');
+const transaction = vi.spyOn(prisma, '$transaction');
+const journalFind = vi.spyOn(prisma.profilePhotoUpload, 'findMany');
+const journalCreate = vi.spyOn(prisma.profilePhotoUpload, 'create');
+const journalDelete = vi.spyOn(prisma.profilePhotoUpload, 'delete');
+const journalCount = vi.spyOn(prisma.profilePhotoUpload, 'count');
+const journalGet = vi.spyOn(prisma.profilePhotoUpload, 'findUnique');
+const journalMark = vi.spyOn(prisma.profilePhotoUpload, 'updateMany');
+let pending: Array<{ userId: string; storageKey: string; cleanupRequired?: boolean }> = [];
 let profile: { photos: string[] } | null;
 
 describe('profile photos before intake submission', () => {
   beforeEach(() => {
+    vi.mocked(deleteProfilePhoto).mockReset().mockResolvedValue(undefined);
     profile = null;
+    vi.mocked(createProfilePhotoStorageKey).mockReset().mockReturnValue(`profile-photos/${userId}/photo.jpg`);
+    vi.mocked(uploadProfilePhoto).mockReset().mockImplementation(async (_user, _file, key) => key!);
+    pending = [];
+    journalFind.mockImplementation(() => Promise.resolve(pending.filter((item) => item.cleanupRequired)) as never);
+    journalCount.mockImplementation(() => Promise.resolve(pending.length) as never);
+    journalGet.mockImplementation((args) => Promise.resolve(pending.find((item) => item.storageKey === args.where.storageKey) ?? null) as never);
+    journalMark.mockImplementation(() => {
+      pending.forEach((item) => { item.cleanupRequired = true; });
+      return Promise.resolve({ count: pending.length }) as never;
+    });
+    journalCreate.mockImplementation((args) => {
+      pending.push(args.data as { userId: string; storageKey: string });
+      return Promise.resolve(args.data) as never;
+    });
+    journalDelete.mockImplementation((args) => {
+      pending = pending.filter((item) => item.storageKey !== args.where.storageKey);
+      return Promise.resolve({}) as never;
+    });
+    let queue = Promise.resolve();
+    transaction.mockImplementation((callback: any) => {
+      const result = queue.then(() => callback({
+        $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
+        profile: { findUnique: profileFind, update: profileUpdate },
+        profilePhotoUpload: {
+          delete: journalDelete, create: journalCreate, findMany: journalFind,
+          findUnique: journalGet, count: journalCount,
+        },
+      }));
+      queue = result.then(() => undefined, () => undefined);
+      return result as never;
+    });
+    profileFind.mockImplementation(() => Promise.resolve(profile) as never);
     userFind.mockImplementation(() => Promise.resolve({
       id: userId, email: 'synthetic@example.com', intakeComplete: false,
       planStatus: 'inactive', membershipActiveUntil: null,
@@ -64,13 +108,14 @@ describe('profile photos before intake submission', () => {
       create: expect.objectContaining({ userId, displayName: 'Synthetic Member', consentMatchmaking: false, consentVerification: false }),
       update: {},
     }));
-    expect(uploadProfilePhoto).toHaveBeenCalledWith(userId, expect.any(Object));
+    expect(uploadProfilePhoto).toHaveBeenCalledWith(userId, expect.any(Object), `profile-photos/${userId}/photo.jpg`);
     const reloaded = await request(app).get('/v1/me/profile/photos').set('Authorization', `Bearer ${token}`);
     expect(reloaded.body.photos.map((url: string) => new URL(url).pathname))
       .toEqual(response.body.photos.map((url: string) => new URL(url).pathname));
     const removed = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`);
     expect(removed.status).toBe(200);
     expect(removed.body.photos).toEqual([]);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, `profile-photos/${userId}/photo.jpg`);
   });
 
   it('accepts a photo link using the same saved-basics path', async () => {
@@ -109,4 +154,128 @@ describe('profile photos before intake submission', () => {
     expect(profileUpsert).not.toHaveBeenCalled();
     expect(uploadProfilePhoto).not.toHaveBeenCalled();
   });
+
+  it('keeps the storage reference and quota occupied when backing deletion fails', async () => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    profile = { photos: [key] };
+    vi.mocked(deleteProfilePhoto).mockRejectedValueOnce(new Error('synthetic provider outage'));
+    const response = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(500);
+    expect(profile.photos).toEqual([key]);
+    expect(profileUpdate).not.toHaveBeenCalled();
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(profile.photos).toEqual([]);
+  });
+
+  it('removes linked URLs without deleting any provider object', async () => {
+    profile = { photos: ['https://example.test/linked-photo.jpg'] };
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('compensates an uploaded object when profile persistence fails', async () => {
+    profile = { photos: [] };
+    profileUpdate.mockRejectedValueOnce(new Error('synthetic persistence failure'));
+    await request(app).post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic bytes'), { filename: 'photo.jpg', contentType: 'image/jpeg' }).expect(500);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, `profile-photos/${userId}/photo.jpg`);
+    expect(profile.photos).toEqual([]);
+  });
+
+  it('does not prune storage references when availability checking fails', async () => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    profile = { photos: [key] };
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockRejectedValueOnce(new Error('synthetic lookup outage'));
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(500);
+    expect(profile.photos).toEqual([key]);
+    expect(profileUpdate).not.toHaveBeenCalled();
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('deletes backing storage once when removing a normalized duplicate reference', async () => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    profile = { photos: [key, key] };
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(profile.photos).toEqual([]);
+  });
+  it('preserves both successful uploads arriving concurrently', async () => {
+    profile = { photos: [] };
+    vi.mocked(createProfilePhotoStorageKey)
+      .mockReturnValueOnce(`profile-photos/${userId}/first.jpg`)
+      .mockReturnValueOnce(`profile-photos/${userId}/second.jpg`);
+    const responses = await Promise.all([1, 2].map((i) => request(app)
+      .post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from(`synthetic ${i}`), { filename: 'photo.jpg', contentType: 'image/jpeg' })));
+    expect(responses.map((r) => r.status)).toEqual([200, 200]);
+    expect(profile.photos).toEqual([`profile-photos/${userId}/first.jpg`, `profile-photos/${userId}/second.jpg`]);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('rechecks capacity under the lock before creating the losing concurrent upload', async () => {
+    profile = { photos: ['https://example.test/one.jpg', 'https://example.test/two.jpg'] };
+    vi.mocked(createProfilePhotoStorageKey)
+      .mockReturnValueOnce(`profile-photos/${userId}/first.jpg`)
+      .mockReturnValueOnce(`profile-photos/${userId}/second.jpg`);
+    const responses = await Promise.all([1, 2].map((i) => request(app)
+      .post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from(`synthetic ${i}`), { filename: 'photo.jpg', contentType: 'image/jpeg' })));
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 403]);
+    expect(profile.photos).toHaveLength(3);
+    expect(uploadProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('keeps a durable recovery key when persistence and immediate storage cleanup both fail', async () => {
+    profile = { photos: [] };
+    profileUpdate.mockRejectedValueOnce(new Error('synthetic DB write failure'));
+    vi.mocked(deleteProfilePhoto).mockRejectedValueOnce(new Error('synthetic storage outage'));
+    await request(app).post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic'), { filename: 'photo.jpg', contentType: 'image/jpeg' }).expect(500);
+    expect(pending).toEqual([{ userId, storageKey: `profile-photos/${userId}/photo.jpg`, cleanupRequired: true }]);
+    expect(journalCreate.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(uploadProfilePhoto).mock.invocationCallOrder[0]);
+    await request(app).post('/v1/me/profile/photos').set('Authorization', `Bearer ${token}`)
+      .send({ url: 'https://example.test/new.jpg' }).expect(200);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(2);
+    expect(pending).toEqual([]);
+    expect(profile.photos).toEqual(['https://example.test/new.jpg']);
+  });
+
+  it('does not create another blob while a previous cleanup is still failing', async () => {
+    profile = { photos: [] };
+    pending = [{ userId, storageKey: `profile-photos/${userId}/pending.jpg`, cleanupRequired: true }];
+    vi.mocked(deleteProfilePhoto).mockRejectedValue(new Error('synthetic storage outage'));
+    await request(app).post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic'), { filename: 'photo.jpg', contentType: 'image/jpeg' }).expect(500);
+    expect(uploadProfilePhoto).not.toHaveBeenCalled();
+    expect(journalCreate).not.toHaveBeenCalled();
+    expect(pending).toHaveLength(1);
+  });
+
+  it.each([false, true])('removes every equivalent display reference before deleting its owned blob (URL first: %s)', async (urlFirst) => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    const url = `https://gallery.example.test/uploads/${key}`;
+    profile = { photos: urlFirst ? [url, key] : [key, url] };
+    const response = await request(app).delete('/v1/me/profile/photos/0')
+      .set('Host', 'gallery.example.test').set('X-Forwarded-Proto', 'https')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(response.body.photos).toEqual([]);
+    expect(profile.photos).toEqual([]);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('groups a signed URL alias with its owned key despite rotated signature parameters', async () => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    profile = { photos: [key, `https://bucket.example.test/${key}?signature=previous`] };
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementationOnce(async () =>
+      `https://bucket.example.test/${key}?signature=current`)
+      .mockImplementationOnce(async (value) => value)
+      .mockImplementationOnce(async () => `https://bucket.example.test/${key}?signature=next`)
+      .mockImplementationOnce(async (value) => value);
+    const response = await request(app).delete('/v1/me/profile/photos/0')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(response.body.photos).toEqual([]);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
+  });
+
 });
