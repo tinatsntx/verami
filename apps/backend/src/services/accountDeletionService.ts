@@ -1013,7 +1013,7 @@ export async function fetchLatestDataExportStatus(userId: string): Promise<DataE
   };
 }
 
-export async function fetchExportDownloadPayload(token: string): Promise<{ fileName: string; payload: string } | null> {
+export async function fetchExportDownloadPayload(userId: string, token: string): Promise<{ fileName: string; payload: string } | null> {
   const job = await prisma.accountDataExportJob.findUnique({
     where: { downloadToken: token },
     select: {
@@ -1023,7 +1023,7 @@ export async function fetchExportDownloadPayload(token: string): Promise<{ fileN
       payload: true,
     },
   });
-  if (!job) {
+  if (!job || job.userId !== userId) {
     return null;
   }
   if (job.status !== "ready" || job.expiresAt.getTime() <= Date.now()) {
