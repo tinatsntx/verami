@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { isSensitiveExportDownloadPath, sanitizeRequestPath } from "../lib/requestPath";
 
 export type ErrorDetails = {
   fields?: Record<string, string[]>;
@@ -92,11 +93,12 @@ export function errorHandler(logger: { error: (meta: any, msg?: string) => void 
     logger.error(
       {
         requestId,
-        path: req.path,
+        path: sanitizeRequestPath(req.originalUrl || req.path || req.url),
         method: req.method,
         status,
         code: normalizeErrorCode(code),
-        err: err?.stack || err?.message || err
+        err: isSensitiveExportDownloadPath(req.originalUrl || req.path || req.url)
+          ? undefined : err?.stack || err?.message || err
       },
       "request_error"
     );

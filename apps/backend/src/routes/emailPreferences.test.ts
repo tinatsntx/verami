@@ -202,7 +202,7 @@ describeDb('email preferences against isolated Postgres', () => {
   it('exports communication choices separately from matching preferences', async () => {
     await updateAccountEmailPreferences(userId, { product: true });
     const job = await requestDataExport(userId);
-    const exported = await fetchExportDownloadPayload(job.downloadToken!);
+    const exported = await fetchExportDownloadPayload(userId, job.downloadToken!);
     expect(JSON.parse(exported!.payload)).toMatchObject({
       communicationPreferences: { product: true },
       preferences: null,

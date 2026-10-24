@@ -101,6 +101,7 @@ accountDeletionRouter.post(
 accountDeletionRouter.get(
   "/deletion-export",
   asyncHandler(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "unauthorized");
@@ -113,6 +114,7 @@ accountDeletionRouter.get(
 accountDeletionRouter.post(
   "/deletion-export",
   asyncHandler(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "unauthorized");
@@ -126,11 +128,16 @@ accountDeletionRouter.post(
 accountDeletionRouter.get(
   "/deletion-export/download/:token",
   asyncHandler(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
     const token = req.params.token;
     if (!token || token.length < 12) {
       throw new AppError(404, "not_found");
     }
-    const download = await fetchExportDownloadPayload(token);
+    const download = await fetchExportDownloadPayload(userId, token);
     if (!download) {
       throw new AppError(404, "not_found");
     }

@@ -64,9 +64,9 @@ export async function getLatestDataExport(userId: string): Promise<DataExportSum
   return summarizeJob(job);
 }
 
-export async function getExportDownload(token: string) {
+export async function getExportDownload(userId: string, token: string) {
   const job = await prisma.dataExportJob.findFirst({
-    where: { downloadToken: token }
+    where: { userId, downloadToken: token }
   });
   if (!job || job.status !== "ready" || !job.payload) {
     return null;
