@@ -90,7 +90,7 @@ describeDb("account deletion routes", () => {
     const cancelProofResponse = await request(app)
       .post("/v1/account/deletion-requests/reauth")
       .set("Authorization", `Bearer ${token}`)
-      .send({ intent: "deletion", confirmText: "DELETE" })
+      .send({ intent: "cancel_deletion" })
       .expect(200);
     const cancelProof = cancelProofResponse.body.data as { timestamp: number; signature: string };
 

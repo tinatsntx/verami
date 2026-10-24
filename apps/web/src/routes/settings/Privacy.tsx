@@ -242,7 +242,7 @@ function DangerZoneCard() {
         confirmText: dialogMode === "request" ? confirmText.trim() : undefined,
         password: password || undefined,
         totp: totp || undefined,
-        intent: "deletion"
+        intent: dialogMode === "request" ? "deletion" : "cancel_deletion"
       });
       const next =
         dialogMode === "request"
