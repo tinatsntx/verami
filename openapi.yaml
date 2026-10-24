@@ -288,12 +288,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [ok, userId]
+                required: [ok, userId, consentToken]
                 properties:
                   ok:
                     type: boolean
                   userId:
                     type: string
+                  consentToken:
+                    type: string
+                    description: Consent-only proof valid for 10 minutes. Send in the consent request body; never use as an access token.
         '400':
           description: OTP invalid or expired
           content:
@@ -308,7 +311,8 @@ paths:
                     type: string
   /v1/auth/consent:
     post:
-      summary: Capture matchmaking and verification consent for a user contact
+      summary: Capture matchmaking and verification consent for the proven account
+      description: Requires a valid access bearer or the consentToken from successful OTP verification. The email must match that account. Browser body-proof requests also require the CSRF cookie and token.
       requestBody:
         required: true
         content:
@@ -330,6 +334,17 @@ paths:
                     type: string
                   consent:
                     type: object
+                    additionalProperties: false
+                    required: [consentMatchmaking, consentVerification]
+                    properties:
+                      consentMatchmaking:
+                        type: boolean
+                      consentVerification:
+                        type: boolean
+        '401':
+          description: Missing, invalid, expired, or deleted-account identity proof
+        '403':
+          description: Account email or identity mismatch, or invalid browser CSRF token
   /v1/concierge/intake/start:
     post:
       summary: Begin concierge intake chat session
@@ -565,6 +580,11 @@ components:
         email:
           type: string
           format: email
+        consentToken:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Required for pre-login callers; issued by verify-otp and bound to that account and email.
         consentMatchmaking:
           type: boolean
         consentVerification:
