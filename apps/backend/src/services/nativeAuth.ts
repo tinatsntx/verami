@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../db/prisma';
 import { AppError } from '../middleware/errors';
@@ -10,6 +10,19 @@ export const nativeChallenge = (value: string) =>
   createHash('sha256').update(value).digest('base64url');
 const opaque = () => randomBytes(32).toString('base64url');
 const rejected = () => new AppError(401, 'NATIVE_AUTH_INVALID', 'Please start sign-in again.');
+// How long the just-consumed refresh token may be replayed after a reply was lost (cell handoff,
+// app suspended, timeout). Inside the window the replay gets the same successor; anything else revokes.
+export const NATIVE_REFRESH_REPLAY_WINDOW_MS = 60_000;
+function signingSecret() {
+  const secret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+  if (!secret)
+    throw new AppError(503, 'NATIVE_AUTH_UNAVAILABLE', 'Sign-in is temporarily unavailable.');
+  return secret;
+}
+// The successor is derived from the predecessor, so a lost-reply replay can be answered with the
+// same refresh token without storing any token in plain text.
+const successorOf = (refreshToken: string) =>
+  createHmac('sha256', signingSecret()).update(`native-refresh-successor:${refreshToken}`).digest('base64url');
 export function requireNativeAuth() {
   if (process.env.NATIVE_AUTH_ENABLED !== 'true') {
     throw new AppError(
@@ -20,9 +33,7 @@ export function requireNativeAuth() {
   }
 }
 function credentials(userId: string, sessionId: string, refreshToken: string) {
-  const secret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
-  if (!secret)
-    throw new AppError(503, 'NATIVE_AUTH_UNAVAILABLE', 'Sign-in is temporarily unavailable.');
+  const secret = signingSecret();
   return {
     accessToken: jwt.sign(
       { sub: userId, nativeSessionId: sessionId, tokenUse: 'native-access' },
@@ -94,7 +105,8 @@ export async function refreshNativeSession(refreshToken: unknown) {
   if (typeof refreshToken !== 'string' || !OPAQUE.test(refreshToken)) throw rejected();
   const tokenHash = hashNativeToken(refreshToken);
   // A row lock serializes rotations and logout. Reuse revokes the entire family,
-  // including access tokens. Commit revocation before returning the failure.
+  // including access tokens, except the immediate predecessor replayed inside the
+  // replay window while its successor is still unused. Commit revocation before returning the failure.
   const result = await prisma.$transaction(async (tx) => {
     const token = await tx.nativeRefreshToken.findUnique({ where: { tokenHash } });
     if (!token) return null;
@@ -102,11 +114,19 @@ export async function refreshNativeSession(refreshToken: unknown) {
     const session = await tx.nativeSession.findUnique({ where: { id: token.sessionId } });
     const current = await tx.nativeRefreshToken.findUnique({ where: { tokenHash } });
     if (!session || session.revokedAt || session.expiresAt <= new Date()) return null;
+    const next = successorOf(refreshToken);
+    if (current?.consumedAt) {
+      const successor = await tx.nativeRefreshToken.findUnique({ where: { tokenHash: hashNativeToken(next) } });
+      const lostReply =
+        Date.now() - current.consumedAt.getTime() <= NATIVE_REFRESH_REPLAY_WINDOW_MS &&
+        successor?.sessionId === session.id &&
+        !successor.consumedAt;
+      if (lostReply) return credentials(session.userId, session.id, next);
+    }
     if (current?.consumedAt || !current) {
       await tx.nativeSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
       return null;
     }
-    const next = opaque();
     await tx.nativeRefreshToken.update({ where: { tokenHash }, data: { consumedAt: new Date() } });
     await tx.nativeRefreshToken.create({
       data: { sessionId: session.id, tokenHash: hashNativeToken(next) },

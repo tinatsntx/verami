@@ -10,6 +10,7 @@ import {
   exchangeNativeGrant,
   hashNativeToken,
   issueNativeGrant,
+  NATIVE_REFRESH_REPLAY_WINDOW_MS,
   nativeChallenge,
   refreshNativeSession,
   revokeNativeSession,
@@ -95,10 +96,46 @@ describeDb('native sessions (isolated database)', () => {
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   });
+  const ageConsumedToken = (refreshToken: string, ms: number) =>
+    prisma.nativeRefreshToken.update({
+      where: { tokenHash: hashNativeToken(refreshToken) },
+      data: { consumedAt: new Date(Date.now() - ms) },
+    });
+  const signedInWith = async (accessToken: string) =>
+    (await request(protectedApp()).get('/private').set('Authorization', `Bearer ${accessToken}`)).status;
+  it('answers a lost-reply replay inside the window with the same successor and keeps the session', async () => {
+    const first = await signIn((await member()).id);
+    // The server rotates, but the reply never reaches the phone, which still holds the old token.
+    const lost = await refreshNativeSession(first.refreshToken);
+    const replay = await refreshNativeSession(first.refreshToken);
+    expect(replay.refreshToken).toBe(lost.refreshToken);
+    expect(await signedInWith(replay.accessToken)).toBe(200);
+    // The successor then rotates normally and the session carries on.
+    const later = await refreshNativeSession(replay.refreshToken);
+    expect(later.refreshToken).not.toBe(replay.refreshToken);
+    expect(await signedInWith(later.accessToken)).toBe(200);
+  });
+  it('revokes the family when the consumed token is replayed outside the window', async () => {
+    const first = await signIn((await member()).id);
+    const next = await refreshNativeSession(first.refreshToken);
+    await ageConsumedToken(first.refreshToken, NATIVE_REFRESH_REPLAY_WINDOW_MS + 1_000);
+    await expect(refreshNativeSession(first.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
+    await expect(refreshNativeSession(next.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
+    expect(await signedInWith(next.accessToken)).toBe(401);
+  });
+  it('revokes the family when an older token is replayed, even inside the window', async () => {
+    const first = await signIn((await member()).id);
+    const second = await refreshNativeSession(first.refreshToken);
+    const third = await refreshNativeSession(second.refreshToken);
+    await expect(refreshNativeSession(first.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
+    await expect(refreshNativeSession(third.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
+    expect(await signedInWith(third.accessToken)).toBe(401);
+  });
   it('rotates refresh tokens and revokes the family when a consumed token is replayed', async () => {
     const first = await signIn((await member()).id);
     const next = await refreshNativeSession(first.refreshToken);
     expect(next.refreshToken).not.toBe(first.refreshToken);
+    await ageConsumedToken(first.refreshToken, NATIVE_REFRESH_REPLAY_WINDOW_MS + 1_000);
     await expect(refreshNativeSession(first.refreshToken)).rejects.toMatchObject({
       statusCode: 401,
     });
