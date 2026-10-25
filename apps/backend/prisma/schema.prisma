@@ -446,10 +446,13 @@ model ConversationMessage {
   role      String
   text      String
   metadata  Json?
+  /// Native retry key: one member request and one Vera reply per (thread, role, clientRequestId).
+  clientRequestId String? @map("client_request_id")
   createdAt DateTime @default(now()) @map("created_at")
 
   thread ConversationThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
+  @@unique([threadId, role, clientRequestId], map: "conversation_messages_client_request_unique")
   @@index([threadId, createdAt], map: "conversation_messages_thread_created_idx")
   @@map("conversation_messages")
 }
