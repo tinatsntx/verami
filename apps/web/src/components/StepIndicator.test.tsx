@@ -14,7 +14,7 @@ describe("StepIndicator", () => {
       </MemoryRouter>,
     );
 
-    const summary = screen.getByText(/Step 8 of 9/);
+    const summary = screen.getByText(/Viewing 8 of 9/);
     expect(summary.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(summary);
     expect(screen.getByRole("link", { name: "Go to RCFA" })).toHaveAttribute("aria-current", "step");

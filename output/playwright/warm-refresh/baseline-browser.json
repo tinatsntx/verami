@@ -1,0 +1,1742 @@
+[
+  {
+    "name": "home",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "nodes": [
+          {
+            "target": [
+              ".hero-grid > .card:nth-child(1) > .ctas > .coral[data-cta=\"waitlist\"][data-track=\"landing_waitlist_cta_click\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.8 (foreground color: #ffffff, background color: #ff6b57, font size: 11.0pt (14.72px), font weight: bold). Expected contrast ratio of 4.5:1"
+          },
+          {
+            "target": [
+              ".card.shell > .ctas > .coral[data-cta=\"waitlist\"][data-track=\"landing_waitlist_cta_click\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.8 (foreground color: #ffffff, background color: #ff6b57, font size: 11.0pt (14.72px), font weight: bold). Expected contrast ratio of 4.5:1"
+          }
+        ]
+      }
+    ],
+    "metrics": {
+      "resources": [
+        {
+          "name": "/styles.20260430.css",
+          "bytes": 7608
+        },
+        {
+          "name": "/verami_logo_mark.svg",
+          "bytes": 8614
+        },
+        {
+          "name": "/app.20260430.js",
+          "bytes": 1590
+        }
+      ],
+      "domReady": 41.5,
+      "overflow": false
+    }
+  },
+  {
+    "name": "login",
+    "violations": [
+      {
+        "id": "link-in-text-block",
+        "nodes": [
+          {
+            "target": [
+              "a[href$=\"terms\"]"
+            ],
+            "summary": "Fix any of the following:\n  The link has insufficient color contrast of 1.32:1 with the surrounding text. (Minimum contrast is 3:1, link text: #4f46e5, surrounding text: #64748b)\n  The link has no styling (such as underline) to distinguish it from the surrounding text"
+          },
+          {
+            "target": [
+              ".text-brand-600.hover\\:underline[href$=\"privacy\"]"
+            ],
+            "summary": "Fix any of the following:\n  The link has insufficient color contrast of 1.32:1 with the surrounding text. (Minimum contrast is 3:1, link text: #4f46e5, surrounding text: #64748b)\n  The link has no styling (such as underline) to distinguish it from the surrounding text"
+          }
+        ]
+      }
+    ],
+    "metrics": {
+      "resources": [
+        {
+          "name": "/@vite/client",
+          "bytes": 137978
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        },
+        {
+          "name": "/src/main.tsx",
+          "bytes": 2733
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        },
+        {
+          "name": "/@react-refresh",
+          "bytes": 117548
+        },
+        {
+          "name": "/node_modules/.vite/deps/react_jsx-dev-runtime.js",
+          "bytes": 37035
+        },
+        {
+          "name": "/node_modules/.vite/deps/react.js",
+          "bytes": 219
+        },
+        {
+          "name": "/node_modules/.vite/deps/react-dom_client.js",
+          "bytes": 1118
+        },
+        {
+          "name": "/src/App.tsx",
+          "bytes": 51339
+        },
+        {
+          "name": "/node_modules/.vite/deps/react-router-dom.js",
+          "bytes": 209992
+        },
+        {
+          "name": "/src/styles/tailwind.css",
+          "bytes": 94855
+        },
+        {
+          "name": "/@fs/C:/Users/mstin/code/duet-concierge/node_modules/vite/dist/client/env.mjs",
+          "bytes": 4021
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-367A47I4.js",
+          "bytes": 77818
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-G3PMV62Z.js",
+          "bytes": 1540
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-LCBNUHFM.js",
+          "bytes": 928095
+        },
+        {
+          "name": "/src/hooks/useAuthSession.tsx",
+          "bytes": 9706
+        },
+        {
+          "name": "/src/hooks/useSession.tsx",
+          "bytes": 34855
+        },
+        {
+          "name": "/src/hooks/useIntakeWizard.tsx",
+          "bytes": 96995
+        },
+        {
+          "name": "/src/routes/intake/BasicsStep.tsx",
+          "bytes": 96636
+        },
+        {
+          "name": "/src/routes/intake/AccountStep.tsx",
+          "bytes": 125458
+        },
+        {
+          "name": "/src/routes/intake/DealbreakersStep.tsx",
+          "bytes": 31507
+        },
+        {
+          "name": "/src/routes/intake/IntakeLayout.tsx",
+          "bytes": 34731
+        },
+        {
+          "name": "/src/routes/intake/LocationAvailabilityStep.tsx",
+          "bytes": 122026
+        },
+        {
+          "name": "/src/routes/intake/MediaStep.tsx",
+          "bytes": 180444
+        },
+        {
+          "name": "/src/routes/intake/PreferencesStep.tsx",
+          "bytes": 54407
+        },
+        {
+          "name": "/src/routes/intake/ReviewConsentStep.tsx",
+          "bytes": 45862
+        },
+        {
+          "name": "/src/routes/intake/RcfaStep.tsx",
+          "bytes": 58575
+        },
+        {
+          "name": "/src/routes/intake/ChemistryStep.tsx",
+          "bytes": 85666
+        },
+        {
+          "name": "/src/routes/auth/VerifyPage.tsx",
+          "bytes": 8409
+        },
+        {
+          "name": "/src/routes/auth/LoginPage.tsx",
+          "bytes": 59324
+        },
+        {
+          "name": "/src/routes/concierge/ConciergeTurnPage.tsx",
+          "bytes": 97241
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardLayout.tsx",
+          "bytes": 28068
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardOverviewPage.tsx",
+          "bytes": 165700
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardProfilePage.tsx",
+          "bytes": 165603
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardMessagesPage.tsx",
+          "bytes": 325473
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardMatchesPage.tsx",
+          "bytes": 251141
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardPaymentsPage.tsx",
+          "bytes": 32770
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardPrivacyPage.tsx",
+          "bytes": 76562
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardVerificationPage.tsx",
+          "bytes": 111134
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardSettingsPage.tsx",
+          "bytes": 13278
+        },
+        {
+          "name": "/src/routes/static/PreferencesPage.tsx",
+          "bytes": 8461
+        },
+        {
+          "name": "/src/routes/static/PrivacyPage.tsx",
+          "bytes": 15036
+        },
+        {
+          "name": "/src/routes/static/SmsConsentPage.tsx",
+          "bytes": 14016
+        },
+        {
+          "name": "/src/routes/static/TermsPage.tsx",
+          "bytes": 13773
+        },
+        {
+          "name": "/src/routes/static/UnsubscribePage.tsx",
+          "bytes": 21114
+        },
+        {
+          "name": "/src/routes/static/SubscribeCancelPage.tsx",
+          "bytes": 10711
+        },
+        {
+          "name": "/src/routes/static/SubscribeSuccessPage.tsx",
+          "bytes": 27904
+        },
+        {
+          "name": "/src/routes/admin/DeletionConsole.tsx",
+          "bytes": 64021
+        },
+        {
+          "name": "/src/routes/static/MembershipPage.tsx",
+          "bytes": 57178
+        },
+        {
+          "name": "/src/routes/static/ChemistryMobileRedirectPage.tsx",
+          "bytes": 105760
+        },
+        {
+          "name": "/src/routes/static/SelfieCapturePage.tsx",
+          "bytes": 71454
+        },
+        {
+          "name": "/src/routes/static/IdAgeCheckPage.tsx",
+          "bytes": 42738
+        },
+        {
+          "name": "/src/routes/intake/ConversationalIntakePage.tsx",
+          "bytes": 58266
+        },
+        {
+          "name": "/src/routes/admin/AdminConsole.tsx",
+          "bytes": 346383
+        },
+        {
+          "name": "/src/routes/admin/OpsPage.tsx",
+          "bytes": 693528
+        },
+        {
+          "name": "/src/routes/static/StakesPage.tsx",
+          "bytes": 84098
+        },
+        {
+          "name": "/src/components/RequireAuth.tsx",
+          "bytes": 17034
+        },
+        {
+          "name": "/src/components/RequireLaunchGate.tsx",
+          "bytes": 30781
+        },
+        {
+          "name": "/src/components/RequireIntakeComplete.tsx",
+          "bytes": 10239
+        },
+        {
+          "name": "/src/routes/launch/LaunchGuardPage.tsx",
+          "bytes": 17734
+        },
+        {
+          "name": "/src/routes/launch/LaunchGatePage.tsx",
+          "bytes": 101318
+        },
+        {
+          "name": "/src/routes/launch/WaitlistPage.tsx",
+          "bytes": 18692
+        },
+        {
+          "name": "/src/routes/settings/Credentials.tsx",
+          "bytes": 105756
+        },
+        {
+          "name": "/src/lib/authClient.ts",
+          "bytes": 18481
+        },
+        {
+          "name": "/node_modules/.vite/deps/zod.js",
+          "bytes": 123997
+        },
+        {
+          "name": "/src/schemas/intake.ts",
+          "bytes": 46789
+        },
+        {
+          "name": "/src/api/intakeDraft.ts",
+          "bytes": 16935
+        },
+        {
+          "name": "/src/api/intakeStatus.ts",
+          "bytes": 9404
+        },
+        {
+          "name": "/src/api/intakeStorage.ts",
+          "bytes": 17640
+        },
+        {
+          "name": "/src/api/http.ts",
+          "bytes": 31184
+        },
+        {
+          "name": "/src/api/errorEnvelope.ts",
+          "bytes": 8874
+        },
+        {
+          "name": "/src/api/session.ts",
+          "bytes": 8511
+        },
+        {
+          "name": "/src/constants/identity.ts",
+          "bytes": 2231
+        },
+        {
+          "name": "/src/components/WizardNavigation.tsx",
+          "bytes": 10903
+        },
+        {
+          "name": "/src/config/intakeSteps.ts",
+          "bytes": 3594
+        },
+        {
+          "name": "/src/components/Toast.tsx",
+          "bytes": 9104
+        },
+        {
+          "name": "/src/hooks/useEmailVerifyToast.ts",
+          "bytes": 7337
+        },
+        {
+          "name": "/src/lib/turnstile.ts",
+          "bytes": 13103
+        },
+        {
+          "name": "/src/api/identity.ts",
+          "bytes": 42586
+        },
+        {
+          "name": "/src/api/dashboard.ts",
+          "bytes": 47901
+        },
+        {
+          "name": "/node_modules/.vite/deps/qrcode__react.js",
+          "bytes": 44311
+        },
+        {
+          "name": "/src/utils/faceCheckState.ts",
+          "bytes": 4736
+        },
+        {
+          "name": "/src/utils/intakeVerificationGate.ts",
+          "bytes": 5512
+        },
+        {
+          "name": "/src/components/SignedInBar.tsx",
+          "bytes": 12706
+        },
+        {
+          "name": "/src/components/StepIndicator.tsx",
+          "bytes": 10873
+        },
+        {
+          "name": "/src/components/member/IntakeProgressCard.tsx",
+          "bytes": 22498
+        },
+        {
+          "name": "/src/components/member/MemberJourneyCard.tsx",
+          "bytes": 23584
+        },
+        {
+          "name": "/src/lib/memberJourney.ts",
+          "bytes": 45297
+        },
+        {
+          "name": "/src/lib/postIntakeFlow.ts",
+          "bytes": 4498
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardConciergeWidget.tsx",
+          "bytes": 43041
+        },
+        {
+          "name": "/node_modules/.vite/deps/@heroicons_react_24_outline.js",
+          "bytes": 350704
+        },
+        {
+          "name": "/src/api/rcfa.ts",
+          "bytes": 3205
+        },
+        {
+          "name": "/src/config/featureFlags.ts",
+          "bytes": 3907
+        },
+        {
+          "name": "/src/constants/sessionUi.ts",
+          "bytes": 300
+        },
+        {
+          "name": "/src/components/ConnectionArtwork.tsx",
+          "bytes": 8042
+        },
+        {
+          "name": "/node_modules/.vite/deps/leaflet.js",
+          "bytes": 387319
+        },
+        {
+          "name": "/src/api/geo.ts",
+          "bytes": 3420
+        },
+        {
+          "name": "/src/components/member/ConversationMomentumCard.tsx",
+          "bytes": 23977
+        },
+        {
+          "name": "/src/components/member/DateDayCard.tsx",
+          "bytes": 23813
+        },
+        {
+          "name": "/src/components/member/MatchOutcomeCard.tsx",
+          "bytes": 25512
+        },
+        {
+          "name": "/src/components/member/IntroResolutionCard.tsx",
+          "bytes": 22750
+        },
+        {
+          "name": "/src/components/member/NextStepCard.tsx",
+          "bytes": 32126
+        },
+        {
+          "name": "/src/components/member/OutcomeAlignmentCard.tsx",
+          "bytes": 16838
+        },
+        {
+          "name": "/src/components/member/OutcomeResolutionCard.tsx",
+          "bytes": 26463
+        },
+        {
+          "name": "/src/components/member/PlanReadinessCard.tsx",
+          "bytes": 23224
+        },
+        {
+          "name": "/src/components/member/PlanResponseCard.tsx",
+          "bytes": 23954
+        },
+        {
+          "name": "/src/lib/conversationMomentum.ts",
+          "bytes": 52914
+        },
+        {
+          "name": "/src/lib/dateDayJourney.ts",
+          "bytes": 12109
+        },
+        {
+          "name": "/src/lib/introResolution.ts",
+          "bytes": 17088
+        },
+        {
+          "name": "/src/lib/journeyExperiments.ts",
+          "bytes": 8057
+        },
+        {
+          "name": "/src/lib/planJourney.ts",
+          "bytes": 121634
+        },
+        {
+          "name": "/src/lib/nextStepAlignment.ts",
+          "bytes": 15055
+        },
+        {
+          "name": "/src/lib/outcomeAlignment.ts",
+          "bytes": 10786
+        },
+        {
+          "name": "/src/lib/outcomeResolution.ts",
+          "bytes": 14019
+        },
+        {
+          "name": "/src/lib/planReadiness.ts",
+          "bytes": 44029
+        },
+        {
+          "name": "/src/lib/planResponse.ts",
+          "bytes": 12795
+        },
+        {
+          "name": "/src/routes/intake/SubmitErrorState.tsx",
+          "bytes": 5405
+        },
+        {
+          "name": "/src/routes/intake/SubmitSuccessState.tsx",
+          "bytes": 15375
+        },
+        {
+          "name": "/src/components/ConversationPrompts.tsx",
+          "bytes": 26428
+        },
+        {
+          "name": "/src/components/ProfileStrengthCard.tsx",
+          "bytes": 15177
+        },
+        {
+          "name": "/src/components/profile/ProfilePhotoManagerCard.tsx",
+          "bytes": 17378
+        },
+        {
+          "name": "/src/components/profile/ProfileQuickEditCard.tsx",
+          "bytes": 26170
+        },
+        {
+          "name": "/src/components/profile/ProfileSafetyCard.tsx",
+          "bytes": 28439
+        },
+        {
+          "name": "/src/components/profile/ProfileSnapshotCard.tsx",
+          "bytes": 8192
+        },
+        {
+          "name": "/src/lib/suggestions.ts",
+          "bytes": 37062
+        },
+        {
+          "name": "/src/api/conciergeTurn.ts",
+          "bytes": 2930
+        },
+        {
+          "name": "/src/components/SafetyToolsCard.tsx",
+          "bytes": 17206
+        },
+        {
+          "name": "/src/components/concierge/ConciergeQuestion.tsx",
+          "bytes": 55235
+        },
+        {
+          "name": "/src/components/concierge/ConciergeSlate.tsx",
+          "bytes": 18530
+        },
+        {
+          "name": "/src/utils/formatDistance.ts",
+          "bytes": 775
+        },
+        {
+          "name": "/src/api/reports.ts",
+          "bytes": 1382
+        },
+        {
+          "name": "/src/api/matches.ts",
+          "bytes": 16216
+        },
+        {
+          "name": "/src/api/agents.ts",
+          "bytes": 4493
+        },
+        {
+          "name": "/src/components/ConvoStarters.tsx",
+          "bytes": 6809
+        },
+        {
+          "name": "/src/components/DraftWithVerami.tsx",
+          "bytes": 35164
+        },
+        {
+          "name": "/src/components/member/MatchJourneyCard.tsx",
+          "bytes": 17316
+        },
+        {
+          "name": "/src/components/member/MatchNextStepCard.tsx",
+          "bytes": 20019
+        },
+        {
+          "name": "/src/components/member/MatchPlanCard.tsx",
+          "bytes": 97322
+        },
+        {
+          "name": "/src/components/member/WarmIntroCard.tsx",
+          "bytes": 36547
+        },
+        {
+          "name": "/src/components/messages/Composer.tsx",
+          "bytes": 11534
+        },
+        {
+          "name": "/src/components/messages/ConversationLayout.tsx",
+          "bytes": 16741
+        },
+        {
+          "name": "/src/components/messages/MessageList.tsx",
+          "bytes": 17187
+        },
+        {
+          "name": "/src/lib/chemistryRerank.ts",
+          "bytes": 5332
+        },
+        {
+          "name": "/src/components/WhyThisMatch.tsx",
+          "bytes": 6125
+        },
+        {
+          "name": "/src/lib/matchJourney.ts",
+          "bytes": 65573
+        },
+        {
+          "name": "/src/routes/results/ResultsPage.tsx",
+          "bytes": 77240
+        },
+        {
+          "name": "/src/api/paypal.ts",
+          "bytes": 13406
+        },
+        {
+          "name": "/src/api/accountDeletion.ts",
+          "bytes": 8256
+        },
+        {
+          "name": "/src/components/CommunicationPreferences.tsx",
+          "bytes": 35745
+        },
+        {
+          "name": "/src/content/privacyPolicy.json",
+          "bytes": 11084
+        },
+        {
+          "name": "/src/api/emailPreferences.ts",
+          "bytes": 4078
+        },
+        {
+          "name": "/src/components/MembershipActions.tsx",
+          "bytes": 47819
+        },
+        {
+          "name": "/src/lib/rcfaGate.ts",
+          "bytes": 1182
+        },
+        {
+          "name": "/src/api/admin.ts",
+          "bytes": 7643
+        },
+        {
+          "name": "/src/config/intakeQuestions.ts",
+          "bytes": 39684
+        },
+        {
+          "name": "/src/lib/profileStory.ts",
+          "bytes": 2946
+        },
+        {
+          "name": "/src/api/profileStory.ts",
+          "bytes": 1220
+        },
+        {
+          "name": "/src/lib/launchGateStorage.ts",
+          "bytes": 4163
+        },
+        {
+          "name": "/src/lib/inviteStorage.ts",
+          "bytes": 2822
+        },
+        {
+          "name": "/src/api/launch.ts",
+          "bytes": 6486
+        },
+        {
+          "name": "/src/content/launchCopy.ts",
+          "bytes": 13344
+        },
+        {
+          "name": "/src/lib/launchRegion.ts",
+          "bytes": 9346
+        },
+        {
+          "name": "/src/api/dateStakes.ts",
+          "bytes": 4253
+        },
+        {
+          "name": "/src/routes/launch/WaitlistForm.tsx",
+          "bytes": 58692
+        },
+        {
+          "name": "/src/api/credentials.ts",
+          "bytes": 4614
+        },
+        {
+          "name": "/src/routes/admin/Phase2Panels.tsx",
+          "bytes": 123625
+        },
+        {
+          "name": "/src/components/admin/ConciergeActionEditorCard.tsx",
+          "bytes": 33650
+        },
+        {
+          "name": "/src/components/admin/ConciergeActionTimelineCard.tsx",
+          "bytes": 40455
+        },
+        {
+          "name": "/src/components/admin/ConciergeAssignmentCard.tsx",
+          "bytes": 18405
+        },
+        {
+          "name": "/src/components/admin/IntroPacketPreviewCard.tsx",
+          "bytes": 17270
+        },
+        {
+          "name": "/src/components/admin/IntroPacketEditorCard.tsx",
+          "bytes": 44393
+        },
+        {
+          "name": "/src/components/admin/ConciergeDraftCard.tsx",
+          "bytes": 29233
+        },
+        {
+          "name": "/src/components/admin/NudgeActionCard.tsx",
+          "bytes": 44251
+        },
+        {
+          "name": "/src/components/admin/ConciergeQueueList.tsx",
+          "bytes": 50056
+        },
+        {
+          "name": "/src/components/admin/MatchDossierCard.tsx",
+          "bytes": 170567
+        },
+        {
+          "name": "/src/components/admin/MemberDossierCard.tsx",
+          "bytes": 68321
+        },
+        {
+          "name": "/src/lib/conciergeActionability.ts",
+          "bytes": 241079
+        },
+        {
+          "name": "/src/api/backendClient.ts",
+          "bytes": 4659
+        },
+        {
+          "name": "/node_modules/.vite/deps/clsx.js",
+          "bytes": 691
+        },
+        {
+          "name": "/node_modules/.vite/deps/@duet_conversational-profiler.js",
+          "bytes": 117068
+        },
+        {
+          "name": "/src/lib/warmIntro.ts",
+          "bytes": 9763
+        },
+        {
+          "name": "/src/components/messages/DateDivider.tsx",
+          "bytes": 3713
+        },
+        {
+          "name": "/src/components/messages/MessageBubble.tsx",
+          "bytes": 10901
+        },
+        {
+          "name": "/src/api/feedback.ts",
+          "bytes": 3292
+        },
+        {
+          "name": "/src/api/verification.ts",
+          "bytes": 8390
+        },
+        {
+          "name": "/src/components/MatchCard.tsx",
+          "bytes": 117664
+        },
+        {
+          "name": "/src/components/MatchExplainCard.tsx",
+          "bytes": 9636
+        },
+        {
+          "name": "/src/routes/concierge/hooks/useStoredEmail.ts",
+          "bytes": 2880
+        },
+        {
+          "name": "/src/components/JobSolicitationModal.tsx",
+          "bytes": 10522
+        },
+        {
+          "name": "/src/api/safety.ts",
+          "bytes": 1389
+        },
+        {
+          "name": "/api/auth/providers",
+          "bytes": 110
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 2
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 2
+        },
+        {
+          "name": "/api/auth/providers",
+          "bytes": 110
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 2
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 2
+        },
+        {
+          "name": "/media/verami/verami_logo_mark.svg",
+          "bytes": 8614
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 2
+        },
+        {
+          "name": "/v1/intake/draft",
+          "bytes": 41
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        }
+      ],
+      "domReady": 470.7999999523163,
+      "overflow": false
+    }
+  },
+  {
+    "name": "intake",
+    "violations": [],
+    "metrics": {
+      "resources": [
+        {
+          "name": "/@vite/client",
+          "bytes": 137978
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        },
+        {
+          "name": "/src/main.tsx",
+          "bytes": 2733
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        },
+        {
+          "name": "/@react-refresh",
+          "bytes": 117548
+        },
+        {
+          "name": "/node_modules/.vite/deps/react_jsx-dev-runtime.js",
+          "bytes": 37035
+        },
+        {
+          "name": "/node_modules/.vite/deps/react.js",
+          "bytes": 219
+        },
+        {
+          "name": "/node_modules/.vite/deps/react-dom_client.js",
+          "bytes": 1118
+        },
+        {
+          "name": "/node_modules/.vite/deps/react-router-dom.js",
+          "bytes": 209992
+        },
+        {
+          "name": "/src/styles/tailwind.css",
+          "bytes": 94855
+        },
+        {
+          "name": "/src/App.tsx",
+          "bytes": 51339
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-367A47I4.js",
+          "bytes": 77818
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-G3PMV62Z.js",
+          "bytes": 1540
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-LCBNUHFM.js",
+          "bytes": 928095
+        },
+        {
+          "name": "/src/hooks/useSession.tsx",
+          "bytes": 34855
+        },
+        {
+          "name": "/src/hooks/useAuthSession.tsx",
+          "bytes": 9706
+        },
+        {
+          "name": "/src/hooks/useIntakeWizard.tsx",
+          "bytes": 96995
+        },
+        {
+          "name": "/src/routes/intake/DealbreakersStep.tsx",
+          "bytes": 31507
+        },
+        {
+          "name": "/src/routes/intake/AccountStep.tsx",
+          "bytes": 125458
+        },
+        {
+          "name": "/src/routes/intake/IntakeLayout.tsx",
+          "bytes": 34731
+        },
+        {
+          "name": "/src/routes/intake/BasicsStep.tsx",
+          "bytes": 96636
+        },
+        {
+          "name": "/src/routes/intake/PreferencesStep.tsx",
+          "bytes": 54407
+        },
+        {
+          "name": "/src/routes/intake/LocationAvailabilityStep.tsx",
+          "bytes": 122026
+        },
+        {
+          "name": "/src/routes/intake/ReviewConsentStep.tsx",
+          "bytes": 45862
+        },
+        {
+          "name": "/src/routes/intake/MediaStep.tsx",
+          "bytes": 180444
+        },
+        {
+          "name": "/src/routes/intake/RcfaStep.tsx",
+          "bytes": 58575
+        },
+        {
+          "name": "/src/routes/intake/ChemistryStep.tsx",
+          "bytes": 85666
+        },
+        {
+          "name": "/src/routes/concierge/ConciergeTurnPage.tsx",
+          "bytes": 97241
+        },
+        {
+          "name": "/src/routes/auth/VerifyPage.tsx",
+          "bytes": 8409
+        },
+        {
+          "name": "/src/routes/auth/LoginPage.tsx",
+          "bytes": 59324
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardLayout.tsx",
+          "bytes": 28068
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardOverviewPage.tsx",
+          "bytes": 165700
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardProfilePage.tsx",
+          "bytes": 165603
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardMessagesPage.tsx",
+          "bytes": 325473
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardMatchesPage.tsx",
+          "bytes": 251141
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardVerificationPage.tsx",
+          "bytes": 111134
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardPaymentsPage.tsx",
+          "bytes": 32770
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardPrivacyPage.tsx",
+          "bytes": 76562
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardSettingsPage.tsx",
+          "bytes": 13278
+        },
+        {
+          "name": "/src/routes/static/PreferencesPage.tsx",
+          "bytes": 8461
+        },
+        {
+          "name": "/src/routes/static/PrivacyPage.tsx",
+          "bytes": 15036
+        },
+        {
+          "name": "/src/routes/static/TermsPage.tsx",
+          "bytes": 13773
+        },
+        {
+          "name": "/src/routes/static/SmsConsentPage.tsx",
+          "bytes": 14016
+        },
+        {
+          "name": "/src/routes/static/UnsubscribePage.tsx",
+          "bytes": 21114
+        },
+        {
+          "name": "/src/routes/static/SubscribeCancelPage.tsx",
+          "bytes": 10711
+        },
+        {
+          "name": "/src/routes/admin/DeletionConsole.tsx",
+          "bytes": 64021
+        },
+        {
+          "name": "/src/routes/static/MembershipPage.tsx",
+          "bytes": 57178
+        },
+        {
+          "name": "/src/routes/static/SubscribeSuccessPage.tsx",
+          "bytes": 27904
+        },
+        {
+          "name": "/src/routes/static/IdAgeCheckPage.tsx",
+          "bytes": 42738
+        },
+        {
+          "name": "/src/routes/static/ChemistryMobileRedirectPage.tsx",
+          "bytes": 105760
+        },
+        {
+          "name": "/src/routes/static/SelfieCapturePage.tsx",
+          "bytes": 71454
+        },
+        {
+          "name": "/src/routes/admin/AdminConsole.tsx",
+          "bytes": 346383
+        },
+        {
+          "name": "/src/routes/intake/ConversationalIntakePage.tsx",
+          "bytes": 58266
+        },
+        {
+          "name": "/src/routes/static/StakesPage.tsx",
+          "bytes": 84098
+        },
+        {
+          "name": "/src/routes/admin/OpsPage.tsx",
+          "bytes": 693528
+        },
+        {
+          "name": "/src/components/RequireAuth.tsx",
+          "bytes": 17034
+        },
+        {
+          "name": "/src/components/RequireLaunchGate.tsx",
+          "bytes": 30781
+        },
+        {
+          "name": "/src/components/RequireIntakeComplete.tsx",
+          "bytes": 10239
+        },
+        {
+          "name": "/src/routes/launch/LaunchGuardPage.tsx",
+          "bytes": 17734
+        },
+        {
+          "name": "/src/routes/launch/LaunchGatePage.tsx",
+          "bytes": 101318
+        },
+        {
+          "name": "/src/routes/launch/WaitlistPage.tsx",
+          "bytes": 18692
+        },
+        {
+          "name": "/src/routes/settings/Credentials.tsx",
+          "bytes": 105756
+        },
+        {
+          "name": "/@fs/C:/Users/mstin/code/duet-concierge/node_modules/vite/dist/client/env.mjs",
+          "bytes": 4021
+        },
+        {
+          "name": "/src/lib/authClient.ts",
+          "bytes": 18481
+        },
+        {
+          "name": "/src/api/session.ts",
+          "bytes": 8511
+        },
+        {
+          "name": "/src/api/http.ts",
+          "bytes": 31184
+        },
+        {
+          "name": "/node_modules/.vite/deps/zod.js",
+          "bytes": 123997
+        },
+        {
+          "name": "/src/schemas/intake.ts",
+          "bytes": 46789
+        },
+        {
+          "name": "/src/api/intakeDraft.ts",
+          "bytes": 16935
+        },
+        {
+          "name": "/src/api/intakeStatus.ts",
+          "bytes": 9404
+        },
+        {
+          "name": "/src/api/intakeStorage.ts",
+          "bytes": 17640
+        },
+        {
+          "name": "/src/api/errorEnvelope.ts",
+          "bytes": 8874
+        },
+        {
+          "name": "/src/components/WizardNavigation.tsx",
+          "bytes": 10903
+        },
+        {
+          "name": "/src/config/intakeSteps.ts",
+          "bytes": 3594
+        },
+        {
+          "name": "/src/components/Toast.tsx",
+          "bytes": 9104
+        },
+        {
+          "name": "/src/hooks/useEmailVerifyToast.ts",
+          "bytes": 7337
+        },
+        {
+          "name": "/src/lib/turnstile.ts",
+          "bytes": 13103
+        },
+        {
+          "name": "/src/api/identity.ts",
+          "bytes": 42586
+        },
+        {
+          "name": "/src/components/StepIndicator.tsx",
+          "bytes": 10873
+        },
+        {
+          "name": "/src/components/SignedInBar.tsx",
+          "bytes": 12706
+        },
+        {
+          "name": "/src/components/member/IntakeProgressCard.tsx",
+          "bytes": 22498
+        },
+        {
+          "name": "/src/components/member/MemberJourneyCard.tsx",
+          "bytes": 23584
+        },
+        {
+          "name": "/src/lib/memberJourney.ts",
+          "bytes": 45297
+        },
+        {
+          "name": "/src/constants/identity.ts",
+          "bytes": 2231
+        },
+        {
+          "name": "/src/api/geo.ts",
+          "bytes": 3420
+        },
+        {
+          "name": "/node_modules/.vite/deps/leaflet.js",
+          "bytes": 387319
+        },
+        {
+          "name": "/src/config/featureFlags.ts",
+          "bytes": 3907
+        },
+        {
+          "name": "/src/routes/intake/SubmitErrorState.tsx",
+          "bytes": 5405
+        },
+        {
+          "name": "/src/routes/intake/SubmitSuccessState.tsx",
+          "bytes": 15375
+        },
+        {
+          "name": "/src/api/dashboard.ts",
+          "bytes": 47901
+        },
+        {
+          "name": "/node_modules/.vite/deps/qrcode__react.js",
+          "bytes": 44311
+        },
+        {
+          "name": "/src/utils/faceCheckState.ts",
+          "bytes": 4736
+        },
+        {
+          "name": "/src/utils/intakeVerificationGate.ts",
+          "bytes": 5512
+        },
+        {
+          "name": "/src/api/rcfa.ts",
+          "bytes": 3205
+        },
+        {
+          "name": "/src/lib/postIntakeFlow.ts",
+          "bytes": 4498
+        },
+        {
+          "name": "/src/constants/sessionUi.ts",
+          "bytes": 300
+        },
+        {
+          "name": "/src/components/ConnectionArtwork.tsx",
+          "bytes": 8042
+        },
+        {
+          "name": "/src/routes/dashboard/DashboardConciergeWidget.tsx",
+          "bytes": 43041
+        },
+        {
+          "name": "/node_modules/.vite/deps/@heroicons_react_24_outline.js",
+          "bytes": 350704
+        },
+        {
+          "name": "/src/api/conciergeTurn.ts",
+          "bytes": 2930
+        },
+        {
+          "name": "/src/components/SafetyToolsCard.tsx",
+          "bytes": 17206
+        },
+        {
+          "name": "/src/components/concierge/ConciergeSlate.tsx",
+          "bytes": 18530
+        },
+        {
+          "name": "/src/utils/formatDistance.ts",
+          "bytes": 775
+        },
+        {
+          "name": "/src/components/concierge/ConciergeQuestion.tsx",
+          "bytes": 55235
+        },
+        {
+          "name": "/src/components/member/ConversationMomentumCard.tsx",
+          "bytes": 23977
+        },
+        {
+          "name": "/src/components/member/DateDayCard.tsx",
+          "bytes": 23813
+        },
+        {
+          "name": "/src/components/member/IntroResolutionCard.tsx",
+          "bytes": 22750
+        },
+        {
+          "name": "/src/components/member/MatchOutcomeCard.tsx",
+          "bytes": 25512
+        },
+        {
+          "name": "/src/components/member/NextStepCard.tsx",
+          "bytes": 32126
+        },
+        {
+          "name": "/src/components/member/OutcomeAlignmentCard.tsx",
+          "bytes": 16838
+        },
+        {
+          "name": "/src/components/member/OutcomeResolutionCard.tsx",
+          "bytes": 26463
+        },
+        {
+          "name": "/src/components/member/PlanResponseCard.tsx",
+          "bytes": 23954
+        },
+        {
+          "name": "/src/components/member/PlanReadinessCard.tsx",
+          "bytes": 23224
+        },
+        {
+          "name": "/src/lib/conversationMomentum.ts",
+          "bytes": 52914
+        },
+        {
+          "name": "/src/lib/dateDayJourney.ts",
+          "bytes": 12109
+        },
+        {
+          "name": "/src/lib/introResolution.ts",
+          "bytes": 17088
+        },
+        {
+          "name": "/src/lib/journeyExperiments.ts",
+          "bytes": 8057
+        },
+        {
+          "name": "/src/lib/planJourney.ts",
+          "bytes": 121634
+        },
+        {
+          "name": "/src/lib/nextStepAlignment.ts",
+          "bytes": 15055
+        },
+        {
+          "name": "/src/lib/outcomeAlignment.ts",
+          "bytes": 10786
+        },
+        {
+          "name": "/src/lib/outcomeResolution.ts",
+          "bytes": 14019
+        },
+        {
+          "name": "/src/lib/planResponse.ts",
+          "bytes": 12795
+        },
+        {
+          "name": "/src/lib/planReadiness.ts",
+          "bytes": 44029
+        },
+        {
+          "name": "/src/components/ConversationPrompts.tsx",
+          "bytes": 26428
+        },
+        {
+          "name": "/src/components/ProfileStrengthCard.tsx",
+          "bytes": 15177
+        },
+        {
+          "name": "/src/components/profile/ProfilePhotoManagerCard.tsx",
+          "bytes": 17378
+        },
+        {
+          "name": "/src/components/profile/ProfileQuickEditCard.tsx",
+          "bytes": 26170
+        },
+        {
+          "name": "/src/components/profile/ProfileSafetyCard.tsx",
+          "bytes": 28439
+        },
+        {
+          "name": "/src/components/profile/ProfileSnapshotCard.tsx",
+          "bytes": 8192
+        },
+        {
+          "name": "/src/lib/suggestions.ts",
+          "bytes": 37062
+        },
+        {
+          "name": "/src/api/reports.ts",
+          "bytes": 1382
+        },
+        {
+          "name": "/src/api/matches.ts",
+          "bytes": 16216
+        },
+        {
+          "name": "/src/api/agents.ts",
+          "bytes": 4493
+        },
+        {
+          "name": "/src/components/ConvoStarters.tsx",
+          "bytes": 6809
+        },
+        {
+          "name": "/src/components/DraftWithVerami.tsx",
+          "bytes": 35164
+        },
+        {
+          "name": "/src/components/member/MatchJourneyCard.tsx",
+          "bytes": 17316
+        },
+        {
+          "name": "/src/components/member/MatchNextStepCard.tsx",
+          "bytes": 20019
+        },
+        {
+          "name": "/src/components/member/MatchPlanCard.tsx",
+          "bytes": 97322
+        },
+        {
+          "name": "/src/components/member/WarmIntroCard.tsx",
+          "bytes": 36547
+        },
+        {
+          "name": "/src/components/messages/ConversationLayout.tsx",
+          "bytes": 16741
+        },
+        {
+          "name": "/src/components/messages/Composer.tsx",
+          "bytes": 11534
+        },
+        {
+          "name": "/src/components/messages/MessageList.tsx",
+          "bytes": 17187
+        },
+        {
+          "name": "/src/components/WhyThisMatch.tsx",
+          "bytes": 6125
+        },
+        {
+          "name": "/src/lib/chemistryRerank.ts",
+          "bytes": 5332
+        },
+        {
+          "name": "/src/lib/matchJourney.ts",
+          "bytes": 65573
+        },
+        {
+          "name": "/src/routes/results/ResultsPage.tsx",
+          "bytes": 77240
+        },
+        {
+          "name": "/src/api/paypal.ts",
+          "bytes": 13406
+        },
+        {
+          "name": "/src/api/accountDeletion.ts",
+          "bytes": 8256
+        },
+        {
+          "name": "/src/components/CommunicationPreferences.tsx",
+          "bytes": 35745
+        },
+        {
+          "name": "/src/content/privacyPolicy.json",
+          "bytes": 11084
+        },
+        {
+          "name": "/src/api/emailPreferences.ts",
+          "bytes": 4078
+        },
+        {
+          "name": "/src/api/admin.ts",
+          "bytes": 7643
+        },
+        {
+          "name": "/src/lib/rcfaGate.ts",
+          "bytes": 1182
+        },
+        {
+          "name": "/src/components/MembershipActions.tsx",
+          "bytes": 47819
+        },
+        {
+          "name": "/src/config/intakeQuestions.ts",
+          "bytes": 39684
+        },
+        {
+          "name": "/src/lib/profileStory.ts",
+          "bytes": 2946
+        },
+        {
+          "name": "/src/api/profileStory.ts",
+          "bytes": 1220
+        },
+        {
+          "name": "/src/lib/launchGateStorage.ts",
+          "bytes": 4163
+        },
+        {
+          "name": "/src/lib/inviteStorage.ts",
+          "bytes": 2822
+        },
+        {
+          "name": "/src/api/launch.ts",
+          "bytes": 6486
+        },
+        {
+          "name": "/src/content/launchCopy.ts",
+          "bytes": 13344
+        },
+        {
+          "name": "/src/lib/launchRegion.ts",
+          "bytes": 9346
+        },
+        {
+          "name": "/src/routes/launch/WaitlistForm.tsx",
+          "bytes": 58692
+        },
+        {
+          "name": "/src/api/credentials.ts",
+          "bytes": 4614
+        },
+        {
+          "name": "/src/api/dateStakes.ts",
+          "bytes": 4253
+        },
+        {
+          "name": "/src/routes/admin/Phase2Panels.tsx",
+          "bytes": 123625
+        },
+        {
+          "name": "/src/components/admin/ConciergeActionEditorCard.tsx",
+          "bytes": 33650
+        },
+        {
+          "name": "/src/components/admin/ConciergeActionTimelineCard.tsx",
+          "bytes": 40455
+        },
+        {
+          "name": "/src/components/admin/ConciergeAssignmentCard.tsx",
+          "bytes": 18405
+        },
+        {
+          "name": "/src/components/admin/ConciergeDraftCard.tsx",
+          "bytes": 29233
+        },
+        {
+          "name": "/src/components/admin/IntroPacketPreviewCard.tsx",
+          "bytes": 17270
+        },
+        {
+          "name": "/src/components/admin/NudgeActionCard.tsx",
+          "bytes": 44251
+        },
+        {
+          "name": "/src/components/admin/IntroPacketEditorCard.tsx",
+          "bytes": 44393
+        },
+        {
+          "name": "/src/components/admin/MemberDossierCard.tsx",
+          "bytes": 68321
+        },
+        {
+          "name": "/src/components/admin/ConciergeQueueList.tsx",
+          "bytes": 50056
+        },
+        {
+          "name": "/src/components/admin/MatchDossierCard.tsx",
+          "bytes": 170567
+        },
+        {
+          "name": "/src/lib/conciergeActionability.ts",
+          "bytes": 241079
+        },
+        {
+          "name": "/src/api/backendClient.ts",
+          "bytes": 4659
+        },
+        {
+          "name": "/node_modules/.vite/deps/clsx.js",
+          "bytes": 691
+        },
+        {
+          "name": "/node_modules/.vite/deps/@duet_conversational-profiler.js",
+          "bytes": 117068
+        },
+        {
+          "name": "/src/lib/warmIntro.ts",
+          "bytes": 9763
+        },
+        {
+          "name": "/src/components/messages/DateDivider.tsx",
+          "bytes": 3713
+        },
+        {
+          "name": "/src/components/messages/MessageBubble.tsx",
+          "bytes": 10901
+        },
+        {
+          "name": "/src/api/feedback.ts",
+          "bytes": 3292
+        },
+        {
+          "name": "/src/api/verification.ts",
+          "bytes": 8390
+        },
+        {
+          "name": "/src/components/MatchCard.tsx",
+          "bytes": 117664
+        },
+        {
+          "name": "/src/components/MatchExplainCard.tsx",
+          "bytes": 9636
+        },
+        {
+          "name": "/src/routes/concierge/hooks/useStoredEmail.ts",
+          "bytes": 2880
+        },
+        {
+          "name": "/src/components/JobSolicitationModal.tsx",
+          "bytes": 10522
+        },
+        {
+          "name": "/src/api/safety.ts",
+          "bytes": 1389
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 300
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 300
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 300
+        },
+        {
+          "name": "/api/auth/session",
+          "bytes": 300
+        },
+        {
+          "name": "/me",
+          "bytes": 477
+        },
+        {
+          "name": "/me",
+          "bytes": 477
+        },
+        {
+          "name": "/media/verami/verami_logo_mark.svg",
+          "bytes": 8614
+        },
+        {
+          "name": "/v1/intake/draft",
+          "bytes": 41
+        },
+        {
+          "name": "/api/identity/status",
+          "bytes": 101
+        },
+        {
+          "name": "/css2",
+          "bytes": 0
+        }
+      ],
+      "domReady": 498,
+      "overflow": false
+    }
+  },
+  {
+    "name": "intro",
+    "violations": [],
+    "metrics": {
+      "resources": [
+        {
+          "name": "/@vite/client",
+          "bytes": 137978
+        },
+        {
+          "name": "/src/preview/IntroductionPreview.tsx",
+          "bytes": 10116
+        },
+        {
+          "name": "/@react-refresh",
+          "bytes": 117548
+        },
+        {
+          "name": "/node_modules/.vite/deps/react_jsx-dev-runtime.js",
+          "bytes": 37035
+        },
+        {
+          "name": "/node_modules/.vite/deps/react-dom_client.js",
+          "bytes": 1118
+        },
+        {
+          "name": "/src/components/member/WarmIntroCard.tsx",
+          "bytes": 36547
+        },
+        {
+          "name": "/src/styles/tailwind.css",
+          "bytes": 94855
+        },
+        {
+          "name": "/@fs/C:/Users/mstin/code/duet-concierge/node_modules/vite/dist/client/env.mjs",
+          "bytes": 4021
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-LCBNUHFM.js",
+          "bytes": 928095
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-367A47I4.js",
+          "bytes": 77818
+        },
+        {
+          "name": "/node_modules/.vite/deps/chunk-G3PMV62Z.js",
+          "bytes": 1540
+        },
+        {
+          "name": "/node_modules/.vite/deps/react.js",
+          "bytes": 219
+        },
+        {
+          "name": "/src/lib/warmIntro.ts",
+          "bytes": 9763
+        }
+      ],
+      "domReady": 80,
+      "overflow": false
+    }
+  }
+]

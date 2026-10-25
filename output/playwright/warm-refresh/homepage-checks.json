@@ -1,0 +1,346 @@
+[
+  {
+    "direction": "warm",
+    "w": 320,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "warm",
+    "w": 390,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "warm",
+    "w": 768,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "warm",
+    "w": 1440,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "warm",
+    "axe": []
+  },
+  {
+    "direction": "lilac",
+    "w": 320,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "lilac",
+    "w": 390,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "lilac",
+    "w": 768,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "lilac",
+    "w": 1440,
+    "overflow": false,
+    "ctas": [
+      {
+        "kind": "login",
+        "track": "landing_login_cta_click",
+        "href": "http://127.0.0.1:5173/login?callbackUrl=%2Fdashboard"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "waitlist",
+        "track": "landing_waitlist_cta_click",
+        "href": "http://127.0.0.1:5173/waitlist"
+      },
+      {
+        "kind": "launch",
+        "track": "landing_primary_cta_click",
+        "href": "http://127.0.0.1:5173/launch-gate"
+      }
+    ],
+    "primary": [
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      },
+      {
+        "width": 176.796875,
+        "height": 56.390625
+      }
+    ]
+  },
+  {
+    "direction": "lilac",
+    "axe": []
+  }
+]

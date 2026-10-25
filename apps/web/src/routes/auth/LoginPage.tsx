@@ -5,9 +5,12 @@ import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { devSignIn, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { ConnectionArtwork } from "../../components/ConnectionArtwork";
+import { HomeScreenHelp } from "../../components/HomeScreenHelp";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { fetchSession } from "../../api/session";
+import { intakeSteps } from "../../config/intakeSteps";
 import { buildStaticMemberJourney, resolveMemberJourneyStepFromPath } from "../../lib/memberJourney";
+import "../../styles/warm-spark.css";
 
 const INTAKE_START_PATH = "/intake/account";
 const DASHBOARD_PATH = "/dashboard";
@@ -73,8 +76,8 @@ export function LoginPage() {
       const backendSession = await fetchSession();
       const intakeComplete = Boolean(backendSession?.user?.intakeComplete || backendSession?.intake?.status === "SUBMITTED");
 
-      if (!intakeComplete && isDashboardPath(target)) {
-        return INTAKE_START_PATH;
+      if (!intakeComplete && (isDashboardPath(target) || target === INTAKE_START_PATH)) {
+        return intakeSteps.find((step) => step.id === backendSession?.intake?.currentStep)?.path ?? INTAKE_START_PATH;
       }
 
       if (intakeComplete && target.startsWith("/intake")) {
@@ -180,9 +183,9 @@ export function LoginPage() {
   if (sessionLoading && !forceShowLogin) {
     if (sessionLoadingStalled) {
       return (
-        <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-brand-50/30 to-slate-200 px-4">
+        <main className="warm-spark spark-session flex min-h-screen items-center justify-center px-4">
           <div className="w-full max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
-            <h2 className="text-base font-semibold text-slate-900">Still checking your session</h2>
+            <h1 className="text-base font-semibold text-slate-900">Still checking your session</h1>
             <p className="text-sm text-slate-600">
               This is taking longer than expected. You can retry, or continue to sign in.
             </p>
@@ -207,15 +210,15 @@ export function LoginPage() {
       );
     }
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-brand-50/30 to-slate-200 px-4">
-        <div className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
+      <main className="warm-spark spark-session flex min-h-screen items-center justify-center px-4">
+        <div role="status" className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
           <span
             className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600"
             aria-hidden="true"
           />
           <div>
             <p className="text-sm font-semibold text-slate-800">Checking your session...</p>
-            <p className="text-xs text-slate-500">Usually takes just a few seconds.</p>
+            <p className="text-xs text-slate-500">Please wait while we check your sign-in.</p>
           </div>
         </div>
       </main>
@@ -223,24 +226,26 @@ export function LoginPage() {
   }
 
   return (
-    <main className="verami-canvas min-h-screen">
-      <div className="mx-auto flex min-h-screen w-full max-w-5xl items-center px-4 py-5 sm:px-8 sm:py-12">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_20px_70px_rgba(30,27,75,0.06)] lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="flex flex-col justify-center gap-6 bg-white p-6 sm:p-10">
+    <main className="warm-spark spark-login-page min-h-screen">
+      <div className="spark-login-shell mx-auto flex min-h-screen w-full max-w-5xl items-center px-4 py-5 sm:px-8 sm:py-12">
+        <div className="spark-login-grid grid w-full lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="spark-login-form flex flex-col justify-center gap-6 bg-white p-6 sm:p-10">
             <div className="space-y-3">
               <Link to="/launch-gate" aria-label="Verami home" className="mb-6 inline-flex min-h-11 items-center gap-2"><img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" /><span className="text-xl font-semibold tracking-tight text-brand-900">verami</span></Link>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Your next chapter starts here.</h1>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Good to have you here.</h1>
               <p className="text-sm text-slate-600 sm:text-base">
-                Create your account or sign in. We’ll pick up right where you belong.
+                Create your account or log in to continue your next chapter.
               </p>
             </div>
 
             <div className="space-y-4">
               {sessionLoading && forceShowLogin && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                   We&apos;re still checking your last session in the background. You can keep signing in now.
                 </div>
               )}
+              {providers === null && <p role="status" className="text-slate-600">Loading sign-in options…</p>}
+              <p role="status" className="sr-only">{busyProvider ? "Starting sign-in…" : ""}</p>
               {googleEnabled && (
                 <button
                   type="button"
@@ -248,7 +253,7 @@ export function LoginPage() {
                   onClick={() => void handleProvider("google")}
                   disabled={busyProvider !== null}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                  <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
                     G
                   </span>
                   Continue with Google
@@ -262,7 +267,7 @@ export function LoginPage() {
                   onClick={() => void handleProvider("apple")}
                   disabled={busyProvider !== null}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
+                  <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
                     A
                   </span>
                   Continue with Apple
@@ -285,19 +290,19 @@ export function LoginPage() {
               )}
 
               {providers && !googleEnabled && !appleEnabled && !DEV_AUTH_ENABLED && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                   Sign in is temporarily unavailable. Please try again shortly.
                 </div>
               )}
 
               {error && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
                   {error}
                 </div>
               )}
             </div>
 
-            <div className="text-xs leading-relaxed text-slate-500">
+            <div className="spark-login-legal text-xs leading-relaxed text-slate-500">
               By continuing you agree to Verami&apos;s{" "}
               <Link className="text-brand-600 hover:underline" to="/terms">
                 terms
@@ -308,25 +313,26 @@ export function LoginPage() {
               </Link>
               .
             </div>
+            <HomeScreenHelp />
             <details className="border-t border-slate-200 pt-3">
               <summary className="cursor-pointer py-2 text-sm font-medium text-slate-600">What happens after sign-in?</summary>
               <div className="mt-3"><MemberJourneyCard model={loginJourney} compact /></div>
             </details>
           </section>
 
-          <section className="relative overflow-hidden bg-[#252345] px-6 py-8 text-white sm:px-10 lg:py-12">
+          <section className="spark-login-note relative px-6 py-8 sm:px-10 lg:py-12">
             <div className="relative flex h-full flex-col justify-between gap-6">
               <div className="space-y-3">
-                <ConnectionArtwork className="mx-auto hidden w-full max-w-64 text-brand-200 lg:block" />
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-200">Connection, with intention</p>
-                <h2 className="text-2xl font-semibold leading-tight text-white sm:text-3xl">
-                  Make every introduction feel intentional.
+                <ConnectionArtwork className="spark-login-artwork mx-auto hidden w-full max-w-64 lg:block" />
+                <p className="spark-eyebrow">Serious dating, with a concierge.</p>
+                <h2>
+                  A little spark.<br />Something real.
                 </h2>
-                <p className="text-sm text-brand-100">
-                  Verami pairs you with a concierge and a tailored journey. Sign in to pick up right where you left off.
+                <p className="spark-note-copy">
+                  A thoughtful introduction. An easy place to start. A little room for possibility.
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/10 p-4 text-xs text-white/80">
+              <div className="spark-provider-note">
                 Your sign-in provider may share account details as described in our Privacy Policy.
               </div>
             </div>

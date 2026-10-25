@@ -1,0 +1,187 @@
+{
+  "browser": "140.0.7339.16",
+  "fixture": "Synthetic, in-memory; no real auth, SMS, or database",
+  "checks": [
+    "warm: 320/390/768/1440 reflow and axe",
+    "lilac: 320/390/768/1440 reflow and axe",
+    "login: 320/390/768/1440 reflow and axe",
+    "intake: 320/390/768/1440 reflow and axe",
+    "intro: 320/390/768/1440 reflow and axe",
+    "A/B heroes have identical copy, structure, destinations, and tracking hooks",
+    "Static links, mobile menu, section anchor and FAQ open/close",
+    "Homepage entry and waitlist open existing local routes",
+    "Both simulated provider handlers preserve /dashboard callback and incomplete-account continuation",
+    "Unauthenticated intake keeps its login callback",
+    "Provider keyboard navigation and visible focus",
+    "Login error, unavailable and session-loading states are visible and announced",
+    "Typing keeps focus; expanding journey and returning to form preserve the input node and value",
+    "Successful fixture save resumes the phone and consent after reload",
+    "Invalid code stays blocked; simulated valid code enables next; Back preserves answers; theme continues to Basics",
+    "Draft-load failure and save failure are visible; failed save retains entered value",
+    "Six expanded, error and unavailable states pass reflow and axe",
+    "Existing light-only theme survives dark preference; reduced motion removes transitions",
+    "No external network requests"
+  ],
+  "screens": [
+    {
+      "name": "warm",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "warm",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "warm",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "warm",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "lilac",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "lilac",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "lilac",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "lilac",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "login",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "login",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "login",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "login",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intake",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intro",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intro",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intro",
+      "width": 768,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "intro",
+      "width": 1440,
+      "overflow": false,
+      "axeViolations": 0
+    }
+  ],
+  "stateScans": [
+    {
+      "name": "login-error",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "login-unavailable",
+      "width": 390,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "expanded-journey",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "incorrect-code",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "draft-load-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    },
+    {
+      "name": "draft-save-error",
+      "width": 320,
+      "overflow": false,
+      "axeViolations": 0
+    }
+  ],
+  "blocked": [],
+  "status": "passed"
+}

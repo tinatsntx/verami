@@ -283,7 +283,7 @@ export function DashboardProfilePage() {
     return `${selectedChemistryPhotoIdsForCurrentPhotos.length}/${chemistry.availablePhotos.length} selected`;
   }, [chemistry, selectedChemistryPhotoIdsForCurrentPhotos.length]);
   const chemistrySelectedPhotoCount = selectedChemistryPhotoIdsForCurrentPhotos.length;
-  const chemistryCanShowActiveInsights = chemistry?.status === "ready" && chemistry.hasInsights;
+  const chemistryCanShowActiveInsights = chemistry?.enabled && chemistry.consentAt && chemistry.status === "ready" && chemistry.hasInsights;
   const chemistryCanStart =
     chemistry?.v2Enabled
       ? Boolean(chemistry.availablePhotos.length) &&

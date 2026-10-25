@@ -6,6 +6,7 @@ import { diag, DiagConsoleLogger, DiagLogLevel } from "@opentelemetry/api";
 import { env } from "../config/env";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { ConsoleSpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { isSensitiveExportDownloadPath } from "../lib/requestPath";
 
 diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
 
@@ -27,7 +28,13 @@ export async function startTelemetry() {
 
   sdk = new NodeSDK({
     resource,
-    instrumentations: [getNodeAutoInstrumentations()],
+    // HTTP attributes include the raw URL before route hooks can redact it. Suppress
+    // these requests (and their child spans) before any capability is recorded.
+    instrumentations: [getNodeAutoInstrumentations({
+      "@opentelemetry/instrumentation-http": {
+        ignoreIncomingRequestHook: (request) => isSensitiveExportDownloadPath(request.url || "/"),
+      },
+    })],
     autoDetectResources: true,
     spanProcessor: new SimpleSpanProcessor(traceExporter)
   });

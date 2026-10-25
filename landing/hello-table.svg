@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 520" width="560" height="520" fill="none">
+  <!-- Original non-photographic Verami artwork. No people or member data. -->
+  <path d="M58 258C58 125 145 38 280 38s222 87 222 220v187H58V258Z" fill="#E9DDF5"/>
+  <path d="M92 251C92 139 160 72 280 72s188 67 188 179v163H92V251Z" stroke="#D8C6D8" stroke-width="2"/>
+  <ellipse cx="283" cy="438" rx="231" ry="31" fill="#D8C6D8" fill-opacity=".48"/>
+  <path d="M67 243c-12-37 7-70 42-77s59 14 68 49l21 82-89 22-42-76Z" fill="#FFD8C2" stroke="#613C68" stroke-width="3"/>
+  <path d="m90 211 25 79m1-84 24 77m3-71 20 65" stroke="#C59991" stroke-width="3" stroke-linecap="round"/>
+  <path d="m110 325-29 108m109-103 20 91" stroke="#613C68" stroke-width="9" stroke-linecap="round"/>
+  <path d="m104 317 96-25 24 36-110 28-10-39Z" fill="#BD8D9C" stroke="#613C68" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M489 243c12-37-7-70-42-77s-59 14-68 49l-21 82 89 22 42-76Z" fill="#FFF8F2" stroke="#613C68" stroke-width="3"/>
+  <path d="m466 211-25 79m-1-84-24 77m-3-71-20 65" stroke="#C7AACD" stroke-width="3" stroke-linecap="round"/>
+  <path d="m446 325 29 108m-109-103-20 91" stroke="#613C68" stroke-width="9" stroke-linecap="round"/>
+  <path d="m452 317-96-25-24 36 110 28 10-39Z" fill="#C7AACD" stroke="#613C68" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M281 309v117m0-4-64 24m64-24 64 24" stroke="#613C68" stroke-width="10" stroke-linecap="round"/>
+  <ellipse cx="280" cy="282" rx="150" ry="51" fill="#C59991" stroke="#613C68" stroke-width="3"/>
+  <ellipse cx="280" cy="269" rx="150" ry="51" fill="#FFF8F2" stroke="#613C68" stroke-width="3"/>
+  <ellipse cx="211" cy="271" rx="35" ry="12" fill="#E9DDF5"/>
+  <path d="M191 239h37v23c0 17-37 17-37 0v-23Z" fill="#FFD8C2" stroke="#613C68" stroke-width="2.5"/>
+  <path d="M230 243c22-7 20 23-1 18" stroke="#613C68" stroke-width="3"/>
+  <ellipse cx="209.5" cy="239" rx="18.5" ry="6" fill="#613C68"/>
+  <ellipse cx="350" cy="270" rx="35" ry="12" fill="#E9DDF5"/>
+  <path d="M333 236h36v24c0 17-36 17-36 0v-24Z" fill="#E9DDF5" stroke="#613C68" stroke-width="2.5"/>
+  <path d="M371 241c22-7 20 23-1 18" stroke="#613C68" stroke-width="3"/>
+  <ellipse cx="351" cy="236" rx="18" ry="6" fill="#613C68"/>
+  <path d="M204 219c-14-11 12-17 0-29m142 26c-14-11 12-17 0-29" stroke="#8A758B" stroke-width="2" stroke-linecap="round"/>
+  <path d="m272 242-5-35h25l-5 35c-1 8-14 8-15 0Z" fill="#A6B69D" stroke="#613C68" stroke-width="2"/>
+  <path d="M280 207v-47m0 34c-17 0-22-9-22-16 16 0 22 8 22 16Zm0-10c15 0 20-9 20-14-13 0-20 7-20 14Z" stroke="#65745E" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M280 160c-24 10-29-18-9-20-10-23 18-28 20-8 23-10 28 18 8 20 10 23-18 28-19 8Z" fill="#FFD8C2" stroke="#613C68" stroke-width="2"/>
+  <circle cx="284" cy="147" r="5" fill="#613C68"/>
+  <path d="M440 81c2 14 7 19 21 21-14 2-19 7-21 21-2-14-7-19-21-21 14-2 19-7 21-21Z" fill="#613C68"/>
+  <path d="M114 103h16m-8-8v16" stroke="#613C68" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -3,12 +3,20 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import sharp from "sharp";
 
 import { getOptionalEnv } from "../shared/env.js";
 import { resolveS3BucketFromUrl, resolveS3ClientOptions, type S3Credentials } from "./s3Endpoint";
 
 export const PROFILE_PHOTO_KEY_PREFIX = "profile-photos/";
 export const PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX = "/uploads/profile-photos";
+
+const PROFILE_PHOTO_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const PROFILE_PHOTO_HEIC_MIME_TYPES = new Set(["image/heic", "image/heif"]);
 
 const uploadsDir = path.resolve(process.cwd(), "uploads", "profile-photos");
 const configuredStorageProvider =
@@ -91,6 +99,50 @@ function deriveExtension(mimeType?: string | null): string {
   if (mimeType === "image/png") return ".png";
   if (mimeType === "image/webp") return ".webp";
   return ".jpg";
+}
+
+function resolveUploadedMimeType(file: Express.Multer.File): string {
+  const mimeType = file.mimetype?.trim().toLowerCase() ?? "";
+  if (mimeType) {
+    return mimeType;
+  }
+
+  const fileName = file.originalname?.trim().toLowerCase() ?? "";
+  if (fileName.endsWith(".heic")) return "image/heic";
+  if (fileName.endsWith(".heif")) return "image/heif";
+  if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) return "image/jpeg";
+  if (fileName.endsWith(".png")) return "image/png";
+  if (fileName.endsWith(".webp")) return "image/webp";
+  return "";
+}
+
+export async function normalizeProfilePhotoUpload(
+  file: Express.Multer.File,
+): Promise<Express.Multer.File | null> {
+  const mimeType = resolveUploadedMimeType(file);
+  if (PROFILE_PHOTO_MIME_TYPES.has(mimeType)) {
+    return mimeType === file.mimetype ? file : { ...file, mimetype: mimeType };
+  }
+  if (!PROFILE_PHOTO_HEIC_MIME_TYPES.has(mimeType)) {
+    return null;
+  }
+
+  try {
+    const buffer = await sharp(file.buffer, { failOn: "warning" })
+      .rotate()
+      .jpeg({ quality: 88 })
+      .toBuffer();
+    const baseName = (file.originalname || "profile-photo.heic").replace(/\.[^.]+$/, "");
+    return {
+      ...file,
+      buffer,
+      size: buffer.length,
+      mimetype: "image/jpeg",
+      originalname: `${baseName || "profile-photo"}.jpg`,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function assertSafeProfilePhotoKey(key: string): string {

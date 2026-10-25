@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import type { Express } from "express";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../db/prisma";
 
 const userId = "11111111-1111-4111-8111-111111111111";
@@ -58,6 +58,12 @@ describe("facecheck identity routes", () => {
     createFaceCheckMediaKeyMock = vi.spyOn(trustMediaStorageModule, "createFaceCheckMediaKey");
     uploadFaceCheckMediaAtKeyMock = vi.spyOn(trustMediaStorageModule, "uploadFaceCheckMediaAtKey");
     deleteTrustMediaMock = vi.spyOn(trustMediaStorageModule, "deleteTrustMedia");
+  });
+
+  const originalFaceCheckMode = process.env.FACE_CHECK_MODE;
+  afterEach(() => {
+    if (originalFaceCheckMode === undefined) delete process.env.FACE_CHECK_MODE;
+    else process.env.FACE_CHECK_MODE = originalFaceCheckMode;
   });
 
   beforeEach(() => {

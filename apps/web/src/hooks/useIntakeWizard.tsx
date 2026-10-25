@@ -29,6 +29,7 @@ import {
 
 type SaveDraftOptions = {
   background?: boolean;
+  currentStep?: string;
 };
 
 type SessionReauthStatus = "idle" | "pending" | "sent" | "error";
@@ -39,7 +40,7 @@ export type IntakeWizardContextValue = {
   resetDraft: () => void;
   saving: boolean;
   loadingDraft: boolean;
-  saveDraft: (options?: SaveDraftOptions) => Promise<void>;
+  saveDraft: (options?: SaveDraftOptions) => Promise<boolean>;
   loadDraft: (email: string) => Promise<void>;
   submitDraft: () => Promise<void>;
   submitStatus: "idle" | "submitting" | "success" | "error";
@@ -156,7 +157,6 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       emptyAccountDraft.account.email = authenticatedDraftEmail;
     }
     setDraft(emptyAccountDraft);
-    setCurrentStep("account");
     setSubmitStatus("idle");
     setSubmitResult(null);
     setSubmitError(null);
@@ -345,10 +345,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
 
   const saveDraft = async (options?: SaveDraftOptions) => {
     const background = options?.background ?? false;
+    const resumeStep = options?.currentStep ?? currentStep;
     const email = (draft.account.email ?? "").trim().toLowerCase();
     if (!email) {
       setValidationErrors((prev) => ({ ...prev, account: "Add an email before saving" }));
-      return;
+      return false;
     }
 
     if (
@@ -358,10 +359,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       const message =
         "We couldn't verify your saved details, so saving is paused to protect them. Reload to try again.";
       setValidationErrors((prev) => ({ ...prev, account: message }));
-      if (background) {
-        throw new Error("AUTHENTICATED_DRAFT_NOT_READY");
-      }
-      return;
+      return false;
     }
 
     if (!background) {
@@ -370,12 +368,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     try {
       const payload = pruneDraftForSave(draft);
       if (authenticatedDraftKey) {
-        await saveDraftToServer(payload, currentStep);
+        await saveDraftToServer(payload, resumeStep);
       } else {
         await saveIntakeDraftRecord({
           email: accountEmail ?? null,
           draft,
-          currentStep,
+          currentStep: resumeStep,
           authenticated: false,
         });
       }
@@ -386,6 +384,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         delete next.network;
         return next;
       });
+      return true;
     } catch (error) {
       console.error("save draft error", error);
       setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
@@ -393,10 +392,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         void saveIntakeDraftRecord({
           email: accountEmail ?? null,
           draft,
-          currentStep,
+          currentStep: resumeStep,
           authenticated: false,
         });
       }
+      return false;
     } finally {
       if (!background) {
         setSaving(false);
@@ -458,7 +458,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setSubmitError(null);
     setSubmitRetryable(false);
     try {
-      await saveDraft({ background: true });
+      if (!await saveDraft({ background: true })) {
+        throw new Error("Could not save your details. Please try again before submitting.");
+      }
       const payload = buildSubmitPayload(draft);
       if (authenticatedDraftKey) {
         await submitDraftToServer(payload);

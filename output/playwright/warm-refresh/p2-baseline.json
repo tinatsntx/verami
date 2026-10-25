@@ -1,0 +1,124 @@
+[
+  {
+    "state": "intake-basics",
+    "url": "http://127.0.0.1:5173/intake/basics",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-location",
+    "url": "http://127.0.0.1:5173/intake/location",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-preferences",
+    "url": "http://127.0.0.1:5173/intake/preferences",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-dealbreakers",
+    "url": "http://127.0.0.1:5173/intake/dealbreakers",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-media",
+    "url": "http://127.0.0.1:5173/intake/media",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-review",
+    "url": "http://127.0.0.1:5173/intake/review",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-rcfa",
+    "url": "http://127.0.0.1:5173/intake/rcfa",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "waitlist",
+    "url": "http://127.0.0.1:5173/waitlist",
+    "heading": [
+      "Join the waitlist"
+    ],
+    "errors": []
+  },
+  {
+    "state": "home",
+    "url": "http://127.0.0.1:5173/dashboard",
+    "heading": [
+      "Your Verami Hub"
+    ],
+    "errors": []
+  },
+  {
+    "state": "matches",
+    "url": "http://127.0.0.1:5173/dashboard/matches",
+    "heading": [
+      "Matches",
+      "Your matches"
+    ],
+    "errors": []
+  },
+  {
+    "state": "verification",
+    "url": "http://127.0.0.1:5173/dashboard/verification",
+    "heading": [
+      "Verification & Safety"
+    ],
+    "errors": []
+  },
+  {
+    "state": "selfie",
+    "url": "http://127.0.0.1:5173/verify/selfie?token=synthetic-preview",
+    "heading": [
+      "Quick safety check"
+    ],
+    "errors": []
+  },
+  {
+    "state": "id-check",
+    "url": "http://127.0.0.1:5173/verify/id-age-check?token=synthetic-preview",
+    "heading": [
+      "One more quick step"
+    ],
+    "errors": []
+  },
+  {
+    "state": "intake-chemistry",
+    "url": "http://127.0.0.1:5173/intake/chemistry",
+    "heading": [
+      "Let’s get to know you."
+    ],
+    "errors": []
+  },
+  {
+    "state": "introductions",
+    "url": "http://127.0.0.1:5173/dashboard/matches?matchId=fictional-introduction",
+    "heading": [
+      "Matches",
+      "Your matches"
+    ],
+    "errors": []
+  }
+]

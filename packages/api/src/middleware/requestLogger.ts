@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { NextFunction, Request, Response } from "express";
 import { createLogger } from "../lib/logger";
+import { sanitizeRequestPath } from "../lib/requestPath";
 
 declare module "express-serve-static-core" {
   interface Request {
@@ -27,7 +28,7 @@ export function requestLogger() {
         {
           requestId,
           method: req.method,
-          path: req.path || req.url.split("?")[0] || "/",
+          path: sanitizeRequestPath(req.originalUrl || req.path || req.url),
           status: res.statusCode,
           durationMs: Number(durationMs.toFixed(3)),
           userId: user?.sub

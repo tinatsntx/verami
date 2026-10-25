@@ -2,6 +2,7 @@ import { CalendarDaysIcon, ChatBubbleLeftRightIcon, Cog6ToothIcon, CreditCardIco
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { DashboardConciergeWidget } from "./DashboardConciergeWidget";
+import "../../styles/warm-spark.css";
 
 const navItems = [
   { to: "/dashboard", label: "Home", icon: HomeIcon, end: true },
@@ -17,10 +18,11 @@ const navItems = [
 
 export function DashboardLayout() {
   const location = useLocation();
+  const warmSurface = /^\/dashboard(?:\/(?:matches|verification))?\/?$/.test(location.pathname);
   const moreActive = navItems.slice(4).some((item) => location.pathname.startsWith(item.to));
   return (
-    <div className="verami-canvas min-h-screen pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-24">
-      <div className="mx-auto flex w-full max-w-7xl gap-7 px-4 py-5 md:px-6 md:py-8">
+    <div className={`${warmSurface ? "spark-member-canvas" : "verami-canvas"} min-h-screen pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-24`}>
+      <div className={`${warmSurface ? "warm-spark spark-dashboard" : ""} mx-auto flex w-full max-w-7xl gap-7 px-4 py-5 md:px-6 md:py-8`}>
         <aside className="sticky top-8 hidden h-fit w-60 shrink-0 rounded-3xl border border-slate-200/80 bg-white p-4 md:block">
           <Link to="/dashboard" className="mb-6 flex items-center gap-2 px-3 py-2">
             <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" />
@@ -50,7 +52,7 @@ export function DashboardLayout() {
           <Outlet />
         </main>
       </div>
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-[60] border-t border-slate-200 bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(30,27,75,0.04)] md:hidden">
+      <nav aria-label="Mobile navigation" className={`${warmSurface ? "warm-spark spark-member-nav" : ""} fixed inset-x-0 bottom-0 z-[60] border-t border-slate-200 bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(30,27,75,0.04)] md:hidden`}>
         <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
           {navItems.slice(0, 4).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end}

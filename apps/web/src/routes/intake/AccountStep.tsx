@@ -526,7 +526,7 @@ export function AccountStep() {
     showSuccess,
   ]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("account")) return;
     if (!emailVerified) {
@@ -542,8 +542,8 @@ export function AccountStep() {
       return;
     }
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -588,7 +588,7 @@ export function AccountStep() {
           </div>
         )}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="spark-contact-intro rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold text-slate-900">Verify your contact info</h2>
           <p className="mt-2 text-sm text-slate-600">
             Verify both your email and phone number so we can reach you about concierge updates and next steps promptly.
@@ -603,7 +603,7 @@ export function AccountStep() {
         <form className="space-y-8" onSubmit={handleSubmit}>
           <fieldset className="space-y-4" disabled={loadingDraft}>
             <legend className="text-lg font-semibold text-slate-900">Email address</legend>
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="spark-contact-field rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <label htmlFor="email" className="block text-sm font-medium text-slate-700">
                 Email
               </label>
@@ -645,7 +645,7 @@ export function AccountStep() {
 
           <fieldset className="space-y-4" disabled={loadingDraft}>
             <legend className="text-lg font-semibold text-slate-900">Phone number</legend>
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="spark-contact-field rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm text-slate-600">
                 We'll text you a one-time code to confirm this number. A verified phone number is required for concierge coordination.
               </p>

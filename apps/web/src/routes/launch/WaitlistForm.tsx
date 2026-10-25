@@ -217,7 +217,7 @@ export function WaitlistForm({
   if (status === "success") {
     return (
       <div className="space-y-4">
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-700">
+        <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-700">
           <h2 className="text-base font-semibold">{launchCopy.waitlist.success.title}</h2>
           <p className="mt-1 text-sm">{launchCopy.waitlist.success.body}</p>
         </div>
@@ -375,7 +375,7 @@ export function WaitlistForm({
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</div>
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</div>
       )}
 
       <button

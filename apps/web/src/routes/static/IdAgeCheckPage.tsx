@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { HttpError } from "../../api/http";
 import { getIdAgeCheckSessionStatus, uploadIdAgeCheck } from "../../api/identity";
 import { logRequestId, readErrorEnvelope, resolveRequestId } from "../../api/errorEnvelope";
+import "../../styles/warm-spark.css";
 
 type SessionState = "loading" | "ready" | "invalid" | "submitted";
 
@@ -225,7 +226,7 @@ export function IdAgeCheckPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <main className="warm-spark spark-capture min-h-screen">
       <div className="mx-auto max-w-md px-6 py-10">
         <header className="mb-6 space-y-2 text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Verami Concierge</p>
@@ -233,6 +234,6 @@ export function IdAgeCheckPage() {
         </header>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">{body}</div>
       </div>
-    </div>
+    </main>
   );
 }

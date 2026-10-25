@@ -60,7 +60,7 @@ describe("BasicsStep height", () => {
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
 
     expect(draft.basics.heightCm).toBe(heightCm);
-    expect(saveDraft).toHaveBeenCalledWith({ background: true });
+    expect(saveDraft).toHaveBeenCalledWith({ currentStep: "location" });
     expect(navigate).toHaveBeenCalled();
   });
 

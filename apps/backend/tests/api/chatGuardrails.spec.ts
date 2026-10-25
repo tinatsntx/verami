@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
@@ -20,11 +20,20 @@ const moderationSignalCreateMock = vi.spyOn(prisma.moderationSignal, "create");
 const domainEventCreateMock = vi.spyOn(prisma.domainEvent, "create");
 const transactionMock = vi.spyOn(prisma, "$transaction");
 
+const originalFaceCheckMode = process.env.FACE_CHECK_MODE;
+
 describe("chat guardrails", () => {
+  afterEach(() => {
+    if (originalFaceCheckMode === undefined) delete process.env.FACE_CHECK_MODE;
+    else process.env.FACE_CHECK_MODE = originalFaceCheckMode;
+  });
+
   beforeEach(() => {
     process.env.ABUSE_GUARDRAILS_ENABLED = "1";
     process.env.JOB_SOLICITATION_COOLDOWN_THRESHOLD = "2";
     process.env.JOB_SOLICITATION_COOLDOWN_SECONDS = "86400";
+    // Other suites set FACE_CHECK_MODE on the shared process.env; pin it so this spec never reaches the DB-backed face-check lookup.
+    process.env.FACE_CHECK_MODE = "off";
 
     userFindUniqueMock.mockReset();
     userUpdateMock.mockReset();
