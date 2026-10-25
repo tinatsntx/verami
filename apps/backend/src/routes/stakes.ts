@@ -13,8 +13,10 @@ import {
 } from "../services/dateStakeService.js";
 import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
 import { asyncHandler } from "../middleware/errors";
+import { dateStakeParam } from "../middleware/memberInteraction";
 
 const router = Router();
+router.param("id", dateStakeParam);
 
 const initiateStakeSchema = z.object({
   matchId: z.string().uuid(),

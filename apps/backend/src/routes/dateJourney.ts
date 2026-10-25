@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { AppError, asyncHandler } from '../middleware/errors';
 import { dateJourneyActionSchema, loadDateJourney, actOnDateJourney } from '../services/dateJourney';
 import { mobileEnabled } from '../services/mobileEvents';
+import { memberMatchParam } from '../middleware/memberInteraction';
 export const dateJourneyRouter = Router();
+dateJourneyRouter.param('matchId', memberMatchParam);
 dateJourneyRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 dateJourneyRouter.get('/matches/:matchId/journey', asyncHandler(async (req, res) => {
   const id = z.string().uuid().safeParse(req.params.matchId);

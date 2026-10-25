@@ -19,6 +19,8 @@ const profileUpdateManyMock = vi.spyOn(prisma.profile, "updateMany");
 const moderationSignalCreateMock = vi.spyOn(prisma.moderationSignal, "create");
 const domainEventCreateMock = vi.spyOn(prisma.domainEvent, "create");
 const transactionMock = vi.spyOn(prisma, "$transaction");
+const memberBlockFindFirstMock = vi.spyOn(prisma.memberBlock, "findFirst");
+const MATCH_ID = "44444444-4444-4444-8444-444444444444";
 
 const originalFaceCheckMode = process.env.FACE_CHECK_MODE;
 
@@ -50,6 +52,7 @@ describe("chat guardrails", () => {
     profileUpdateManyMock.mockResolvedValue({ count: 1 } as any);
     domainEventCreateMock.mockResolvedValue({ id: "event-1" } as any);
     transactionMock.mockImplementation(async (callback: any) => callback(prisma));
+    memberBlockFindFirstMock.mockResolvedValue(null);
   });
 
   it("returns needs_edit when early message contains book a call", async () => {
@@ -65,7 +68,7 @@ describe("chat guardrails", () => {
       membershipActiveUntil: null,
     } as any);
     matchFindUniqueMock.mockResolvedValue({
-      id: "match-1",
+      id: MATCH_ID,
       a: "user-1",
       b: "user-2",
       aChatConfirmedAt: new Date(),
@@ -80,7 +83,7 @@ describe("chat guardrails", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         email: "user-1@example.com",
-        matchId: "match-1",
+        matchId: MATCH_ID,
         body: "We should book a call this week.",
       })
       .expect(422);
@@ -102,7 +105,7 @@ describe("chat guardrails", () => {
       membershipActiveUntil: null,
     } as any);
     matchFindUniqueMock.mockResolvedValue({
-      id: "match-1",
+      id: MATCH_ID,
       a: "user-1",
       b: "user-2",
       aChatConfirmedAt: new Date(),
@@ -115,7 +118,7 @@ describe("chat guardrails", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         email: "user-1@example.com",
-        matchId: "match-1",
+        matchId: MATCH_ID,
         body: "Hello there",
       })
       .expect(429);

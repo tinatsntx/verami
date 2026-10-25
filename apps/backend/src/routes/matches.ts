@@ -1550,6 +1550,11 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       res.status(403).json({ ok: false, error: "not_part_of_match" });
       return;
     }
+    const otherMemberId = match.a === viewer.id ? match.b : match.a;
+    if (otherMemberId && (await memberPairIsBlocked(viewer.id, otherMemberId))) {
+      res.status(404).json({ ok: false, code: "CONNECTION_UNAVAILABLE", userMessage: "This connection is no longer available." });
+      return;
+    }
 
     const hasOlder = match.messages.length > pageSize;
     const page = match.messages.slice(0, pageSize);
