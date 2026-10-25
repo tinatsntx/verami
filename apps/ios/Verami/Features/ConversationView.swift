@@ -191,7 +191,7 @@ struct ConversationView: View {
             if !scrolledBack { scrollRevision += 1 }
         } catch is CancellationError {} catch {
             guard account == store.accountID else { return }
-            if case APIError.unauthorized = error { await store.signOut() }
+            if case APIError.unauthorized = error { await store.signOut(keepingDrafts: true) }
             else if case APIError.server(404, _) = error { messages = []; chat = nil; savedDraft = .init(); self.error = "This connection is no longer available." }
             else { self.error = error.localizedDescription }
         }
