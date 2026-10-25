@@ -224,7 +224,7 @@ final class NetworkTests: XCTestCase {
         let memberA = UUID().uuidString.lowercased(), memberB = UUID().uuidString.lowercased()
         let dashboard = Self.dashboardFixture()
         let account = Tally(), signedOut = Tally()
-        @Sendable func configuration(_ id: String) -> Data { Data(#"{"user":{"id":"\#(id)","email":"member@example.invalid","intakeComplete":false},"journeyEnabled":true,"eventsEnabled":false,"pushEnabled":false}"#.utf8) }
+        @Sendable func configuration(_ id: String) -> Data { Data(#"{"user":{"id":"\#(id)","email":"member@example.invalid","intakeComplete":false},"journeyEnabled":true,"eventsEnabled":false,"pushEnabled":false,"rcfaEnabled":false}"#.utf8) }
         NetworkFixture.shared.reset { request in
             if signedOut.count("on") > signedOut.count("off") { return (401, Data(), 0) }
             switch request.url!.path {
