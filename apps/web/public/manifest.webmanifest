@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Verami",
+  "short_name": "Verami",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8f2",
+  "theme_color": "#755281",
+  "icons": [
+    {
+      "src": "/media/verami/verami_app_icon_1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -31,12 +31,12 @@ export function DealbreakersStep() {
   const lifestyle = draft.dealbreakers.lifestyle ?? { smoking: undefined, drinking: undefined, wantsKids: undefined };
   const canContinue = Boolean(lifestyle.smoking && lifestyle.drinking && lifestyle.wantsKids);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("dealbreakers")) return;
     if (next) {
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -63,6 +63,7 @@ export function DealbreakersStep() {
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Deal-breakers & safety edge</legend>
+        <p className="text-sm text-slate-600">Choose an answer for Smoking, Drinking, and Kids, then select Continue to Photos &amp; trust. The other choices are optional.</p>
 
         <div className="space-y-2">
           <span className="block text-sm font-medium text-slate-700">Must-not traits</span>
@@ -173,7 +174,7 @@ export function DealbreakersStep() {
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
         backLabel="Back"
         onNext={() => undefined}
-        nextLabel="Save and continue"
+        nextLabel="Continue to Photos & trust"
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}

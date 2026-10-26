@@ -22,6 +22,7 @@ import {
   computeChemistryV2PairFit,
   generateChemistryInsightsV2,
   parseChemistryConsentV2,
+  parseChemistryInsightsV2,
   sanitizeChemistryInsightsV2,
   downloadChemistrySourcePhotoBytes,
 } from "./chemistryV2";
@@ -36,6 +37,21 @@ afterEach(() => {
 });
 
 describe("chemistry v2 helpers", () => {
+  it.each([null, undefined, {}, [], "", { version: "v2" }])("does not fabricate saved insights from %j", (value) => {
+    expect(parseChemistryInsightsV2(value)).toBeNull();
+  });
+
+  it("reads a completed scan while retaining sensitive-token filtering", () => {
+    const stored = sanitizeChemistryInsightsV2({
+      provider: "test-provider",
+      selectedPhotoIds: ["chem_1"],
+      styleTrendFit: { aesthetics: ["classic"], venueSignals: [], polishScore: 60, trendForwardScore: 40 },
+    });
+    stored.styleTrendFit!.aesthetics.push("ethnicity-coded");
+    expect(parseChemistryInsightsV2(stored)?.styleTrendFit?.aesthetics).toEqual(["classic"]);
+    expect(parseChemistryInsightsV2(stored)?.generatedAt).toBe(stored.generatedAt);
+  });
+
   it("builds deterministic selectable profile photo ids and filters unsafe remotes", () => {
     const photos = buildChemistrySelectableProfilePhotos(
       [

@@ -43,6 +43,7 @@ export type IntakeFlowStep = Step & {
   required: boolean;
   status: IntakeFlowStepStatus;
   note: string;
+  saved: boolean;
 };
 
 export type IntakeProgressModel = {
@@ -71,6 +72,7 @@ type BuildMemberJourneyOptions = {
   completedStepIds?: MemberJourneyStepId[];
   attentionStepIds?: MemberJourneyStepId[];
   customSummaries?: Partial<Record<MemberJourneyStepId, string>>;
+  stepHrefs?: Partial<Record<MemberJourneyStepId, string>>;
 };
 
 const STEP_DEFINITIONS: MemberJourneyDefinition[] = [
@@ -132,6 +134,7 @@ function createJourneyModel({
   completedStepIds = [],
   attentionStepIds = [],
   customSummaries = {},
+  stepHrefs = {},
 }: BuildMemberJourneyOptions): MemberJourneyModel {
   const completed = new Set<MemberJourneyStepId>(completedStepIds);
   const attention = new Set<MemberJourneyStepId>(attentionStepIds);
@@ -142,6 +145,7 @@ function createJourneyModel({
     nextAction,
     steps: STEP_DEFINITIONS.map((step) => ({
       ...step,
+      href: stepHrefs[step.id] ?? step.href,
       status: completed.has(step.id) ? "complete" : attention.has(step.id) ? "attention" : "upcoming",
       isCurrent: step.id === currentStepId,
       summary: customSummaries[step.id] ?? DEFAULT_STEP_SUMMARIES[step.id],
@@ -385,34 +389,28 @@ const INTAKE_FLOW_STEPS: Array<{
   },
 ];
 
-export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId): IntakeProgressModel {
+export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId, saved: { intakeSubmitted?: boolean; rcfaCompleted?: boolean } = {}): IntakeProgressModel {
   const currentIndex = Math.max(
     0,
     INTAKE_FLOW_STEPS.findIndex((step) => step.id === currentStepId),
   );
   const steps = INTAKE_FLOW_STEPS.map((step, index) => ({
     ...step,
-    status: (index < currentIndex ? "complete" : index === currentIndex ? "current" : "upcoming") as IntakeFlowStepStatus,
+    saved: step.id === "rcfa" ? Boolean(saved.rcfaCompleted) : step.id !== "chemistry" && Boolean(saved.intakeSubmitted),
+    status: (index === currentIndex ? "current" : "upcoming") as IntakeFlowStepStatus,
   }));
   const requiredSteps = steps.filter((step) => step.required);
   const optionalSteps = steps.filter((step) => !step.required);
-  const completedRequired = requiredSteps.filter((step) => step.status === "complete").length;
-  const remainingRequired = requiredSteps.filter((step) => step.status !== "complete").length;
   const remainingOptional = optionalSteps.filter((step) => step.status !== "complete").length;
   const currentStep = steps[currentIndex] ?? steps[0];
 
   return {
-    title: "Profile setup progress",
+    title: "Your profile steps",
     summary:
-      "This is one guided flow: finish the required profile and trust steps, then move into readiness checks, curated matches, and real plans.",
+      "Viewing tells you which page is open. Saved means your answers were submitted. Opening an earlier page does not start your profile over.",
     currentStepLabel: `${currentStep.title}: ${currentStep.note}`,
-    progressLabel: `${completedRequired}/${requiredSteps.length} required steps completed`,
-    completionLabel:
-      remainingRequired > 1
-        ? `${remainingRequired} required steps remain`
-        : remainingRequired === 1
-          ? "1 required step remains"
-          : "Required profile setup is complete",
+    progressLabel: `Viewing step ${currentIndex + 1} of ${steps.length}`,
+    completionLabel: `${requiredSteps.length} required steps and ${optionalSteps.length} optional step`,
     resumeLabel:
       remainingOptional > 0
         ? `You can pause and resume later. ${remainingOptional} optional polish step remains after the required path.`

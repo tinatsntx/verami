@@ -2,6 +2,7 @@ import { ModerationEventType } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { authMiddleware } from "../middleware/auth";
+import { adminAuthMiddleware } from "../middleware/adminAuth";
 import { requireFlag } from "../middleware/requireFlag";
 import { processModerationEvent } from "../services/moderationService";
 import { getRiskSummary } from "../services/riskService";
@@ -29,8 +30,14 @@ router.use(authMiddleware);
 router.post("/moderation/events", requireFlag("ai_guardrails_v1"), async (req, res, next) => {
   try {
     const payload = moderationSchema.parse(req.body);
+    const userId = payload.userId ?? req.user!.sub;
+    if (userId !== req.user!.sub || payload.manualScore !== undefined) {
+      let operatorAuthorized = false;
+      adminAuthMiddleware(req, res, () => { operatorAuthorized = true; });
+      if (!operatorAuthorized) return;
+    }
     const decision = await processModerationEvent({
-      userId: payload.userId ?? req.user!.sub,
+      userId,
       reporterId: req.user!.sub,
       type: payload.type,
       text: payload.text,

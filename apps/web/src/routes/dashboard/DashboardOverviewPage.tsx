@@ -428,7 +428,7 @@ export function DashboardOverviewPage() {
 
   if (loading) {
     return (
-      <section className="space-y-4">
+      <section role="status" aria-label="Loading your account" className="space-y-4">
         <div className="h-20 animate-pulse rounded-3xl bg-slate-200" />
         <div className="h-32 animate-pulse rounded-3xl bg-slate-200" />
         <div className="h-32 animate-pulse rounded-3xl bg-slate-200" />
@@ -438,7 +438,7 @@ export function DashboardOverviewPage() {
 
   if (!summary) {
     return (
-      <section className="rounded-3xl border border-rose-200 bg-rose-50 p-5">
+      <section role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-5">
         <h1 className="text-xl font-semibold text-rose-900">Your Verami Hub</h1>
         <p className="mt-2 text-sm text-rose-700">{error ?? 'We couldn’t load this page.'}</p>
       </section>
@@ -500,8 +500,8 @@ export function DashboardOverviewPage() {
   const hasStakeStatus = summary.dateStakes.activeCount > 0 || summary.dateStakes.pendingCount > 0;
 
   return (
-    <section className="space-y-4">
-      <header className="relative overflow-hidden rounded-3xl bg-[#252345] p-6 sm:p-8">
+    <section className="spark-overview space-y-4">
+      <header className="spark-member-hero relative overflow-hidden rounded-3xl bg-[#252345] p-6 sm:p-8">
         <ConnectionArtwork className="pointer-events-none absolute -right-10 -top-8 h-56 w-64 text-brand-200 opacity-20" />
         <p className="relative mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand-200">
           Account Home
@@ -512,7 +512,12 @@ export function DashboardOverviewPage() {
         </p>
       </header>
 
-      {journey ? <MemberJourneyCard model={journey} /> : null}
+      {journey ? (
+        <details className="spark-next-details">
+          <summary>Your journey, at a glance</summary>
+          <div className="mt-4"><MemberJourneyCard model={journey} compact /></div>
+        </details>
+      ) : null}
 
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="mb-3 flex items-center justify-between gap-2">

@@ -118,6 +118,8 @@ describe("LaunchGatePage", () => {
       }),
     );
 
+    expect(screen.queryByRole("link", { name: "Outside Texas? Join the nationwide waitlist." })).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Log in to existing account" }));
 
     await waitFor(() => {
@@ -150,6 +152,9 @@ describe("LaunchGatePage", () => {
       expect(screen.getByRole("heading", { name: "Let’s confirm your Texas access" })).toBeInTheDocument();
     });
     expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Outside Texas? Join the nationwide waitlist." })).toHaveAttribute(
+      "href", "/waitlist?state=TX",
+    );
   });
 
   it("does not offer a waitlist CTA for a transient launch-check error", async () => {
@@ -165,9 +170,12 @@ describe("LaunchGatePage", () => {
       expect(screen.getByRole("heading", { name: "We couldn’t check your location." })).toBeInTheDocument();
     });
     expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Outside Texas? Join the nationwide waitlist." })).toHaveAttribute(
+      "href", "/waitlist",
+    );
   });
 
-  it("offers the waitlist only after the server confirms the location is outside Texas", async () => {
+  it("offers the confirmed waitlist CTA only after the server confirms the location is outside Texas", async () => {
     mocks.checkLaunchStatus.mockResolvedValue({
       allowed: false,
       mode: "OUT_OF_PILOT",
@@ -189,5 +197,50 @@ describe("LaunchGatePage", () => {
     await waitFor(() => {
       expect(screen.getAllByRole("button", { name: /waitlist/i }).length).toBeGreaterThan(0);
     });
+    expect(screen.getByRole("link", { name: "Outside Texas? Join the nationwide waitlist." })).toHaveAttribute(
+      "href", "/waitlist",
+    );
+  });
+
+  it.each(["denied", "unavailable"])("offers optional waitlist navigation when precise location is %s", async (permission) => {
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: permission === "unavailable" ? undefined : {
+        query: vi.fn().mockResolvedValue({ state: permission }),
+      },
+    });
+    if (permission === "unavailable") {
+      Reflect.deleteProperty(navigator, "geolocation");
+    }
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: false,
+      mode: "UNKNOWN",
+      reason: "GEO_REQUIRED",
+      needsWaitlist: false,
+      inviteAccepted: false,
+      reasonCodes: ["NO_GEO_PERMISSION"],
+      riskFlags: [],
+      recommendedNextStep: "REQUEST_GEO",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/launch-gate?zip=10001"]}>
+        <LaunchGatePage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    const link = await screen.findByRole("link", { name: "Outside Texas? Join the nationwide waitlist." });
+    expect(link).toHaveAttribute("href", "/waitlist?zip=10001");
+    expect(link.closest("form, details")).toBeNull();
+    expect(screen.getByText(/This does not mean you are out of area/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("How Verami works"));
+    expect(link).toBeVisible();
+
+    const callsBeforeNavigation = mocks.checkLaunchStatus.mock.calls.length;
+    fireEvent.click(link);
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/waitlist?zip=10001");
+    expect(mocks.checkLaunchStatus).toHaveBeenCalledTimes(callsBeforeNavigation);
   });
 });

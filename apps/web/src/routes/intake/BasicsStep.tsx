@@ -176,7 +176,7 @@ export function BasicsStep() {
     setImperialHeight(formatCmToImperial(parsed ?? undefined));
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const hasHeightInput = heightUnit === "imperial" ? imperialHeight.feet || imperialHeight.inches : metricHeight.trim();
     if (hasHeightInput) {
@@ -200,8 +200,8 @@ export function BasicsStep() {
       if (dobResult.status === "valid" && dobResult.normalized && dobResult.normalized !== draft.basics.birthdate) {
         updateDraft("basics", { birthdate: dobResult.normalized });
       }
+      if (await saveDraft({ currentStep: next.id }) === false) return;
       setCurrentStep(next.id);
-      void saveDraft({ background: true });
       navigate(next.path);
     }
   };

@@ -70,6 +70,7 @@ function Probe({ onDraftRender }: { onDraftRender?: (draft: IntakeDraft) => void
       <button type="button" onClick={() => void wizard.submitDraft()}>
         Submit draft
       </button>
+      <button type="button" onClick={() => void wizard.saveDraft({ currentStep: "media" })}>Continue to photos</button>
     </div>
   );
 }
@@ -98,6 +99,19 @@ describe("IntakeWizardProvider authenticated draft transition", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("persists the destination step with the account-owned draft", async () => {
+    mocks.session.status = "authenticated";
+    mocks.session.session = { user: { id: "owner-1", email: "owner@example.com" } };
+    mocks.authSession.session = mocks.session.session;
+    mocks.fetchDraft.mockResolvedValue(makeDraft("Owner", "owner@example.com"));
+    render(provider(<Probe />));
+    await waitFor(() => expect(screen.getByTestId("display-name")).toHaveTextContent("Owner"));
+    await userEvent.click(screen.getByRole("button", { name: "Continue to photos" }));
+    expect(mocks.saveServerDraft).toHaveBeenCalledWith(expect.objectContaining({
+      basics: expect.objectContaining({ displayName: "Owner" }),
+    }), "media");
   });
 
   it("discards a prior browser draft before loading the authenticated account draft", async () => {

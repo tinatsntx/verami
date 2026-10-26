@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { randomUUID } from "crypto";
+import { sanitizeRequestPath } from "../lib/requestPath";
 
 type KnownUser = { id?: string; sub?: string };
 
@@ -22,7 +23,7 @@ export function requestLogger() {
         msg: "http_request",
         requestId,
         method: req.method,
-        path: (req.path || req.url.split("?")[0] || "/").replace(/(deletion-export\/download\/)[^/]+/, "$1:redacted"),
+        path: sanitizeRequestPath(req.originalUrl || req.path || req.url),
         status: res.statusCode,
         durationMs: Number(durationMs.toFixed(3)),
         userId: user?.id || user?.sub,

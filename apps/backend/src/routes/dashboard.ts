@@ -11,6 +11,7 @@ import { Prisma } from '../prismaClient';
 
 import { chemistryV2Enabled } from '../config/flags';
 import { prisma } from '../db/prisma';
+import { ensureIntakePhotoProfile } from '../services/intakePhotoProfile';
 import { type JourneyExperimentKey } from '../domain/experiments/journeyExperiments';
 import { AppError, asyncHandler } from '../middleware/errors';
 import { isGodModeRequest } from '../services/godMode';
@@ -29,6 +30,7 @@ import { isPhoneVerified, resolvePhoneVerifiedAt } from '../services/phoneVerifi
 import {
   PROFILE_PHOTO_KEY_PREFIX,
   PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX,
+  normalizeProfilePhotoUpload,
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
@@ -5876,8 +5878,8 @@ dashboardRouter.get(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -5889,7 +5891,7 @@ dashboardRouter.get(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const storedPhotos = asProfilePhotos(user.profile?.photos);
     const filteredStoredPhotos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (filteredStoredPhotos.length !== storedPhotos.length) {
       await prisma.profile.update({
@@ -5948,8 +5950,8 @@ dashboardRouter.post(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -5961,7 +5963,8 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
+    const storedPhotos = asProfilePhotos(profile.photos);
     const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (photos.length !== storedPhotos.length) {
       await prisma.profile.update({
@@ -6021,19 +6024,19 @@ dashboardRouter.post(
       throw new AppError(401, 'unauthorized');
     }
 
-    const file = (req as { file?: Express.Multer.File }).file;
-    if (!file) {
+    const rawFile = (req as { file?: Express.Multer.File }).file;
+    if (!rawFile) {
       throw new AppError(400, 'validation_error', 'Upload a photo to continue.', {
         reason: 'photo_required',
         fields: { file: ['Upload a photo to continue.'] },
       });
     }
 
-    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    if (!allowedMimeTypes.has(file.mimetype)) {
-      throw new AppError(400, 'validation_error', 'Upload a JPG, PNG, or WEBP image.', {
+    const file = await normalizeProfilePhotoUpload(rawFile);
+    if (!file) {
+      throw new AppError(400, 'validation_error', 'Upload a JPG, PNG, WEBP, HEIC, or HEIF image.', {
         reason: 'invalid_photo_type',
-        fields: { file: ['Upload a JPG, PNG, or WEBP image.'] },
+        fields: { file: ['Upload a JPG, PNG, WEBP, HEIC, or HEIF image.'] },
       });
     }
 
@@ -6052,8 +6055,8 @@ dashboardRouter.post(
       },
     });
 
-    if (!user || !user.profile) {
-      throw new AppError(404, 'profile_not_found');
+    if (!user) {
+      throw new AppError(401, 'unauthorized');
     }
 
     const tier = resolveMembershipTier({
@@ -6065,7 +6068,8 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
+    const storedPhotos = asProfilePhotos(profile.photos);
     const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (photos.length !== storedPhotos.length) {
       await prisma.profile.update({

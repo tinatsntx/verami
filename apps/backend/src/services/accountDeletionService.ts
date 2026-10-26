@@ -39,6 +39,8 @@ export type DeletionReauthProof = {
   signature: string;
 };
 
+export type PrivacyReauthIntent = "deletion" | "export" | "cancel_deletion";
+
 export type DataExportSummary = {
   jobId: string;
   status: string;
@@ -349,8 +351,10 @@ function reauthSecret(): string {
   return readStableRuntimeSecret("ACCOUNT_DELETION_REAUTH_SECRET", ["JWT_SECRET", "JWT_ACCESS_SECRET"]);
 }
 
-function signProof(userId: string, timestamp: number): string {
-  return createHmac("sha256", reauthSecret()).update(`${userId}:${timestamp}`).digest("hex");
+function signProof(userId: string, timestamp: number, intent: PrivacyReauthIntent): string {
+  return createHmac("sha256", reauthSecret())
+    .update(`account-privacy:v2:${userId}:${intent}:${timestamp}`)
+    .digest("hex");
 }
 
 function isActiveFutureDate(value: Date | null | undefined): value is Date {
@@ -466,11 +470,11 @@ async function latestDeletionRequest(userId: string) {
   });
 }
 
-export function issueDeletionReauthProof(userId: string): DeletionReauthProof {
+export function issueDeletionReauthProof(userId: string, intent: PrivacyReauthIntent): DeletionReauthProof {
   const timestamp = Date.now();
   return {
     timestamp,
-    signature: signProof(userId, timestamp),
+    signature: signProof(userId, timestamp, intent),
   };
 }
 
@@ -478,20 +482,21 @@ export function verifyDeletionReauthProof(
   userId: string,
   timestampHeader: string | undefined,
   signatureHeader: string | undefined,
+  intent: PrivacyReauthIntent,
 ): void {
-  const timestamp = Number.parseInt(timestampHeader ?? "", 10);
-  if (!Number.isFinite(timestamp)) {
+  const timestamp = Number(timestampHeader);
+  if (!/^[1-9]\d*$/.test(timestampHeader ?? "") || !Number.isSafeInteger(timestamp)) {
     throw new AppError(401, "reauth_required", "Re-authentication is required.");
   }
   if (!signatureHeader || !signatureHeader.trim().length) {
     throw new AppError(401, "reauth_required", "Re-authentication is required.");
   }
-  const age = Math.abs(Date.now() - timestamp);
-  if (age > REAUTH_TTL_MS) {
+  const age = Date.now() - timestamp;
+  if (age < 0 || age > REAUTH_TTL_MS) {
     throw new AppError(401, "reauth_expired", "Re-authentication has expired. Please confirm again.");
   }
-  const expected = Buffer.from(signProof(userId, timestamp), "utf8");
-  const provided = Buffer.from(signatureHeader.trim(), "utf8");
+  const expected = Buffer.from(signProof(userId, timestamp, intent), "utf8");
+  const provided = Buffer.from(signatureHeader, "utf8");
   if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
     throw new AppError(401, "reauth_invalid", "Re-authentication could not be verified.");
   }
@@ -1030,7 +1035,7 @@ export async function fetchLatestDataExportStatus(userId: string): Promise<DataE
   };
 }
 
-export async function fetchExportDownloadPayload(token: string): Promise<{ fileName: string; payload: string } | null> {
+export async function fetchExportDownloadPayload(userId: string, token: string): Promise<{ fileName: string; payload: string } | null> {
   const job = await prisma.accountDataExportJob.findUnique({
     where: { downloadToken: token },
     select: {
@@ -1040,7 +1045,7 @@ export async function fetchExportDownloadPayload(token: string): Promise<{ fileN
       payload: true,
     },
   });
-  if (!job) {
+  if (!job || job.userId !== userId) {
     return null;
   }
   if (job.status !== "ready" || job.expiresAt.getTime() <= Date.now()) {

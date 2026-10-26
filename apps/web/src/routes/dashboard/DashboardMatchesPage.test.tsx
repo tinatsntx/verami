@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -393,6 +393,27 @@ describe('DashboardMatchesPage', () => {
         },
       }),
     });
+  });
+
+  it('shows a prefetched introduction while the redundant selected-profile request is pending', async () => {
+    const packet = buildWarmIntro();
+    let resolvePrefetch!: (profile: dashboardApi.DashboardMatchProfile) => void;
+    const prefetched = new Promise<dashboardApi.DashboardMatchProfile>((resolve) => { resolvePrefetch = resolve; });
+    const pendingSelection = new Promise<dashboardApi.DashboardMatchProfile>(() => {});
+    fetchDashboardSummaryMock.mockResolvedValue(buildSummary(packet));
+    fetchDashboardMatchProfileMock.mockReturnValue(pendingSelection).mockReturnValueOnce(prefetched);
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+        <DashboardMatchesPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(fetchDashboardMatchProfileMock).toHaveBeenCalledTimes(2));
+    await act(async () => resolvePrefetch(buildMatchProfile(null, packet)));
+
+    expect(await screen.findByText('Direct, playful, and ready to meet in person.')).toBeVisible();
+    expect(screen.getByText(packet.headline)).toBeVisible();
+    expect(screen.queryByText('Loading profile…')).not.toBeInTheDocument();
   });
 
   it('shows match state, stake availability, and the next action in context', async () => {

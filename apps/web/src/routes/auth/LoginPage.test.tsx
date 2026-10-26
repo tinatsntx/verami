@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LoginPage } from "./LoginPage";
+import { fetchSession } from "../../api/session";
 
 const authClientMocks = vi.hoisted(() => ({
   devSignIn: vi.fn(),
@@ -13,7 +14,7 @@ const authClientMocks = vi.hoisted(() => ({
 const authSessionMock = vi.hoisted(() => ({
   refreshSession: vi.fn(),
   state: {
-    session: null,
+    session: null as { user: { id: string; email: string } } | null,
     loading: false,
     refreshSession: vi.fn(),
   },
@@ -42,6 +43,26 @@ const renderLoginPage = (path = "/login") => {
 };
 
 describe("LoginPage", () => {
+  it.each(["/login", "/login?callbackUrl=%2Fdashboard"])("resumes the durable saved step from %s", async (path) => {
+    authSessionMock.state.session = { user: { id: "owner", email: "owner@example.com" } };
+    vi.mocked(fetchSession).mockResolvedValue({ user: { intakeComplete: false }, intake: { status: "DRAFT", currentStep: "media" } } as never);
+    function Destination() { return <div>{useLocation().pathname}</div>; }
+    render(<MemoryRouter initialEntries={[path]}><Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="*" element={<Destination />} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText("/intake/media")).toBeInTheDocument();
+  });
+
+  it("sends a submitted member to the dashboard instead of reopening intake", async () => {
+    authSessionMock.state.session = { user: { id: "owner", email: "owner@example.com" } };
+    vi.mocked(fetchSession).mockResolvedValue({ user: { intakeComplete: true }, intake: { status: "SUBMITTED", currentStep: "review" } } as never);
+    render(<MemoryRouter initialEntries={["/login"]}><Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/dashboard" element={<div>Member dashboard</div>} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText("Member dashboard")).toBeInTheDocument();
+  });
   afterEach(() => {
     vi.clearAllMocks();
     authSessionMock.state = {

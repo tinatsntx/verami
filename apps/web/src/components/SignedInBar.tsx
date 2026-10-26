@@ -1,11 +1,13 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useAuthSession } from "../hooks/useAuthSession";
 
-export function SignedInBar() {
+export function SignedInBar({ beforeSignOut }: { beforeSignOut?: () => Promise<boolean> }) {
   const { session, signOut } = useAuthSession();
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const email = session?.user?.email ?? "Signed in";
   const avatarUrl = session?.user?.image ?? null;
@@ -19,17 +21,28 @@ export function SignedInBar() {
     return null;
   }
 
-  const handleSignOut = async () => {
+  const handleSignOut = async (skipSave = false) => {
+    setSigningOut(true);
     try {
+      if (!skipSave && beforeSignOut && await beforeSignOut().catch(() => false) === false) {
+        setSaveFailed(true);
+        return;
+      }
       await signOut("/login");
     } catch (error) {
       console.error("Sign out failed", error);
       navigate("/login", { replace: true });
+    } finally {
+      setSigningOut(false);
     }
   };
 
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+      {saveFailed && <div className="mb-3" role="alert">
+        <p>Your latest changes could not be saved. Try again, or sign out without saving them.</p>
+        <button type="button" disabled={signingOut} onClick={() => void handleSignOut(true)} className="min-h-11 underline">Sign out without saving</button>
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 max-w-full items-center gap-3">
           {avatarUrl ? (
@@ -53,10 +66,11 @@ export function SignedInBar() {
           </Link>
           <button
             type="button"
+            disabled={signingOut}
             onClick={() => void handleSignOut()}
             className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-black"
           >
-            Sign out
+            {signingOut ? "Saving and signing out…" : "Sign out"}
           </button>
         </div>
       </div>

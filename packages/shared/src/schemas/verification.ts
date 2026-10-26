@@ -16,6 +16,7 @@ export const verifyOtpSchema = z
 export const verificationConsentSchema = z
   .object({
     email: z.string().email(),
+    consentToken: z.string().min(1).max(4096).optional(),
     consentMatchmaking: z.boolean(),
     consentVerification: z.boolean(),
   })
