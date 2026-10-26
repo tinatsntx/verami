@@ -75,7 +75,7 @@ describeDb('owned credentials, verification races and privacy', () => {
   });
   it('exports owner details without verification tokens and account deletion cascades claims', async () => {
     const exportJob = await requestDataExport(ids[0]);
-    const payload = JSON.parse((await fetchExportDownloadPayload(exportJob.downloadToken!))!.payload);
+    const payload = JSON.parse((await fetchExportDownloadPayload(ids[0], exportJob.downloadToken!))!.payload);
     expect(payload.credentials.some((c: { licenseNumber: string }) => c.licenseNumber === 'private-license')).toBe(true);
     expect(JSON.stringify(payload.credentials)).not.toMatch(/verificationToken|tokenHash/);
     const otherClaim = await prisma.credentialClaim.create({ data: { userId: ids[1], type: 'education', label: 'Other school', method: 'domain_email', verificationTokenHash: hashToken('deleted-link-token'), verificationTokenExpiresAt: new Date(Date.now() + 60_000) } });
