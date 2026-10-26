@@ -164,6 +164,18 @@ final class AppStore {
             let headline: String?
             let lookingFor: String?
             let bio: String?
+            // Synthesized encoding omits nil, which the server reads as "unchanged". Send explicit null to clear a field.
+            enum CodingKeys: String, CodingKey { case displayName, pronouns, city, state, headline, lookingFor, bio }
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(displayName, forKey: .displayName)
+                try container.encode(pronouns, forKey: .pronouns)
+                try container.encode(city, forKey: .city)
+                try container.encode(state, forKey: .state)
+                try container.encode(headline, forKey: .headline)
+                try container.encode(lookingFor, forKey: .lookingFor)
+                try container.encode(bio, forKey: .bio)
+            }
         }
         let payload = Update(displayName: edited.displayName.trimmingCharacters(in: .whitespacesAndNewlines), pronouns: edited.pronouns, city: edited.city, state: edited.state, headline: edited.headline, lookingFor: edited.lookingFor, bio: edited.bio)
         let revision = generation

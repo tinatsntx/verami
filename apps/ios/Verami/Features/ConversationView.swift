@@ -218,8 +218,8 @@ struct ConversationView: View {
                 let result: ConciergeReply = try await store.api.request("/v1/concierge/message", method: "POST", body: APIClient.json(Request(text: text, mode: savedDraft.pendingMode ?? mode.rawValue, clientRequestId: requestID, context: (savedDraft.pendingConnectionID ?? "").isEmpty ? [:] : ["matchId": savedDraft.pendingConnectionID!])))
                 guard account == store.accountID, store.phase == .member else { return }
                 cards = result.actionCards ?? []
-                messages.append(Message(id: UUID().uuidString, text: text, isYou: true, createdAt: Date().ISO8601Format()))
-                messages.append(Message(id: result.threadMessage.id, text: result.assistantText, isYou: false, createdAt: result.threadMessage.createdAt))
+                let sentMessage = Message(id: result.requestMessage?.id ?? UUID().uuidString, text: text, isYou: true, createdAt: result.requestMessage?.createdAt ?? Date().ISO8601Format())
+                messages = Message.merging(messages, [sentMessage, Message(id: result.threadMessage.id, text: result.assistantText, isYou: false, createdAt: result.threadMessage.createdAt)])
             } else if case .connection(let connection) = destination {
                 let result: ChatSent = try await store.api.request("/v1/matches/chat/messages", method: "POST", body: APIClient.json(["email": store.email, "matchId": connection.id, "body": text, "clientRequestId": requestID]))
                 guard account == store.accountID, store.phase == .member else { return }

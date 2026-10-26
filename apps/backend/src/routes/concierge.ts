@@ -345,7 +345,8 @@ const CONCIERGE_CLAIM_STALE_MS = 2 * 60_000;
 const isUniqueViolation = (error: unknown) => (error as { code?: unknown } | null)?.code === "P2002";
 
 type ConciergeReplyRow = { id: string; role: string; text: string; createdAt: Date; metadata: Prisma.JsonValue | null };
-function conciergeReplyBody(reply: ConciergeReplyRow) {
+type ConciergeRequestRow = { id: string; createdAt: Date };
+function conciergeReplyBody(reply: ConciergeReplyRow, request: ConciergeRequestRow | null) {
   const metadata = asObject(reply.metadata);
   return {
     ok: true,
@@ -355,6 +356,8 @@ function conciergeReplyBody(reply: ConciergeReplyRow) {
     source: metadata?.source ?? null,
     fallbackReason: metadata?.fallbackReason ?? null,
     threadMessage: { id: reply.id, role: reply.role, text: reply.text, createdAt: reply.createdAt.toISOString() },
+    // The stored member message, so the app can merge it by id instead of showing it twice.
+    requestMessage: request ? { id: request.id, createdAt: request.createdAt.toISOString() } : null,
   };
 }
 const requestInProgress = () =>
@@ -381,7 +384,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
     if (matchId && (!(z.string().uuid().safeParse(matchId).success) || !(await mobileEventVisible(userId, matchId)))) throw new AppError(404, 'CONNECTION_UNAVAILABLE');
     const replyKey = (role: "user" | "assistant") => ({ threadId_role_clientRequestId: { threadId: thread.id, role, clientRequestId: clientRequestId! } });
 
-    let claim: { replay: ConciergeReplyRow } | { userMessageId: string; recent: { role: string; text: string }[]; takenOver: boolean };
+    let claim: { replay: ConciergeReplyRow; request: ConciergeRequestRow } | { request: ConciergeRequestRow; recent: { role: string; text: string }[]; takenOver: boolean };
     try {
       claim = await prisma.$transaction(async tx => {
         if (clientRequestId) {
@@ -390,9 +393,9 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
             const metadata = asObject(prior.metadata);
             if (prior.text !== text || metadata?.mode !== mode || (metadata?.requestMatchId ?? null) !== (matchId ?? null)) throw new AppError(409, 'REQUEST_ID_REUSED');
             const reply = await tx.conversationMessage.findUnique({ where: replyKey("assistant") });
-            if (reply) return { replay: reply };
+            if (reply) return { replay: reply, request: prior };
             if (Date.now() - prior.createdAt.getTime() < CONCIERGE_CLAIM_STALE_MS) throw requestInProgress();
-            return { userMessageId: prior.id, recent: await recentConciergeHistory(tx, thread.id), takenOver: true };
+            return { request: prior, recent: await recentConciergeHistory(tx, thread.id), takenOver: true };
           }
         }
         const created = await tx.conversationMessage.create({
@@ -407,9 +410,9 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
               requestMatchId: matchId ?? null,
             } as Prisma.InputJsonValue,
           },
-          select: { id: true },
+          select: { id: true, createdAt: true },
         });
-        return { userMessageId: created.id, recent: await recentConciergeHistory(tx, thread.id), takenOver: false };
+        return { request: created, recent: await recentConciergeHistory(tx, thread.id), takenOver: false };
       });
     } catch (error) {
       // A simultaneous retry with the same clientRequestId claimed the request first.
@@ -417,10 +420,10 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       throw error;
     }
     if ("replay" in claim) {
-      res.json(conciergeReplyBody(claim.replay));
+      res.json(conciergeReplyBody(claim.replay, claim.request));
       return;
     }
-    if (!claim.takenOver) claimedMessageId = claim.userMessageId;
+    if (!claim.takenOver) claimedMessageId = claim.request.id;
 
     let operatorContext: Record<string, unknown> | undefined;
     try {
@@ -492,7 +495,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       reply = await prisma.conversationMessage.findUniqueOrThrow({ where: replyKey("assistant") });
     }
     claimedMessageId = null;
-    res.json(conciergeReplyBody(reply));
+    res.json(conciergeReplyBody(reply, claim.request));
   } catch (err: any) {
     // Release a fresh claim so a retry can ask again instead of waiting out the stale window.
     if (claimedMessageId) await prisma.conversationMessage.deleteMany({ where: { id: claimedMessageId } }).catch(() => undefined);

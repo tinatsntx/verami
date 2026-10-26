@@ -27,6 +27,8 @@ actor APIClient {
     private let refreshRetryDelays: [Duration]
     private var sessionGeneration = 0
     private var refreshTask: Task<SessionCredentials, Error>?
+    // Rotated credentials stay usable even if the Keychain write fails (for example, the device locked mid-refresh).
+    private var rotatedCredentials: SessionCredentials?
     init(baseURL: URL = AppEnvironment.current.apiOrigin, session: URLSession? = nil, streamSession: URLSession? = nil, keychain: KeychainStore = .init(),
          backgroundAssertion: BackgroundAssertion? = nil, refreshRetryDelays: [Duration] = [.milliseconds(500), .seconds(2), .seconds(5)]) {
         self.baseURL = baseURL
@@ -91,7 +93,7 @@ actor APIClient {
         return .server(status, message ?? (status == 429 ? "Please pause a moment before trying again." : status == 403 ? "This feature isn’t available for your account yet." : "Something went wrong. Please try again."))
     }
     private func validToken() async throws -> String {
-        guard let credentials = try keychain.read() else { throw APIError.unauthorized }
+        guard let credentials = try rotatedCredentials ?? keychain.read() else { throw APIError.unauthorized }
         if credentials.expiresAt > Date().addingTimeInterval(60) { return credentials.accessToken }
         if let refreshTask { return try await refreshTask.value.accessToken }
         let generation = sessionGeneration
@@ -100,7 +102,9 @@ actor APIClient {
             let credentials = next.credentials
             try Task.checkCancellation()
             guard self.sessionGeneration == generation else { throw APIError.unauthorized }
-            try self.keychain.save(credentials)
+            // The server has already rotated; losing these credentials would force a token reuse later.
+            self.rotatedCredentials = credentials
+            try? self.keychain.save(credentials)
             return credentials
         }
         refreshTask = task
@@ -108,7 +112,7 @@ actor APIClient {
         return try await task.value.accessToken
     }
     /// Rotates the refresh token. The server rotates before it answers, so a reply lost in transit is retried
-    /// with the same token: inside its replay window the server hands back the same successor.
+    /// with the same token: inside its retry window, and while the replacement is unused, the server rotates again.
     /// Only a definite answer (a 401 or another 4xx) ends the session; dropped connections and 5xx are retried.
     private func rotate(_ refreshToken: String) async throws -> TokenResponse {
         let end = await backgroundAssertion("Verami session refresh")
@@ -122,8 +126,8 @@ actor APIClient {
         }
     }
     private func rotateWithRetries(_ refreshToken: String) async throws -> TokenResponse {
-        // Stay well inside the server's 60 second replay window, so a retry never looks like a stolen token.
-        let deadline = ContinuousClock.now + .seconds(45)
+        // Stay inside the server's 30 second retry window, so a retry never looks like a stolen token.
+        let deadline = ContinuousClock.now + .seconds(25)
         var delays = refreshRetryDelays[...]
         while true {
             do {
@@ -166,6 +170,7 @@ actor APIClient {
     func replaceSession(_ credentials: SessionCredentials?) throws {
         sessionGeneration += 1
         refreshTask?.cancel(); refreshTask = nil
+        rotatedCredentials = nil
         if let credentials { try keychain.save(credentials) } else { try keychain.clear() }
     }
     static func json(_ value: some Encodable) throws -> Data { try JSONEncoder().encode(value) }

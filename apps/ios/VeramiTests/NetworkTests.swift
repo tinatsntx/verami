@@ -10,6 +10,11 @@ private final class NetworkFixture: @unchecked Sendable {
     func respond(_ request: URLRequest) -> (Int, Data, Double) { lock.lock(); requests.append(request); let h = handler; lock.unlock(); return h(request) }
     var recorded: [URLRequest] { lock.lock(); defer { lock.unlock() }; return requests }
 }
+private final class LockedData: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Data?
+    var value: Data? { get { lock.lock(); defer { lock.unlock() }; return stored } set { lock.lock(); stored = newValue; lock.unlock() } }
+}
 private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -302,6 +307,45 @@ final class NetworkTests: XCTestCase {
         XCTAssertTrue(AppStore.needsReload(kind: "sync", cursor: "7", current: nil))
         XCTAssertTrue(AppStore.needsReload(kind: "message", cursor: "7", current: "7"))
         XCTAssertTrue(AppStore.needsReload(kind: nil, cursor: nil, current: "7"))
+    }
+    func testClearingProfileFieldsSendsExplicitNulls() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let body = LockedData()
+        NetworkFixture.shared.reset { request in
+            if let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+                while stream.hasBytesAvailable { let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }; data.append(buffer, count: count) }
+                body.value = data
+            }
+            return (200, Data(#"{"profile":{"displayName":"Alex","photos":[]}}"#.utf8), 0)
+        }
+        let store = AppStore(api: client(keychain))
+        let edited = try JSONDecoder().decode(Profile.self, from: Data(#"{"displayName":"Alex","photos":[]}"#.utf8))
+        try await store.saveProfile(edited)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(body.value)) as? [String: Any])
+        for key in ["pronouns", "city", "state", "headline", "lookingFor", "bio"] {
+            XCTAssertTrue(sent[key] is NSNull, "\(key) must be sent as null so the server clears it")
+        }
+    }
+    func testRotatedCredentialsStayUsableWhenTheKeychainIsUnavailable() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "expired", refreshToken: "refresh", expiresAt: .distantPast))
+        NetworkFixture.shared.reset { request in
+            if request.url!.path == "/v1/auth/native/refresh" {
+                return (200, Data(#"{"accessToken":"rotated","refreshToken":"next","expiresIn":900}"#.utf8), 0)
+            }
+            return (200, Data(#"{"ok":true}"#.utf8), 0)
+        }
+        let api = client(keychain)
+        let _: OKResponse = try await api.request("/first")
+        // Simulate the Keychain losing the rotated item (locked device, failed write).
+        try keychain.clear()
+        let _: OKResponse = try await api.request("/second")
+        let refreshes = NetworkFixture.shared.recorded.filter { $0.url?.path == "/v1/auth/native/refresh" }
+        XCTAssertEqual(refreshes.count, 1)
+        XCTAssertEqual(NetworkFixture.shared.recorded.last?.value(forHTTPHeaderField: "Authorization"), "Bearer rotated")
     }
     func testLogoutDuringRefreshCannotRestoreErasedCredentials() async throws {
         let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }

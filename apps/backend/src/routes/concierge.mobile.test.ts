@@ -38,6 +38,9 @@ describeDb('native Vera approvals and context', () => {
     expect(response.body.actionCards[0]).toMatchObject({ kind: 'message_draft', requiresConfirm: true });
     const again = await request(app).post('/v1/concierge/message').set(auth).send(body).expect(200);
     expect(again.body.threadMessage.id).toBe(response.body.threadMessage.id);
+    const stored = await request(app).get('/v1/concierge/thread?limit=2').set(auth).expect(200);
+    expect(stored.body.thread.messages.find((message: { id: string }) => message.id === response.body.requestMessage.id)).toMatchObject({ role: 'user', text: body.text });
+    expect(again.body.requestMessage).toEqual(response.body.requestMessage);
     expect(await prisma.agentSuggestion.count({ where: { memberId: id } })).toBe(1);
     expect(await prisma.matchMessage.count({ where: { senderId: id } })).toBe(0);
     expect(await prisma.domainEvent.count({ where: { aggregateId: response.body.actionCards[0].id } })).toBe(1);
