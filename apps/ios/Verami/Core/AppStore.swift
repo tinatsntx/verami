@@ -131,6 +131,18 @@ final class AppStore {
             let headline: String?
             let lookingFor: String?
             let bio: String?
+            // Synthesized encoding omits nil, which the server reads as "unchanged". Send explicit null to clear a field.
+            enum CodingKeys: String, CodingKey { case displayName, pronouns, city, state, headline, lookingFor, bio }
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(displayName, forKey: .displayName)
+                try container.encode(pronouns, forKey: .pronouns)
+                try container.encode(city, forKey: .city)
+                try container.encode(state, forKey: .state)
+                try container.encode(headline, forKey: .headline)
+                try container.encode(lookingFor, forKey: .lookingFor)
+                try container.encode(bio, forKey: .bio)
+            }
         }
         let payload = Update(displayName: edited.displayName.trimmingCharacters(in: .whitespacesAndNewlines), pronouns: edited.pronouns, city: edited.city, state: edited.state, headline: edited.headline, lookingFor: edited.lookingFor, bio: edited.bio)
         let revision = generation
@@ -197,6 +209,7 @@ final class AppStore {
         let revision = generation
         var retry: UInt64 = 1
         while !Task.isCancelled && phase == .member && generation == revision {
+            let delivered = liveRevision
             do {
                 if configuration?.eventsEnabled == true {
                     liveStatus = "Connected"
@@ -211,6 +224,8 @@ final class AppStore {
             } catch is CancellationError { return } catch {
                 if case APIError.unauthorized = error { await signOut(); return }
                 liveStatus = "Reconnecting… Your draft is saved."
+                // A stream that delivered events was healthy; drop reconnect backoff to the minimum.
+                if liveRevision != delivered { retry = 1 }
             }
             do { try await Task.sleep(for: .seconds(retry)) } catch { return }
             retry = min(retry * 2, 30)

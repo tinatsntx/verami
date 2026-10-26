@@ -94,9 +94,12 @@ struct ConciergeThread: Decodable, Sendable {
     var messages: [Message] { thread.messages.map { Message(id: $0.id, text: $0.text, isYou: $0.role == "user", createdAt: $0.createdAt) } }
 }
 struct ConciergeReply: Decodable, Sendable {
+    struct RequestMessage: Decodable, Sendable { let id: String; let createdAt: String }
     let actionCards: [VeraActionCard]?
     let assistantText: String
     let threadMessage: ConciergeThread.Thread.Entry
+    /// The server's stored copy of the member's message, so later thread loads merge instead of duplicating it.
+    let requestMessage: RequestMessage?
 }
 struct ChatState: Decodable, Sendable {
     let canChat: Bool

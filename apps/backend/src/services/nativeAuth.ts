@@ -10,6 +10,10 @@ export const nativeChallenge = (value: string) =>
   createHash('sha256').update(value).digest('base64url');
 const opaque = () => randomBytes(32).toString('base64url');
 const rejected = () => new AppError(401, 'NATIVE_AUTH_INVALID', 'Please start sign-in again.');
+// A client may lose the rotation response (dropped connection, Keychain write failure) and retry
+// with the token it still holds. Within this window, and only while its replacement is unused,
+// that retry is treated as a lost response rather than as theft.
+export const NATIVE_REFRESH_RETRY_WINDOW_MS = 30_000;
 export function requireNativeAuth() {
   if (process.env.NATIVE_AUTH_ENABLED !== 'true') {
     throw new AppError(
@@ -102,9 +106,34 @@ export async function refreshNativeSession(refreshToken: unknown) {
     const session = await tx.nativeSession.findUnique({ where: { id: token.sessionId } });
     const current = await tx.nativeRefreshToken.findUnique({ where: { tokenHash } });
     if (!session || session.revokedAt || session.expiresAt <= new Date()) return null;
-    if (current?.consumedAt || !current) {
-      await tx.nativeSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
-      return null;
+    if (!current) return null;
+    if (current.consumedAt) {
+      // Only the most recently rotated token qualifies, and only while its replacement is unused:
+      // then the client never received the replacement. Rotate again instead of revoking.
+      // The replacement keeps the original rotation time, so retries never extend the window.
+      const latest = await tx.nativeRefreshToken.findMany({
+        where: { sessionId: session.id, consumedAt: null },
+      });
+      const rotatedLater = await tx.nativeRefreshToken.count({
+        where: { sessionId: session.id, consumedAt: { gt: current.consumedAt } },
+      });
+      const retryable =
+        Date.now() - current.consumedAt.getTime() <= NATIVE_REFRESH_RETRY_WINDOW_MS &&
+        latest.length === 1 &&
+        rotatedLater === 0;
+      if (!retryable) {
+        await tx.nativeSession.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+        return null;
+      }
+      const next = opaque();
+      await tx.nativeRefreshToken.update({
+        where: { tokenHash: latest[0].tokenHash },
+        data: { consumedAt: current.consumedAt },
+      });
+      await tx.nativeRefreshToken.create({
+        data: { sessionId: session.id, tokenHash: hashNativeToken(next) },
+      });
+      return credentials(session.userId, session.id, next);
     }
     const next = opaque();
     await tx.nativeRefreshToken.update({ where: { tokenHash }, data: { consumedAt: new Date() } });

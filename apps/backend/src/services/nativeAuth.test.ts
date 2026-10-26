@@ -10,6 +10,7 @@ import {
   exchangeNativeGrant,
   hashNativeToken,
   issueNativeGrant,
+  NATIVE_REFRESH_RETRY_WINDOW_MS,
   nativeChallenge,
   refreshNativeSession,
   revokeNativeSession,
@@ -99,19 +100,48 @@ describeDb('native sessions (isolated database)', () => {
     const first = await signIn((await member()).id);
     const next = await refreshNativeSession(first.refreshToken);
     expect(next.refreshToken).not.toBe(first.refreshToken);
+    const latest = await refreshNativeSession(next.refreshToken);
     await expect(refreshNativeSession(first.refreshToken)).rejects.toMatchObject({
       statusCode: 401,
     });
-    await expect(refreshNativeSession(next.refreshToken)).rejects.toMatchObject({
+    await expect(refreshNativeSession(latest.refreshToken)).rejects.toMatchObject({
       statusCode: 401,
     });
     expect(
       (
         await request(protectedApp())
           .get('/private')
-          .set('Authorization', `Bearer ${next.accessToken}`)
+          .set('Authorization', `Bearer ${latest.accessToken}`)
       ).status,
     ).toBe(401);
+  });
+  it('lets a client retry a refresh whose response was lost while the replacement is unused', async () => {
+    const first = await signIn((await member()).id);
+    const lost = await refreshNativeSession(first.refreshToken);
+    const retried = await refreshNativeSession(first.refreshToken);
+    expect(retried.refreshToken).not.toBe(lost.refreshToken);
+    const after = await refreshNativeSession(retried.refreshToken);
+    expect(
+      (
+        await request(protectedApp())
+          .get('/private')
+          .set('Authorization', `Bearer ${after.accessToken}`)
+      ).status,
+    ).toBe(200);
+  });
+  it('revokes the family when a consumed token is replayed after the retry window', async () => {
+    const first = await signIn((await member()).id);
+    const next = await refreshNativeSession(first.refreshToken);
+    await prisma.nativeRefreshToken.update({
+      where: { tokenHash: hashNativeToken(first.refreshToken) },
+      data: { consumedAt: new Date(Date.now() - NATIVE_REFRESH_RETRY_WINDOW_MS - 1000) },
+    });
+    await expect(refreshNativeSession(first.refreshToken)).rejects.toMatchObject({
+      statusCode: 401,
+    });
+    await expect(refreshNativeSession(next.refreshToken)).rejects.toMatchObject({
+      statusCode: 401,
+    });
   });
   it('logout invalidates access immediately and is idempotent', async () => {
     const tokens = await signIn((await member()).id);

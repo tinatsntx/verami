@@ -17,20 +17,28 @@ enum APIError: LocalizedError, Equatable {
 actor APIClient {
     let baseURL: URL
     private let session: URLSession
+    private let streamSession: URLSession
     private let keychain: KeychainStore
     private var sessionGeneration = 0
     private var refreshTask: Task<SessionCredentials, Error>?
+    // Rotated credentials stay usable even if the Keychain write fails (for example, the device locked mid-refresh).
+    private var rotatedCredentials: SessionCredentials?
     init(baseURL: URL = AppEnvironment.current.apiOrigin, session: URLSession? = nil, keychain: KeychainStore = .init()) {
         self.baseURL = baseURL
         self.keychain = keychain
-        if let session { self.session = session } else {
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.timeoutIntervalForRequest = 30
-            configuration.timeoutIntervalForResource = 60
-            configuration.urlCache = nil
-            configuration.httpCookieStorage = nil
-            self.session = URLSession(configuration: configuration, delegate: SecureRedirectDelegate(), delegateQueue: nil)
+        if let session { self.session = session; self.streamSession = session } else {
+            self.session = Self.makeSession(resourceTimeout: 60)
+            // The event stream stays open for up to 10 minutes; the per-request idle timeout still applies.
+            self.streamSession = Self.makeSession(resourceTimeout: 11 * 60)
         }
+    }
+    private static func makeSession(resourceTimeout: TimeInterval) -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = resourceTimeout
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        return URLSession(configuration: configuration, delegate: SecureRedirectDelegate(), delegateQueue: nil)
     }
     static func makeRequest(baseURL: URL, path: String, method: String = "GET", body: Data? = nil, token: String? = nil, headers: [String: String] = [:]) throws -> URLRequest {
         guard baseURL.scheme == "https", baseURL.user == nil, baseURL.password == nil,
@@ -71,7 +79,7 @@ actor APIClient {
         return .server(status, message ?? (status == 429 ? "Please pause a moment before trying again." : status == 403 ? "This feature isn’t available for your account yet." : "Something went wrong. Please try again."))
     }
     private func validToken() async throws -> String {
-        guard let credentials = try keychain.read() else { throw APIError.unauthorized }
+        guard let credentials = try rotatedCredentials ?? keychain.read() else { throw APIError.unauthorized }
         if credentials.expiresAt > Date().addingTimeInterval(60) { return credentials.accessToken }
         if let refreshTask { return try await refreshTask.value.accessToken }
         let generation = sessionGeneration
@@ -80,7 +88,9 @@ actor APIClient {
             let credentials = next.credentials
             try Task.checkCancellation()
             guard self.sessionGeneration == generation else { throw APIError.unauthorized }
-            try self.keychain.save(credentials)
+            // The server has already rotated; losing these credentials would force a token reuse later.
+            self.rotatedCredentials = credentials
+            try? self.keychain.save(credentials)
             return credentials
         }
         refreshTask = task
@@ -94,7 +104,7 @@ actor APIClient {
         if let cursor { headers["Last-Event-ID"] = cursor }
         var request = try Self.makeRequest(baseURL: baseURL, path: "/v1/mobile/events", token: token, headers: headers)
         request.timeoutInterval = 45
-        let (bytes, response) = try await session.bytes(for: request)
+        let (bytes, response) = try await streamSession.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         if http.statusCode == 401 { throw APIError.unauthorized }
         guard http.statusCode == 200 else { throw APIError.unavailable }
@@ -111,6 +121,7 @@ actor APIClient {
     func replaceSession(_ credentials: SessionCredentials?) throws {
         sessionGeneration += 1
         refreshTask?.cancel(); refreshTask = nil
+        rotatedCredentials = nil
         if let credentials { try keychain.save(credentials) } else { try keychain.clear() }
     }
     static func json(_ value: some Encodable) throws -> Data { try JSONEncoder().encode(value) }

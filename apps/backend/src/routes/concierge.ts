@@ -362,11 +362,12 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       if (previous) {
         const metadata = asObject(previous.metadata);
         if (metadata?.requestText !== text || metadata?.mode !== mode || (metadata?.requestMatchId ?? null) !== (matchId ?? null)) throw new AppError(409, 'REQUEST_ID_REUSED');
-        res.json({ ok: true, assistantText: previous.text, actionCards: metadata?.actionCards ?? [], threadMessage: { id: previous.id, text: previous.text, role: 'assistant', createdAt: previous.createdAt.toISOString() } }); return;
+        const requestMessage = typeof metadata?.requestMessageId === 'string' ? await tx.conversationMessage.findFirst({ where: { id: metadata.requestMessageId, threadId: thread.id, role: 'user' }, select: { id: true, createdAt: true } }) : null;
+        res.json({ ok: true, assistantText: previous.text, actionCards: metadata?.actionCards ?? [], threadMessage: { id: previous.id, text: previous.text, role: 'assistant', createdAt: previous.createdAt.toISOString() }, requestMessage: requestMessage ? { id: requestMessage.id, createdAt: requestMessage.createdAt.toISOString() } : null }); return;
       }
     }
 
-    await tx.conversationMessage.create({
+    const requestMessage = await tx.conversationMessage.create({
       data: {
         threadId: thread.id,
         role: "user",
@@ -435,6 +436,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
         metadata: {
           mode,
           clientRequestId: payload.clientRequestId ?? null,
+          requestMessageId: requestMessage.id,
           requestText: text,
           requestMatchId: matchId ?? null,
           actionCards,
@@ -464,6 +466,10 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
         role: threadMessage.role,
         text: threadMessage.text,
         createdAt: threadMessage.createdAt.toISOString(),
+      },
+      requestMessage: {
+        id: requestMessage.id,
+        createdAt: requestMessage.createdAt.toISOString(),
       },
     });
     }, { timeout: 30_000, maxWait: 10_000 });
