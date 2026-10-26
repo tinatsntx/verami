@@ -494,10 +494,11 @@ describeDb('dashboard hub routes', () => {
   });
 
   it('blocks match profile access for users outside the match', async () => {
+    // The block guard fails closed on matches the caller is not in, before the handler's own 403.
     await request(app)
       .get(`/v1/me/matches/${matchId}/profile`)
       .set('Authorization', `Bearer ${outsiderToken}`)
-      .expect(403);
+      .expect(404);
   });
 
   it('falls back when date stakes table is unavailable', async () => {

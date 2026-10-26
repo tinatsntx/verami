@@ -39,5 +39,9 @@ struct MemberPreferences: Codable, Sendable, Equatable {
         try JSONEncoder().encode(draft).write(to: url, options: [.atomic, .completeFileProtection])
     }
     func remove(account: String) throws { if let url = file(account), FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) } }
+    func accounts() -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return Set(names.compactMap { name in name.hasSuffix(".json") && UUID(uuidString: String(name.dropLast(5))) != nil ? String(name.dropLast(5)) : nil })
+    }
     func clear() throws { if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) } }
 }

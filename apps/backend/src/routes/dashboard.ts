@@ -3,7 +3,8 @@ import { lockMemberSettings } from "../services/memberPreferences";
 import { actOnDateJourney } from '../services/dateJourney';
 import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
 import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
-import { excludedMemberIds } from "../services/memberBlocks";
+import { excludedMemberIds, memberPairIsBlocked } from "../services/memberBlocks";
+import { connectionUnavailable, memberMatchParam } from "../middleware/memberInteraction";
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -84,6 +85,8 @@ import {
 } from '../services/nextStepAlignmentLoop';
 
 export const dashboardRouter = Router();
+// Every legacy /matches/:matchId/* route checks the block against the exact id it uses.
+dashboardRouter.param('matchId', memberMatchParam);
 
 const quickProfileUpdateSchema = z
   .object({
@@ -2844,6 +2847,9 @@ dashboardRouter.get(
     }
     if (match.a !== userId && match.b !== userId) {
       throw new AppError(403, 'forbidden', 'You do not have access to that match profile.');
+    }
+    if (match.a && match.b && (await memberPairIsBlocked(match.a, match.b))) {
+      throw connectionUnavailable();
     }
 
     const partner = match.a === userId ? match.userB : match.userA;

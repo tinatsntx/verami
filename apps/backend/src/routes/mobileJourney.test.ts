@@ -55,7 +55,7 @@ describeDb('mobile journey: pagination, duplicate-safe sends and delivery privac
     expect(second.body.messages).toHaveLength(23); expect(second.body.messages[0].body).toBe('History 0');
     expect(new Set([...first.body.messages, ...second.body.messages].map(x => x.id)).size).toBe(123);
     await request(app).get('/v1/matches/chat/messages').query({ ...query, before: 'invalid' }).set(auth()).expect(400);
-    await request(app).get('/v1/matches/chat/messages').query(query).set('Authorization', `Bearer ${jwt.sign({ sub: ids[8] }, secret)}`).expect(403);
+    await request(app).get('/v1/matches/chat/messages').query(query).set('Authorization', `Bearer ${jwt.sign({ sub: ids[8] }, secret)}`).expect(404);
   });
   it('deduplicates concurrent retries and rejects reuse with different text', async () => {
     const body = { email, matchId, body: 'How was your weekend?', clientRequestId: randomUUID() };

@@ -221,8 +221,8 @@ export function createApp(): Express {
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", authGuard, trackActivity, launchGate, intake);
   app.use("/v1/geo", geo);
-  app.use("/agent", authGuard, trackActivity, agentRouter);
-  app.use("/v1/agent", authGuard, trackActivity, agentRouter);
+  app.use("/agent", authGuard, trackActivity, memberInteractionGuard, agentRouter);
+  app.use("/v1/agent", authGuard, trackActivity, memberInteractionGuard, agentRouter);
   app.use(
     "/v1/concierge",
     authGuard,
@@ -257,13 +257,13 @@ export function createApp(): Express {
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
   app.use("/v1/account", authGuard, emailPreferencesRouter);
   app.use("/v1/email-preferences", emailUnsubscribeRouter);
-  app.use("/v1", authGuard, trackActivity, launchGate, feedback);
+  app.use("/v1", authGuard, trackActivity, launchGate, memberInteractionGuard, feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);
   }
   app.use("/api/paypal", authGuard, trackActivity, paypal);
-  app.use("/api/stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, stakes);
-  app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
+  app.use("/api/stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, memberInteractionGuard, stakes);
+  app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, memberInteractionGuard, dateStakes);
   app.use("/api/identity", identityPublic);
   app.use("/api/identity", authGuard, trackActivity, identity);
   app.use("/api/admin", disableAdminResponseCaching, authGuard, trackActivity, adminRouter);

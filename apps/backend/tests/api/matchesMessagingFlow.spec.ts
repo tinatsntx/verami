@@ -61,6 +61,8 @@ const adminAuditCreateMock = vi.spyOn(prisma.adminAudit, "create");
 const domainEventCreateMock = vi.spyOn(prisma.domainEvent, "create");
 const transactionMock = vi.spyOn(prisma, "$transaction");
 const queryRawMock = vi.spyOn(prisma, "$queryRaw");
+const memberBlockFindFirstMock = vi.spyOn(prisma.memberBlock, "findFirst");
+const memberBlockFindManyMock = vi.spyOn(prisma.memberBlock, "findMany");
 
 const pickFields = (source: Record<string, unknown>, select: Record<string, unknown>) => {
   const result: Record<string, unknown> = {};
@@ -165,6 +167,8 @@ describe("matches + messaging flow", () => {
     domainEventCreateMock.mockReset();
     transactionMock.mockReset();
     queryRawMock.mockReset();
+    memberBlockFindFirstMock.mockReset();
+    memberBlockFindManyMock.mockReset();
 
     userFindUniqueMock.mockImplementation(async (args: any) => {
       const where = args?.where ?? {};
@@ -275,6 +279,8 @@ describe("matches + messaging flow", () => {
     domainEventCreateMock.mockResolvedValue({ id: "event-1" } as any);
     transactionMock.mockImplementation(async (callback: any) => callback(prisma));
     queryRawMock.mockResolvedValue([{ id: MATCH_ID }] as never);
+    memberBlockFindFirstMock.mockResolvedValue(null);
+    memberBlockFindManyMock.mockResolvedValue([]);
   });
 
   it("does not create a match for a target outside the caller's curated slate", async () => {

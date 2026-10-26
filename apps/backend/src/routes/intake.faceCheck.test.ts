@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../services/userActivity", () => ({
   recordUserActivity: vi.fn().mockResolvedValue(undefined),
@@ -80,6 +80,12 @@ function mockUser(selfieStatus: string) {
 }
 
 describe("POST /v1/intake/submit verification trust gates", () => {
+  const originalFaceCheckMode = process.env.FACE_CHECK_MODE;
+  afterEach(() => {
+    if (originalFaceCheckMode === undefined) delete process.env.FACE_CHECK_MODE;
+    else process.env.FACE_CHECK_MODE = originalFaceCheckMode;
+  });
+
   beforeEach(() => {
     process.env.TRUST_MODE_SELFIE_REVIEW = "manual_review_only";
     process.env.FACE_CHECK_MODE = "off";

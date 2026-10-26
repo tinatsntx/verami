@@ -38,5 +38,13 @@ import Foundation
         var folder = directory; var values = URLResourceValues(); values.isExcludedFromBackup = true; try folder.setResourceValues(values)
         try JSONEncoder().encode(draft).write(to: url, options: [.atomic, .completeFileProtection])
     }
+    /// Accounts that have a draft saved on this device.
+    func accounts() -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return Set(names.compactMap { name in
+            let account = String(name.prefix(36))
+            return UUID(uuidString: account) != nil && name.hasSuffix(".json") ? account : nil
+        })
+    }
     func clear() throws { if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) } }
 }

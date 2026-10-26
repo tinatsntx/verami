@@ -13,8 +13,10 @@ import {
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import { authorizeOrder, createHold, getApprovalLink, getOrder, voidAuthorization } from "../paypal/stakeClient.js";
 import { AppError } from "../middleware/errors.js";
+import { dateStakeParam } from "../middleware/memberInteraction";
 
 const router = Router();
+router.param("id", dateStakeParam);
 
 const initiateSchema = z.object({
   matchId: z.string().uuid(),
