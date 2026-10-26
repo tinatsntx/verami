@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest became 26.04, which Playwright 1.55 cannot install browsers on.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: sodafountain/postgis_pgvector:15.3.4-20241202
