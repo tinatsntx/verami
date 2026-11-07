@@ -41,7 +41,7 @@ describe("data export service", () => {
       payload: Buffer.from("export"),
       downloadToken: "token_abc"
     } as any);
-    const file = await getExportDownload("token_abc");
+    const file = await getExportDownload("user_1", "token_abc");
     expect(file?.filename).toContain("user_1");
     expect(file?.buffer).toBeInstanceOf(Buffer);
   });

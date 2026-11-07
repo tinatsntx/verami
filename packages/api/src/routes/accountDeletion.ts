@@ -147,6 +147,7 @@ async function handleCancel(req: Request, res: Response, next: NextFunction) {
 router.post("/v1/account/deletion-requests/cancel", requireCsrf, requireRecentReauth, handleCancel);
 
 router.get("/v1/account/deletion-export", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const status = await getLatestDataExport(req.user!.sub);
     res.json({ data: status });
@@ -156,6 +157,7 @@ router.get("/v1/account/deletion-export", async (req, res, next) => {
 });
 
 router.post("/v1/account/deletion-export", requireCsrf, requireRecentReauth, async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const summary = await requestUserDataExport(req.user!.sub);
     res.status(201).json({ data: summary });
@@ -164,15 +166,20 @@ router.post("/v1/account/deletion-export", requireCsrf, requireRecentReauth, asy
   }
 });
 
-router.get("/v1/account/deletion-export/download/:token", async (req, res) => {
-  const file = await getExportDownload(req.params.token);
-  if (!file) {
-    res.status(404).json({ error: "NOT_FOUND" });
-    return;
+router.get("/v1/account/deletion-export/download/:token", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const file = await getExportDownload(req.user!.sub, req.params.token);
+    if (!file) {
+      res.status(404).json({ error: "NOT_FOUND" });
+      return;
+    }
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
+  } catch (error) {
+    next(error);
   }
-  res.setHeader("Content-Type", "application/zip");
-  res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-  res.send(file.buffer);
 });
 
 export default router;

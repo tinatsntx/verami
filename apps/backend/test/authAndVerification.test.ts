@@ -17,7 +17,7 @@ const requestOtpForEmailMock = vi.spyOn(otpService, "requestOtpForEmail");
 const verifyOtpForEmailMock = vi.spyOn(otpService, "verifyOtpForEmail");
 const hashIdentifierMock = vi.spyOn(otpService, "hashIdentifier").mockImplementation((value: string) => `hash:${value}`);
 
-const userUpsertMock = vi.spyOn(prisma.user, "upsert");
+const userUpdateMock = vi.spyOn(prisma.user, "update");
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
 const verificationFindFirstMock = vi.spyOn(prisma.verificationStatus, "findFirst");
 const verificationUpsertMock = vi.spyOn(prisma.verificationStatus, "upsert");
@@ -28,7 +28,7 @@ describe("auth routes", () => {
     requestOtpForEmailMock.mockReset();
     verifyOtpForEmailMock.mockReset();
     hashIdentifierMock.mockClear();
-    userUpsertMock.mockReset();
+    userUpdateMock.mockReset();
     userFindUniqueMock.mockReset();
   });
 
@@ -52,11 +52,12 @@ describe("auth routes", () => {
       .send({ email: "user@example.com", code: "654321" })
       .expect(200);
 
-    expect(res.body).toEqual({ ok: true, userId: "user-123" });
+    expect(res.body).toEqual({ ok: true, userId: "user-123", consentToken: expect.any(String) });
   });
 
   it("captures consent for matchmaking and verification", async () => {
-    userUpsertMock.mockResolvedValue({
+    userFindUniqueMock.mockResolvedValue({ id: "user-1", email: "user@example.com" } as any);
+    userUpdateMock.mockResolvedValue({
       id: "user-1",
       profile: {
         consentMatchmaking: true,
@@ -66,6 +67,7 @@ describe("auth routes", () => {
 
     const res = await request(app)
       .post("/v1/auth/consent")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
       .send({
         email: "user@example.com",
         consentMatchmaking: true,
@@ -73,9 +75,9 @@ describe("auth routes", () => {
       })
       .expect(200);
 
-    expect(userUpsertMock).toHaveBeenCalledWith(
+    expect(userUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { email: "user@example.com" },
+        where: { id: "user-1" },
       }),
     );
     expect(res.body.ok).toBe(true);
