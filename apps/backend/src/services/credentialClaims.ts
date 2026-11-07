@@ -162,21 +162,36 @@ export function buildCredentialRedirectUrl(baseUrl: string, ok: boolean, reason?
   return target.toString();
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function buildCredentialVerifyHtml(params: {
   label: string;
   domain: string;
   verifyUrl: string;
   ttlMinutes: number;
 }): string {
+  let url: URL;
+  try { url = new URL(params.verifyUrl); }
+  catch { throw new Error("invalid_credential_verify_url"); }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("invalid_credential_verify_url");
+  }
+  const label = escapeHtml(params.label);
+  const domain = escapeHtml(params.domain);
+  const verifyUrl = escapeHtml(url.toString());
+  const ttlMinutes = escapeHtml(String(params.ttlMinutes));
   return `
     <div style="font-family:Inter,system-ui,sans-serif">
       <h2 style="margin:0 0 12px">Verify your credential</h2>
-      <p>We received a request to verify <b>${params.label}</b> with a ${params.domain} email.</p>
-      <p><a href="${params.verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0F172A;color:#fff;text-decoration:none;border-radius:8px">Verify credential</a></p>
-      <p style="color:#6B7280;font-size:14px">This link expires in ${params.ttlMinutes} minutes.</p>
+      <p>We received a request to verify <b>${label}</b> with a ${domain} email.</p>
+      <p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0F172A;color:#fff;text-decoration:none;border-radius:8px">Verify credential</a></p>
+      <p style="color:#6B7280;font-size:14px">This link expires in ${ttlMinutes} minutes.</p>
       <p style="color:#6B7280;font-size:14px">If you did not request this, you can ignore this email.</p>
       <p style="color:#6B7280;font-size:14px">Verification only confirms access to the email domain, not employment or enrollment.</p>
-      <p style="color:#6B7280;font-size:14px">If the button doesn't work, paste this link into your browser:<br>${params.verifyUrl}</p>
+      <p style="color:#6B7280;font-size:14px">If the button doesn't work, paste this link into your browser:<br>${verifyUrl}</p>
     </div>
   `;
 }

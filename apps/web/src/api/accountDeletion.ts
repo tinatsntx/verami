@@ -50,7 +50,7 @@ type ReauthPayload = {
   confirmText?: string;
   password?: string;
   totp?: string;
-  intent?: "deletion" | "export";
+  intent?: "deletion" | "export" | "cancel_deletion";
 };
 
 export async function issueDeletionReauth(payload: ReauthPayload): Promise<DeletionReauthProof> {

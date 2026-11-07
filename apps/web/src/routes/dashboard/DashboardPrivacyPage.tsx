@@ -240,7 +240,7 @@ export function DashboardPrivacyPage() {
       const proof = await issueDeletionReauth({
         password: password || undefined,
         totp: totp || undefined,
-        intent: "deletion",
+        intent: "cancel_deletion",
       });
       const next = await cancelAccountDeletion(proof);
       setDeletionState(next ?? (await fetchAccountDeletionState()));

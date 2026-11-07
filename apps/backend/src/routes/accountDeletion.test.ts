@@ -90,7 +90,7 @@ describeDb("account deletion routes", () => {
     const cancelProofResponse = await request(app)
       .post("/v1/account/deletion-requests/reauth")
       .set("Authorization", `Bearer ${token}`)
-      .send({ intent: "deletion", confirmText: "DELETE" })
+      .send({ intent: "cancel_deletion" })
       .expect(200);
     const cancelProof = cancelProofResponse.body.data as { timestamp: number; signature: string };
 
@@ -180,5 +180,24 @@ describeDb("account deletion routes", () => {
     expect(downloadResponse.text).toContain(email);
     expect(downloadResponse.text).toContain("\"chemistryConsentV2\"");
     expect(downloadResponse.text).toContain("\"chemistryInsightsV2\"");
+    expect(downloadResponse.headers["cache-control"]).toBe("no-store");
+
+    const foreignId = "00000000-0000-0000-0000-00000000ad02";
+    const foreignEmail = "synthetic-export-other@example.test";
+    await prisma.user.create({ data: { id: foreignId, email: foreignEmail, verified: true } });
+    try {
+      const foreignToken = jwt.sign({ sub: foreignId, email: foreignEmail }, process.env.JWT_SECRET!);
+      await request(app)
+        .get(`/v1/account/deletion-export/download/${encodeURIComponent(tokenValue)}`)
+        .set("Authorization", `Bearer ${foreignToken}`)
+        .expect(404);
+      const repeated = await request(app)
+        .get(`/v1/account/deletion-export/download/${encodeURIComponent(tokenValue)}`)
+        .set("Authorization", `Bearer ${token}`)
+        .expect(200);
+      expect(repeated.text).toBe(downloadResponse.text);
+    } finally {
+      await prisma.user.delete({ where: { id: foreignId } });
+    }
   });
 });

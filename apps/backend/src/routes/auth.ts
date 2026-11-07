@@ -9,8 +9,13 @@ import {
 } from "@duet/shared";
 import { prisma } from "../db/prisma";
 import { verifyTurnstileToken } from "../services/turnstile";
-import { AppError } from "../middleware/errors";
-import { notifyNewAccountSignup } from "../services/signupNotification";
+import { AppError, asyncHandler } from "../middleware/errors";
+import { authMiddleware } from "../middleware/auth";
+import {
+  assertAuthenticatedAccountEmail,
+  requireAuthenticatedAccount,
+} from "../services/authenticatedAccount";
+import { issueConsentProof, verifyConsentProof } from "../services/consentProof";
 
 export const router = Router();
 
@@ -85,7 +90,7 @@ router.post("/request-otp", validate(requestOtpSchema), async (req, res) => {
   }
 });
 
-router.post("/verify-otp", validate(verifyOtpSchema), async (req, res) => {
+router.post("/verify-otp", validate(verifyOtpSchema), asyncHandler(async (req, res) => {
   const { email, code } = req.body;
   const clientIp = req.ip ?? "unknown";
 
@@ -100,7 +105,8 @@ router.post("/verify-otp", validate(verifyOtpSchema), async (req, res) => {
         ok: true
       })
     );
-    res.json({ ok: true, userId: user.id });
+    const consentToken = issueConsentProof({ id: user.id, email: email.toLowerCase() });
+    res.json({ ok: true, userId: user.id, consentToken });
   } catch (error: any) {
     if (typeof error?.message === "string" && error.message.startsWith("otp_")) {
       const status = error.message === "otp_invalid" ? 400 : 429;
@@ -118,19 +124,39 @@ router.post("/verify-otp", validate(verifyOtpSchema), async (req, res) => {
     }
     throw error;
   }
-});
+}));
 
-router.post("/consent", validate(verificationConsentSchema), async (req, res) => {
-  const { email, consentMatchmaking, consentVerification } = req.body;
-  const normalizedEmail = email.toLowerCase();
-  const existingUser = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    select: { id: true },
-  });
+const consentAuthGuard = authMiddleware();
 
-  const user = await prisma.user.upsert({
-    where: { email: normalizedEmail },
-    update: {
+router.post("/consent", validate(verificationConsentSchema), (req, res, next) => {
+  // Body proofs preserve verified pre-login enrollment. An Authorization header,
+  // if supplied, must still authenticate even when a consent proof is present.
+  if (req.body.consentToken && !req.headers.authorization) return next();
+  return consentAuthGuard(req, res, next);
+}, asyncHandler(async (req, res) => {
+  const { email, consentToken, consentMatchmaking, consentVerification } = req.body;
+  const proof = consentToken ? verifyConsentProof(consentToken) : null;
+  const account = proof
+    ? await prisma.user.findUnique({
+        where: { id: proof.id },
+        select: { id: true, email: true },
+      })
+    : await requireAuthenticatedAccount(req);
+
+  if (!account) throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  if (proof) {
+    assertAuthenticatedAccountEmail(account, proof.email);
+    if (req.user && req.user.id !== account.id) {
+      throw new AppError(403, "FORBIDDEN", "Account identity does not match the authenticated member.", {
+        reason: "account_identity_mismatch",
+      });
+    }
+  }
+  assertAuthenticatedAccountEmail(account, email);
+
+  const user = await prisma.user.update({
+    where: { id: account.id },
+    data: {
       profile: {
         upsert: {
           update: {
@@ -138,7 +164,7 @@ router.post("/consent", validate(verificationConsentSchema), async (req, res) =>
             consentVerification,
           },
           create: {
-            displayName: email.split("@")[0] ?? "Friend",
+            displayName: account.email.split("@")[0] ?? "Friend",
             birthdate: new Date("1990-01-01"),
             visibility: "standard",
             bio: null,
@@ -149,29 +175,18 @@ router.post("/consent", validate(verificationConsentSchema), async (req, res) =>
         },
       },
     },
-    create: {
-      email: normalizedEmail,
-      profile: {
-        create: {
-          displayName: email.split("@")[0] ?? "Friend",
-          birthdate: new Date("1990-01-01"),
-          visibility: "standard",
-          bio: null,
-          photos: [],
-          consentMatchmaking,
-          consentVerification,
-        },
-      },
+    select: {
+      id: true,
+      profile: { select: { consentMatchmaking: true, consentVerification: true } },
     },
-    include: { profile: true },
   });
-  if (!existingUser) {
-    void notifyNewAccountSignup({
-      email: normalizedEmail,
-      userId: user.id,
-      source: "auth_consent",
-    });
-  }
 
-  res.json({ ok: true, userId: user.id, consent: user.profile });
-});
+  res.json({
+    ok: true,
+    userId: user.id,
+    consent: {
+      consentMatchmaking: user.profile!.consentMatchmaking,
+      consentVerification: user.profile!.consentVerification,
+    },
+  });
+}));

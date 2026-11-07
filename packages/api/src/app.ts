@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
+import { isSensitiveExportDownloadPath, sanitizeRequestPath } from "./lib/requestPath";
 import cors from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
@@ -98,12 +99,14 @@ export function createApp() {
   }
 
   const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+    const path = req.originalUrl || req.path || req.url;
+    const sensitiveDownload = isSensitiveExportDownloadPath(path);
     logger.error(
       {
-        err,
-        path: req.path,
+        err: sensitiveDownload ? undefined : err,
+        path: sanitizeRequestPath(path),
         method: req.method,
-        body: req.redactedBody,
+        body: sensitiveDownload ? undefined : req.redactedBody,
         requestId: (req as any).requestId
       },
       "Unhandled error"
