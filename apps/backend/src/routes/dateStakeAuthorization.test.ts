@@ -320,6 +320,129 @@ describe.each(['/api/date-stakes', '/api/stakes'])('%s payment object binding', 
     expect(paypal.voidAuthorization).not.toHaveBeenCalled();
   });
 
+  it.each(['released_one', 'released_both'])(
+    'preserves the retained hold for %s completion outcomes',
+    async (status) => {
+      stake.status = status;
+      stake.ruleOutcome = 'one_show';
+      stake.paypalAuthorizationId = 'AUTH1';
+      providerOrder.purchase_units[0].payments = structuredClone(
+        providerAuthorization.purchase_units[0].payments,
+      );
+      await request(appFor()).post(path()).send({}).expect(409);
+      expect(paypal.getOrder).not.toHaveBeenCalled();
+      expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+      expect(stake).toMatchObject({
+        status,
+        ruleOutcome: 'one_show',
+        paypalAuthorizationId: 'AUTH1',
+      });
+    },
+  );
+
+  it('preserves a completion outcome that wins before cleanup claims the hold', async () => {
+    stake.counterpartOptIn = false;
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    vi.mocked(paypal.getOrder).mockImplementationOnce(async () => {
+      stake.status = 'released_both';
+      stake.ruleOutcome = 'one_show';
+      stake.paypalAuthorizationId = 'AUTH1';
+      return structuredClone(providerOrder);
+    });
+    await request(appFor()).post(path()).send({}).expect(400);
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'one_show' });
+  });
+
+  it.each([null, 'AUTH1'])(
+    'does not void a retained hold when authorization loses to completion (saved id: %s)',
+    async (savedId) => {
+      vi.mocked(paypal.authorizeOrder).mockImplementationOnce(async () => {
+        stake.status = 'released_both';
+        stake.ruleOutcome = 'one_show';
+        stake.paypalAuthorizationId = savedId;
+        return structuredClone(providerAuthorization);
+      });
+      await request(appFor()).post(path()).send({}).expect(409);
+      expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+      expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'one_show' });
+    },
+  );
+
+  it('preserves the one_show hold through the actual completion and authorization retry routes', async () => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    await request(appFor())
+      .post(`/api/date-stakes/${stakeId}/complete`)
+      .send({ bothShow: false, noShowUserId: partner })
+      .expect(200);
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'one_show' });
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'one_show' });
+  });
+
+  it('rejects completion after cleanup owns the hold, including after the void finishes', async () => {
+    stake.status = 'authorized';
+    stake.counterpartOptIn = false;
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    vi.mocked(paypal.voidAuthorization).mockImplementationOnce(async () => {
+      await request(appFor())
+        .post(`/api/date-stakes/${stakeId}/complete`)
+        .send({ bothShow: false, noShowUserId: partner })
+        .expect(409);
+      expect(stake.status).toBe('authorized');
+      expect(stake.ruleOutcome).toBe('authorization_cleanup_required');
+    });
+    await request(appFor()).post(path()).send({}).expect(400);
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+    await request(appFor())
+      .post(`/api/date-stakes/${stakeId}/complete`)
+      .send({ bothShow: false, noShowUserId: partner })
+      .expect(409);
+    await request(appFor()).post(`${prefix}/${stakeId}/confirm-show`).send({}).expect(409);
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+  });
+
+  it('claims pending fallback cleanup before allowing completion to race its void', async () => {
+    providerAuthorization.purchase_units[0].payments.authorizations[0].amount.value = '0.01';
+    vi.mocked(paypal.voidAuthorization).mockImplementationOnce(async () => {
+      expect(stake.ruleOutcome).toBe('authorization_cleanup_required');
+      await request(appFor())
+        .post(`/api/date-stakes/${stakeId}/complete`)
+        .send({ bothShow: false, noShowUserId: partner })
+        .expect(409);
+      expect(stake.status).toBe('pending');
+    });
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+  });
+
+  it('preserves cancelled state when completion races its outstanding hold cleanup', async () => {
+    stake.status = 'failed';
+    stake.ruleOutcome = 'cancelled';
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = structuredClone(providerAuthorization.purchase_units[0].payments);
+    vi.mocked(paypal.voidAuthorization).mockImplementationOnce(async () => {
+      await request(appFor()).post(`/api/date-stakes/${stakeId}/complete`)
+        .send({ bothShow: false, noShowUserId: partner }).expect(409);
+      await request(appFor()).post(`${prefix}/${stakeId}/confirm-show`).send({}).expect(409);
+    });
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'cancelled' });
+    expect(emitStakeStatusChanged).not.toHaveBeenCalled();
+  });
+
   it('rejects caller substitution before creating or authorizing an order', async () => {
     stake.paypalOrderId = null;
     await request(appFor()).post(path()).send({ orderId: 'FOREIGNORDER' }).expect(409);

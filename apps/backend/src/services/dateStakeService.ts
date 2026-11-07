@@ -1,5 +1,6 @@
 import type { DateStake } from "../prismaClient";
 import { prisma } from "../db/prisma";
+import { AppError } from "../middleware/errors";
 import { emitStakeStatusChanged } from "./domainEvents";
 
 export async function createDateStake(params: {
@@ -37,10 +38,21 @@ export async function setDateStakeStatus(
   extra: Partial<DateStake> = {}
 ): Promise<DateStake> {
   return prisma.$transaction(async (tx) => {
+    const completing = status === "released_one" || status === "released_both";
+    if (completing) {
+      // Serialize completion against the durable authorization-cleanup claim.
+      await tx.$queryRaw`SELECT id FROM date_stakes WHERE id = ${id}::uuid FOR UPDATE`;
+    }
     const previous = await tx.dateStake.findUnique({
       where: { id },
-      select: { status: true, matchId: true },
+      select: { status: true, matchId: true, ruleOutcome: true },
     });
+
+    if (completing && previous &&
+        (previous.status === "failed" ||
+         ["authorization_cleanup_required", "authorization_voided"].includes(previous.ruleOutcome ?? ""))) {
+      throw new AppError(409, "authorization_cleanup_required", "This hold is being released and cannot be completed.");
+    }
 
     const updated = await tx.dateStake.update({
       where: { id },

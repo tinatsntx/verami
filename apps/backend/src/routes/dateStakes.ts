@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { asyncHandler } from "../middleware/errors";
 import { z } from "zod";
 
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
@@ -153,7 +154,7 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   res.json({ ok: true, stake: updated });
 });
 
-router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/confirm-show", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const userId = req.user?.id;
   if (!userId) {
@@ -163,9 +164,9 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
   res.json({ ok: true, stake: updated });
-});
+}));
 
-router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const { bothShow, grace, noShowUserId } = completeSchema.parse(req.body);
   const userId = req.user?.id;
@@ -202,6 +203,6 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
     });
   }
   res.json({ ok: true, stake: updated });
-});
+}));
 
 export { router };
