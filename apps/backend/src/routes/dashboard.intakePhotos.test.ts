@@ -38,6 +38,8 @@ let profile: { photos: string[] } | null;
 describe('profile photos before intake submission', () => {
   beforeEach(() => {
     vi.mocked(deleteProfilePhoto).mockReset().mockResolvedValue(undefined);
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockReset().mockImplementation(async (value: string) =>
+      value.startsWith('https:') ? value : `/uploads/${value}`);
     profile = null;
     vi.mocked(createProfilePhotoStorageKey).mockReset().mockReturnValue(`profile-photos/${userId}/photo.jpg`);
     vi.mocked(uploadProfilePhoto).mockReset().mockImplementation(async (_user, _file, key) => key!);
@@ -276,6 +278,93 @@ describe('profile photos before intake submission', () => {
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(response.body.photos).toEqual([]);
     expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
+  });
+
+  it.each([0, 1])('deletes the photo at GET index %s despite a rotated signed URL alias', async (index) => {
+    const key = `profile-photos/${userId}/first.jpg`;
+    const other = `profile-photos/${userId}/second.jpg`;
+    const signed = `https://bucket.example.test/${key}?signature=previous`;
+    profile = { photos: [key, signed, other] };
+    let signature = 0;
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) =>
+      value.startsWith('https:') ? value : `https://bucket.example.test/${value}?signature=${++signature}`);
+    const listed = await request(app).get('/v1/me/profile/photos')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(listed.body.photos.map((url: string) => new URL(url).pathname)).toEqual([`/${key}`, `/${other}`]);
+    const deleted = await request(app).delete(`/v1/me/profile/photos/${index}`)
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, index === 0 ? key : other);
+    expect(deleted.body.photos.map((url: string) => new URL(url).pathname))
+      .toEqual([new URL(listed.body.photos[index === 0 ? 1 : 0]).pathname]);
+    expect(profile.photos).toEqual(index === 0 ? [other] : [key, signed]);
+  });
+
+  it('groups before applying the gallery limit and prefers a fresh owned URL', async () => {
+    const key = `profile-photos/${userId}/first.jpg`;
+    const signed = `https://bucket.example.test/${key}?signature=expired`;
+    const second = 'https://example.test/second.jpg';
+    const third = 'https://example.test/third.jpg';
+    profile = { photos: [signed, second, third, key] };
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) =>
+      value === key ? `https://bucket.example.test/${key}?signature=fresh` : value);
+    const listed = await request(app).get('/v1/me/profile/photos')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(listed.body.photos).toEqual([`https://bucket.example.test/${key}?signature=fresh`, second, third]);
+    await request(app).delete('/v1/me/profile/photos/0')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(profile.photos).toEqual([second, third]);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
+  });
+
+  it('reserves upload capacity after pruning a missing object under the lock', async () => {
+    const missing = `profile-photos/${userId}/missing.jpg`;
+    const first = 'https://example.test/one.jpg';
+    const second = 'https://example.test/two.jpg';
+    profile = { photos: [first, missing, second] };
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) =>
+      value === missing ? null : value.startsWith('https:') ? value : `/uploads/${value}`);
+    await request(app).post('/v1/me/profile/photos/upload')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic image bytes'), { filename: 'portrait.jpg', contentType: 'image/jpeg' })
+      .expect(200);
+    expect(profile.photos).toEqual([first, second, `profile-photos/${userId}/photo.jpg`]);
+    expect(uploadProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(pending).toEqual([]);
+    expect(profileUpdate.mock.calls[0][0].data.photos).toEqual([first, second]);
+  });
+
+  it('uses the displayed logical-photo count for upload quota too', async () => {
+    const key = `profile-photos/${userId}/first.jpg`;
+    const other = 'https://example.test/second.jpg';
+    const alias = `https://bucket.example.test/${key}?signature=previous`;
+    profile = { photos: [key, alias, other] };
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) =>
+      value.startsWith('https:') ? value : `https://bucket.example.test/${value}?signature=fresh`);
+    const listed = await request(app).get('/v1/me/profile/photos')
+      .set('Authorization', `Bearer ${token}`).expect(200);
+    expect(listed.body).toMatchObject({ remaining: 1 });
+    const uploaded = await request(app).post('/v1/me/profile/photos/upload')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic image bytes'), { filename: 'portrait.jpg', contentType: 'image/jpeg' })
+      .expect(200);
+    expect(uploaded.body.photos).toHaveLength(3);
+    expect(uploaded.body.remaining).toBe(0);
+    expect(uploadProfilePhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves refs and refuses deletion if grouping fails after the availability check', async () => {
+    const key = `profile-photos/${userId}/photo.jpg`;
+    profile = { photos: [key, 'https://example.test/second.jpg'] };
+    vi.mocked(resolveProfilePhotoDisplayUrl)
+      .mockResolvedValueOnce(`/uploads/${key}`)
+      .mockResolvedValueOnce('https://example.test/second.jpg')
+      .mockRejectedValueOnce(new Error('synthetic signing outage'));
+    await request(app).delete('/v1/me/profile/photos/0')
+      .set('Authorization', `Bearer ${token}`).expect(500);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+    expect(profileUpdate).not.toHaveBeenCalled();
+    expect(profile.photos).toEqual([key, 'https://example.test/second.jpg']);
   });
 
 });

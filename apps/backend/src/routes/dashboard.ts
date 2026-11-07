@@ -556,27 +556,51 @@ async function updateProfilePhotos(
   }, { timeout: 60_000 });
 }
 
-async function groupProfilePhotoReferences(photos: string[], origin: string | null): Promise<string[][]> {
-  const resolved = await Promise.all(photos.map(async (photo) => ({
-    photo, url: (await resolvePhotoUrlsForResponse([photo], origin))[0],
-  })));
-  const address = (url: string) => { const parsed = new URL(url); return `${parsed.origin}${parsed.pathname}`; };
-  const ownedAddresses = new Set(resolved.filter(({ photo, url }) => url && normalizeProfilePhotoStorageKey(photo))
-    .map(({ url }) => address(url)));
-  const groups = new Map<string, string[]>();
+type ProfilePhotoEntry = { url: string; references: string[] };
+
+// Keep response ordering and deletion indices tied to the same logical photos.
+async function resolveProfilePhotoEntries(
+  photos: string[],
+  origin: string | null,
+  ignoreResolutionErrors = false,
+): Promise<ProfilePhotoEntry[]> {
+  const resolved = await Promise.all(photos.map(async (photo) => {
+    try {
+      const displayUrl = await resolveProfilePhotoDisplayUrl(photo);
+      return { photo, url: displayUrl?.trim() ? ensureRenderablePhotoUrl(displayUrl, origin) : null };
+    } catch (error) {
+      if (!ignoreResolutionErrors) throw error;
+      return { photo, url: null };
+    }
+  }));
+  const address = (url: string) => {
+    const parsed = new URL(url, origin ?? 'https://profile-photo.invalid');
+    return `${parsed.origin}${parsed.pathname}`;
+  };
+  const ownedAddresses = new Set(resolved
+    .filter(({ photo, url }) => url && normalizeProfilePhotoStorageKey(photo))
+    .map(({ url }) => address(url!)));
+  const entries = new Map<string, ProfilePhotoEntry>();
   for (const { photo, url } of resolved) {
     if (!url) continue;
     const key = ownedAddresses.has(address(url)) ? `owned:${address(url)}` : url;
-    groups.set(key, [...(groups.get(key) ?? []), photo]);
+    const entry = entries.get(key);
+    if (entry) {
+      entry.references.push(photo);
+      // Prefer a freshly resolved owned URL over a stored, expired signature.
+      if (normalizeProfilePhotoStorageKey(photo)) entry.url = url;
+    } else {
+      entries.set(key, { url, references: [photo] });
+    }
   }
-  return [...groups.values()];
+  return [...entries.values()];
 }
 
-function assertProfilePhotoCapacity(photos: string[], photoLimit: number, tierLabel: string) {
-  if (photos.length >= photoLimit) {
+function assertProfilePhotoCapacity(photoCount: number, photoLimit: number, tierLabel: string) {
+  if (photoCount >= photoLimit) {
     throw new AppError(403, 'photo_limit_reached',
       `This plan allows up to ${photoLimit} profile photos.`, {
-        reason: 'photo_limit_reached', tier: tierLabel, limit: photoLimit, currentCount: photos.length,
+        reason: 'photo_limit_reached', tier: tierLabel, limit: photoLimit, currentCount: photoCount,
       });
   }
 }
@@ -666,33 +690,7 @@ async function resolvePhotoUrlsForResponse(
   values: string[],
   requestOrigin: string | null,
 ): Promise<string[]> {
-  if (!values.length) {
-    return [];
-  }
-  const resolved = await Promise.all(
-    values.map(async (value) => {
-      try {
-        const displayUrl = await resolveProfilePhotoDisplayUrl(value);
-        if (!displayUrl || !displayUrl.trim().length) {
-          return null;
-        }
-        return ensureRenderablePhotoUrl(displayUrl, requestOrigin);
-      } catch {
-        return null;
-      }
-    }),
-  );
-
-  const seen = new Set<string>();
-  const deduped: string[] = [];
-  for (const entry of resolved) {
-    if (!entry || !entry.trim().length || seen.has(entry)) {
-      continue;
-    }
-    seen.add(entry);
-    deduped.push(entry);
-  }
-  return deduped;
+  return (await resolveProfilePhotoEntries(values, requestOrigin, true)).map((entry) => entry.url);
 }
 
 async function resolveChemistryPhotoOptionsForResponse(
@@ -5943,14 +5941,14 @@ dashboardRouter.get(
       filteredStoredPhotos = await updateProfilePhotos(userId, async (current) =>
         current.filter((photo) => !missing.has(photo)));
     }
-    const photoValues = filteredStoredPhotos.slice(0, photoLimit);
-    const photos = await resolvePhotoUrlsForResponse(photoValues, requestOrigin);
+    const entries = await resolveProfilePhotoEntries(filteredStoredPhotos, requestOrigin);
+    const photos = entries.slice(0, photoLimit).map((entry) => entry.url);
 
     res.json({
       ok: true,
       photos,
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - photoValues.length),
+      remaining: Math.max(0, photoLimit - entries.length),
       tier: tierLabel,
     });
   }),
@@ -6012,7 +6010,7 @@ dashboardRouter.post(
       const photos = await filterStoredPhotoKeysByResolvable(current);
       if (photos.includes(normalizedUrl) ||
           (await resolvePhotoUrlsForResponse(photos, requestOrigin)).includes(normalizedUrl)) return photos;
-      assertProfilePhotoCapacity(photos, photoLimit, tierLabel);
+      assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length, photoLimit, tierLabel);
       return [...photos, normalizedUrl];
     });
     const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
@@ -6021,7 +6019,7 @@ dashboardRouter.post(
       ok: true,
       photos: resolvedPhotos,
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),
@@ -6082,15 +6080,16 @@ dashboardRouter.post(
     const photoLimit = getProfilePhotoLimit(tierLabel);
     if (!user.profile) await ensureIntakePhotoProfile(userId);
     const photos = await filterStoredPhotoKeysByResolvable(asProfilePhotos(user.profile?.photos));
-    assertProfilePhotoCapacity(photos, photoLimit, tierLabel);
+    assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length, photoLimit, tierLabel);
 
     const storedKey = createProfilePhotoStorageKey(userId, file);
     // Reserve quota and commit recovery state before a provider can create bytes.
     await updateProfilePhotos(userId, async (current, tx) => {
+      const photos = await filterStoredPhotoKeysByResolvable(current);
       const pendingCount = await tx.profilePhotoUpload.count({ where: { userId } });
-      assertProfilePhotoCapacity([...current, ...Array<string>(pendingCount).fill('pending')], photoLimit, tierLabel);
+      assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length + pendingCount, photoLimit, tierLabel);
       await tx.profilePhotoUpload.create({ data: { userId, storageKey: storedKey } });
-      return current;
+      return photos;
     });
     let nextPhotos: string[];
     try {
@@ -6100,7 +6099,7 @@ dashboardRouter.post(
           throw new AppError(409, 'photo_upload_expired', 'Please retry this photo upload.');
         }
         const latest = await filterStoredPhotoKeysByResolvable(current);
-        assertProfilePhotoCapacity(latest, photoLimit, tierLabel);
+        assertProfilePhotoCapacity((await resolveProfilePhotoEntries(latest, requestOrigin)).length, photoLimit, tierLabel);
         try { await uploadProfilePhoto(userId, file, storedKey); }
         catch {
           throw new AppError(503, 'photo_upload_failed', 'Could not upload photo right now. Try again.', {
@@ -6124,7 +6123,7 @@ dashboardRouter.post(
       ok: true,
       photos: resolvedPhotos,
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),
@@ -6176,16 +6175,16 @@ dashboardRouter.delete(
     const photoLimit = getProfilePhotoLimit(tierLabel);
     const nextPhotos = await updateProfilePhotos(userId, async (current) => {
       const photos = await filterStoredPhotoKeysByResolvable(current);
-      const groups = await groupProfilePhotoReferences(photos, requestOrigin);
-      const selected = groups[index];
+      const entries = await resolveProfilePhotoEntries(photos, requestOrigin);
+      const selected = entries[index];
       if (!selected) {
         throw new AppError(404, 'photo_not_found', 'Photo not found.', { reason: 'photo_not_found' });
       }
-      for (const photo of selected) {
+      for (const photo of selected.references) {
         const key = normalizeProfilePhotoStorageKey(photo);
         if (key) await deleteProfilePhoto(userId, key);
       }
-      return photos.filter((photo) => !selected.includes(photo));
+      return photos.filter((photo) => !selected.references.includes(photo));
     });
     const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
 
@@ -6193,7 +6192,7 @@ dashboardRouter.delete(
       ok: true,
       photos: resolvedPhotos,
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),
