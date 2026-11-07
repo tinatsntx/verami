@@ -65,6 +65,8 @@ function authorizationFor(order: PaypalOrder, stake: DateStake, orderId: string)
   return authorization;
 }
 
+const cleanupRequired = 'authorization_cleanup_required';
+
 const eligible = (stake: DateStake) => ({
   id: stake.id,
   status: 'pending',
@@ -73,6 +75,7 @@ const eligible = (stake: DateStake) => ({
   amountCents: stake.amountCents,
   currency: stake.currency,
   paypalAuthorizationId: null,
+  ruleOutcome: stake.ruleOutcome,
 });
 
 async function voidUncommittedAuthorization(
@@ -90,6 +93,9 @@ async function voidUncommittedAuthorization(
     const current = await prisma.dateStake.findUnique({ where: { id: stake.id } });
     if (
       current?.status === 'authorized' &&
+      current.initiatorOptIn &&
+      current.counterpartOptIn &&
+      current.ruleOutcome !== cleanupRequired &&
       current.paypalOrderId === orderId &&
       current.paypalAuthorizationId === authorizationId
     )
@@ -99,6 +105,10 @@ async function voidUncommittedAuthorization(
       (current.paypalOrderId !== orderId || current.paypalAuthorizationId !== authorizationId)
     ) {
       throw new AppError(409, 'stake_state_changed');
+    }
+    if (current?.status === 'authorized') {
+      await reconcileIneligibleStake(current);
+      return null;
     }
   }
   try {
@@ -132,17 +142,88 @@ async function voidUncommittedAuthorization(
 }
 
 async function reconcileIneligibleStake(stake: DateStake): Promise<void> {
-  if (!validProviderId(stake.paypalOrderId)) return;
-  const order = await getOrder(stake.paypalOrderId);
-  assertOrder(order, stake, stake.paypalOrderId);
-  const authorizations = order.purchase_units?.[0]?.payments?.authorizations;
-  if (
-    !authorizations?.length ||
-    authorizations.every((authorization) => authorization.status === 'VOIDED')
-  )
-    return;
-  const authorization = authorizationFor(order, stake, stake.paypalOrderId);
-  await voidUncommittedAuthorization(stake, stake.paypalOrderId, authorization.id);
+  const orderId = stake.paypalOrderId;
+  if (!validProviderId(orderId)) return;
+  const reused = await prisma.dateStake.findFirst({
+    where: { id: { not: stake.id }, paypalOrderId: orderId },
+    select: { id: true },
+  });
+  if (reused) throw new AppError(409, 'paypal_order_reused');
+  const order = await getOrder(orderId);
+  assertOrder(order, stake, orderId);
+  const authorizations = order.purchase_units?.[0]?.payments?.authorizations ?? [];
+  const terminalStatuses = new Set(['VOIDED', 'CAPTURED', 'DENIED', 'EXPIRED']);
+  const authorizationIds = [
+    ...new Set(
+      authorizations
+        .filter(
+          (authorization) =>
+            validProviderId(authorization.id) && !terminalStatuses.has(authorization.status),
+        )
+        .map((authorization) => authorization.id!),
+    ),
+  ];
+  if (!authorizationIds.length && !authorizations.some((auth) => auth.status === 'VOIDED')) return;
+
+  // Keep a reference for cancellation retries, without using the single saved
+  // authorization as a gate for other holds on this verified, bound order.
+  if (authorizationIds.length) {
+    await prisma.dateStake.updateMany({
+      where: { id: stake.id, paypalOrderId: orderId, paypalAuthorizationId: null },
+      data: { paypalAuthorizationId: authorizationIds[0] },
+    });
+  }
+  // Claim cleanup durably before provider I/O, so a renewed opt-in cannot
+  // accept a hold while its void is in flight (even after a timeout or crash).
+  const current = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM date_stakes WHERE id = ${stake.id}::uuid FOR UPDATE`;
+    const latest = await tx.dateStake.findUnique({ where: { id: stake.id } });
+    if (!latest || latest.paypalOrderId !== orderId) throw new AppError(409, 'stake_state_changed');
+    if (
+      latest.status === 'authorized' &&
+      latest.initiatorOptIn &&
+      latest.counterpartOptIn &&
+      latest.ruleOutcome !== cleanupRequired
+    )
+      return null;
+    if (['pending', 'authorized'].includes(latest.status)) {
+      await tx.dateStake.updateMany({
+        where: { id: stake.id, status: latest.status, paypalOrderId: orderId },
+        data: { ruleOutcome: cleanupRequired },
+      });
+    }
+    return latest;
+  });
+  if (!current) return;
+  try {
+    for (const authorizationId of authorizationIds) await voidAuthorization(authorizationId);
+  } catch {
+    throw new AppError(
+      503,
+      cleanupRequired,
+      'Retry this Date Stake authorization to release all holds on its PayPal order.',
+    );
+  }
+  // Only report completion after every void succeeds, preserving cancellation.
+  if (!['pending', 'authorized'].includes(current.status)) return;
+  await prisma.$transaction(async (tx) => {
+    const changed = await tx.dateStake.updateMany({
+      where: {
+        id: stake.id,
+        status: current.status,
+        paypalOrderId: orderId,
+        ruleOutcome: cleanupRequired,
+      },
+      data: { status: 'failed', ruleOutcome: 'authorization_voided' },
+    });
+    if (changed.count)
+      await emitStakeStatusChanged(tx, {
+        stakeId: stake.id,
+        matchId: stake.matchId,
+        status: 'failed',
+        previousStatus: current.status,
+      });
+  });
 }
 
 export async function authorizeDateStake(input: {
@@ -159,11 +240,13 @@ export async function authorizeDateStake(input: {
   if (
     !['pending', 'authorized'].includes(stake.status) ||
     !stake.initiatorOptIn ||
-    !stake.counterpartOptIn
+    !stake.counterpartOptIn ||
+    stake.ruleOutcome === cleanupRequired
   ) {
     // A lost provider response can race cancellation or withdrawal. Reconcile
     // only the already-bound order, releasing any hold without reviving state.
     await reconcileIneligibleStake(stake);
+    if (stake.ruleOutcome === cleanupRequired) throw new AppError(409, 'authorization_voided');
     if (!['pending', 'authorized'].includes(stake.status))
       throw new AppError(409, 'stake_not_pending');
     throw new AppError(400, 'both_participants_must_opt_in');
@@ -253,7 +336,18 @@ export async function authorizeDateStake(input: {
   if (stake.status === 'authorized') {
     if (stake.paypalAuthorizationId !== authorization.id)
       throw new AppError(409, 'paypal_authorization_mismatch');
-    return { ok: true, stake, orderId, authorizationId: authorization.id };
+    const current = await prisma.dateStake.findUnique({ where: { id: stake.id } });
+    if (
+      !current ||
+      current.status !== 'authorized' ||
+      !current.initiatorOptIn ||
+      !current.counterpartOptIn ||
+      current.ruleOutcome === cleanupRequired ||
+      current.paypalOrderId !== orderId ||
+      current.paypalAuthorizationId !== authorization.id
+    )
+      throw new AppError(409, 'stake_state_changed');
+    return { ok: true, stake: current, orderId, authorizationId: authorization.id };
   }
 
   let updated: DateStake;
@@ -287,6 +381,9 @@ export async function authorizeDateStake(input: {
     const current = await prisma.dateStake.findUnique({ where: { id: stake.id } });
     if (
       current?.status === 'authorized' &&
+      current.initiatorOptIn &&
+      current.counterpartOptIn &&
+      current.ruleOutcome !== cleanupRequired &&
       current.paypalOrderId === orderId &&
       current.paypalAuthorizationId === authorization.id
     ) {

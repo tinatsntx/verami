@@ -52,6 +52,7 @@ beforeEach(() => {
     amountCents: 2000,
     currency: 'USD',
     status: 'pending',
+    ruleOutcome: null,
     initiatorOptIn: true,
     counterpartOptIn: true,
     paypalOrderId: 'ORDER1',
@@ -109,6 +110,7 @@ beforeEach(() => {
     Object.assign(stake, args.data);
     return Promise.resolve(structuredClone(stake)) as any;
   });
+  vi.spyOn(prisma, '$queryRaw').mockResolvedValue([{ id: stakeId }]);
   vi.spyOn(prisma, '$transaction').mockImplementation((async (callback: any) => {
     const before = structuredClone(stake);
     try {
@@ -125,6 +127,198 @@ afterEach(() => {
 
 describe.each(['/api/date-stakes', '/api/stakes'])('%s payment object binding', (prefix) => {
   const path = () => `${prefix}/${stakeId}/authorize-paypal`;
+
+  it.each(['PENDING', 'missing amount', 'multiple', 'missing status', 'duplicate id'])(
+    'releases an ineligible order with %s authorizations',
+    async (variant) => {
+      stake.counterpartOptIn = false;
+      const auths = structuredClone(
+        providerAuthorization.purchase_units[0].payments.authorizations,
+      );
+      if (variant === 'PENDING') auths[0].status = 'PENDING';
+      if (variant === 'missing amount') delete auths[0].amount;
+      if (variant === 'missing status') delete auths[0].status;
+      if (variant === 'multiple') auths.push({ id: 'AUTH2', status: 'PENDING' });
+      if (variant === 'duplicate id') auths.push(structuredClone(auths[0]));
+      providerOrder.purchase_units[0].payments = { authorizations: auths };
+      await request(appFor()).post(path()).send({}).expect(400);
+      expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+      expect(paypal.voidAuthorization).toHaveBeenCalledTimes(variant === 'multiple' ? 2 : 1);
+      if (variant === 'multiple') expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH2');
+      expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+      expect(vi.mocked(emitStakeStatusChanged).mock.calls[0][1]).toMatchObject({
+        status: 'failed',
+        previousStatus: 'pending',
+      });
+      expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it('releases an authorized opted-out stake and emits its failed transition', async () => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    stake.initiatorOptIn = false;
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    await request(appFor()).post(path()).send({}).expect(400);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+    expect(vi.mocked(emitStakeStatusChanged).mock.calls[0][1]).toMatchObject({
+      status: 'failed',
+      previousStatus: 'authorized',
+    });
+  });
+
+  it('releases every distinct authorization even when a different id was already saved', async () => {
+    stake.status = 'failed';
+    stake.ruleOutcome = 'cancelled';
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [
+        { id: 'AUTH1', status: 'VOIDED' },
+        { id: 'AUTH2', status: 'PENDING' },
+        { id: 'AUTH3', status: 'CREATED' },
+      ],
+    };
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledTimes(2);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH2');
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH3');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'cancelled' });
+    expect(emitStakeStatusChanged).not.toHaveBeenCalled();
+  });
+
+  it('retains state after a partial cleanup failure and finishes all holds on retry', async () => {
+    stake.status = 'authorized';
+    stake.counterpartOptIn = false;
+    stake.paypalAuthorizationId = 'AUTH1';
+    const auths = [
+      { id: 'AUTH1', status: 'CREATED' },
+      { id: 'AUTH2', status: 'PENDING' },
+    ];
+    providerOrder.purchase_units[0].payments = { authorizations: auths };
+    vi.mocked(paypal.voidAuthorization)
+      .mockImplementationOnce(async () => {
+        auths[0].status = 'VOIDED';
+      })
+      .mockRejectedValueOnce(new Error('synthetic outage'));
+    const app = appFor();
+    const failed = await request(app).post(path()).send({}).expect(503);
+    expect(failed.body.error).toBe('authorization_cleanup_required');
+    expect(stake.status).toBe('authorized');
+    expect(emitStakeStatusChanged).not.toHaveBeenCalled();
+    await request(app).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenNthCalledWith(3, 'AUTH2');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+    expect(emitStakeStatusChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not void terminal authorizations or malformed provider ids', async () => {
+    stake.status = 'failed';
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [
+        ...['VOIDED', 'CAPTURED', 'DENIED', 'EXPIRED'].map((status, i) => ({
+          id: 'AUTH' + i,
+          status,
+        })),
+        { id: 'bad/id', status: 'CREATED' },
+        { status: 'PENDING' },
+      ],
+    };
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(emitStakeStatusChanged).not.toHaveBeenCalled();
+  });
+
+  it('checks renewed authorization eligibility under the cleanup lock before voiding', async () => {
+    stake.status = 'authorized';
+    stake.counterpartOptIn = false;
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    vi.mocked(prisma.$queryRaw).mockImplementationOnce(() => {
+      // Another opt-in write completed before this transaction acquired its lock.
+      stake.counterpartOptIn = true;
+      return Promise.resolve([{ id: stakeId }]) as any;
+    });
+    await request(appFor()).post(path()).send({}).expect(400);
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(stake.status).toBe('authorized');
+    await request(appFor()).post(path()).send({}).expect(200);
+  });
+
+  it('cannot accept a renewed opt-in while an authorized cleanup is in flight', async () => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    stake.counterpartOptIn = false;
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    vi.mocked(paypal.voidAuthorization).mockImplementationOnce(async () => {
+      expect(stake.status).toBe('authorized');
+      expect(stake.ruleOutcome).toBe('authorization_cleanup_required');
+      stake.counterpartOptIn = true;
+      // Simulate a second request after cleanup has released its short DB lock.
+      const retry = await request(appFor()).post(path()).send({});
+      expect(retry.status).toBe(409);
+      expect(retry.body.error).toBe('authorization_voided');
+    });
+    await request(appFor()).post(path()).send({}).expect(400);
+    expect(stake.status).toBe('failed');
+    expect(emitStakeStatusChanged).toHaveBeenCalledTimes(1);
+    expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+  });
+
+  it('rechecks a concurrent cleanup claim before returning authorized success', async () => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    vi.mocked(paypal.getOrder).mockImplementationOnce(async () => {
+      stake.ruleOutcome = 'authorization_cleanup_required';
+      return structuredClone(providerOrder);
+    });
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(stake.status).toBe('authorized');
+    expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+  });
+
+  it('uses durable cleanup when a pending request loses to an authorized opted-out stake', async () => {
+    vi.mocked(paypal.authorizeOrder).mockImplementationOnce(async () => {
+      providerOrder.purchase_units[0].payments = structuredClone(
+        providerAuthorization.purchase_units[0].payments,
+      );
+      stake.status = 'authorized';
+      stake.paypalAuthorizationId = 'AUTH1';
+      stake.counterpartOptIn = false;
+      return structuredClone(providerAuthorization);
+    });
+    vi.mocked(paypal.voidAuthorization).mockImplementationOnce(async () => {
+      expect(stake.ruleOutcome).toBe('authorization_cleanup_required');
+      stake.counterpartOptIn = true;
+    });
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+    expect(stake).toMatchObject({ status: 'failed', ruleOutcome: 'authorization_voided' });
+  });
+
+  it('keeps order ownership checks on the ineligible cleanup path', async () => {
+    stake.counterpartOptIn = false;
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    providerOrder.purchase_units[0].custom_id = 'other-stake';
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    vi.mocked(prisma.dateStake.findFirst).mockResolvedValueOnce({ id: 'other-stake' } as never);
+    const reused = await request(appFor()).post(path()).send({}).expect(409);
+    expect(reused.body.error).toBe('paypal_order_reused');
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+  });
 
   it('rejects caller substitution before creating or authorizing an order', async () => {
     stake.paypalOrderId = null;
