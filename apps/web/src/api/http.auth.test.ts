@@ -15,6 +15,7 @@ const inviteMocks = vi.hoisted(() => ({
 vi.mock("../lib/authClient", () => authMocks);
 vi.mock("../lib/inviteStorage", () => inviteMocks);
 
+import { removeDashboardProfilePhoto } from "./dashboard";
 import { getMemberJSON, postMemberFormData } from "./http";
 
 describe("postMemberFormData auth + csrf behavior", () => {
@@ -115,4 +116,20 @@ describe("postMemberFormData auth + csrf behavior", () => {
     expect(headers["X-CSRF-Token"]).toBe("csrf-123");
     expect(init.credentials).toBe("include");
   });
+
+  it("sends a JSON photo ID on DELETE and does not retry a stale 409", async () => {
+    authMocks.ensureBackendToken.mockResolvedValue("fresh-backend-token");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: {
+      code: "PHOTO_SELECTION_STALE", details: { photos: [], photoIds: [] },
+    } }), { status: 409, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(removeDashboardProfilePhoto(1, "rendered-photo-id")).rejects.toThrow("HTTP 409");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.verami.app/v1/me/profile/photos/1");
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.method).toBe("DELETE");
+    expect(JSON.parse(init.body as string)).toEqual({ photoId: "rendered-photo-id" });
+    expect(new Headers(init.headers).get("content-type")).toBe("application/json");
+  });
+
 });

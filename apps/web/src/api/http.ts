@@ -388,6 +388,10 @@ export function patchMemberJSON<T>(path: string, body: unknown): Promise<T> {
   );
 }
 
-export function deleteMemberJSON<T>(path: string): Promise<T> {
-  return request<T>(path, { method: 'DELETE' }, MEMBER_API);
+export function deleteMemberJSON<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(
+    path,
+    { method: 'DELETE', body: body === undefined ? undefined : JSON.stringify(body) },
+    MEMBER_API,
+  );
 }

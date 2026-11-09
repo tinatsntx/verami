@@ -64,7 +64,7 @@ describeDb('first intake photo with real persistence', () => {
     expect(photo.headers['content-type']).toContain('image/png');
     expect(photo.body).toEqual(png);
 
-    const remove = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`);
+    const remove = await request(app).delete('/v1/me/profile/photos/0').send({ photoId: reload.body.photoIds[0] }).set('Authorization', `Bearer ${token}`);
     expect(remove.status).toBe(200);
     expect(remove.body.photos).toEqual([]);
     expect((await prisma.profile.findUniqueOrThrow({ where: { userId } })).photos).toEqual([]);

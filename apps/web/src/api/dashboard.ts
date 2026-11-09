@@ -1,3 +1,4 @@
+import { readErrorEnvelope } from './errorEnvelope';
 import {
   deleteMemberJSON,
   getJSON,
@@ -259,6 +260,7 @@ export type DashboardProfile = {
   lookingFor: string | null;
   bio: string | null;
   photos: string[];
+  photoIds: string[];
   photoLimit: number;
   snapshotSummary: DashboardSummary['profile']['snapshotSummary'];
 };
@@ -541,6 +543,7 @@ type DashboardMatchProfileResponse = {
 type DashboardProfilePhotosResponse = {
   ok: true;
   photos: string[];
+  photoIds: string[];
   limit: number;
   remaining: number;
   tier: 'FREE_CORE' | 'FOUNDING' | 'MEMBER';
@@ -668,10 +671,12 @@ function normalizeStoredPhotoPath(pathValue: string): string {
   return `${MEMBER_API}/${trimmed.replace(/^\/+/, '')}`;
 }
 
+// Normalize URLs in place: filtering or sorting them alone would detach photo IDs from indices.
 function normalizeProfilePhotos(profile: DashboardProfile): DashboardProfile {
   return {
     ...profile,
     photos: profile.photos.map(normalizeStoredPhotoPath),
+    photoIds: profile.photoIds ?? [],
   };
 }
 
@@ -681,6 +686,32 @@ function normalizeProfilePhotoResponse(
   return {
     ...response,
     photos: response.photos.map(normalizeStoredPhotoPath),
+    photoIds: response.photoIds ?? [],
+  };
+}
+
+export const PHOTO_SELECTION_STALE_MESSAGE = 'Your photos changed. Check and try again.';
+
+export async function readStaleProfilePhotos(error: unknown): Promise<{
+  photos: string[];
+  photoIds: string[];
+  limit?: number;
+} | null> {
+  if (!(error instanceof HttpError) || error.response.status !== 409) return null;
+  const envelope = await readErrorEnvelope(error);
+  if (envelope?.code !== 'PHOTO_SELECTION_STALE') return null;
+  const details = envelope.details;
+  if (
+    !Array.isArray(details?.photos) ||
+    !Array.isArray(details?.photoIds) ||
+    details.photos.length !== details.photoIds.length ||
+    !details.photos.every((photo) => typeof photo === 'string') ||
+    !details.photoIds.every((id) => typeof id === 'string')
+  ) return null;
+  return {
+    photos: details.photos.map(normalizeStoredPhotoPath),
+    photoIds: details.photoIds,
+    limit: typeof details.limit === 'number' ? details.limit : undefined,
   };
 }
 
@@ -800,9 +831,11 @@ export async function uploadDashboardProfilePhoto(file: File) {
   return normalizeProfilePhotoResponse(response);
 }
 
-export async function removeDashboardProfilePhoto(index: number) {
+export async function removeDashboardProfilePhoto(index: number, photoId: string) {
+  if (!photoId) throw new Error('A photo ID is required to remove a photo.');
   const response = await deleteMemberJSON<DashboardProfilePhotosResponse>(
     `/v1/me/profile/photos/${encodeURIComponent(String(index))}`,
+    { photoId },
   );
   return normalizeProfilePhotoResponse(response);
 }

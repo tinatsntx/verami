@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ import { prisma } from '../db/prisma';
 import { uploadProfilePhoto, createProfilePhotoStorageKey, deleteProfilePhoto, resolveProfilePhotoDisplayUrl } from '../services/profilePhotoStorage';
 
 process.env.JWT_SECRET = 'test-jwt-secret';
+const photoId = (ref: string) => createHash('sha256').update(ref).digest('hex');
 const userId = '11111111-1111-4111-8111-111111111111';
 const token = jwt.sign({ sub: userId }, process.env.JWT_SECRET);
 const app = createApp();
@@ -66,7 +68,7 @@ describe('profile photos before intake submission', () => {
         profile: { findUnique: profileFind, update: profileUpdate },
         profilePhotoUpload: {
           delete: journalDelete, create: journalCreate, findMany: journalFind,
-          findUnique: journalGet, count: journalCount,
+          findUnique: journalGet, count: journalCount, updateMany: journalMark,
         },
       }));
       queue = result.then(() => undefined, () => undefined);
@@ -114,7 +116,7 @@ describe('profile photos before intake submission', () => {
     const reloaded = await request(app).get('/v1/me/profile/photos').set('Authorization', `Bearer ${token}`);
     expect(reloaded.body.photos.map((url: string) => new URL(url).pathname))
       .toEqual(response.body.photos.map((url: string) => new URL(url).pathname));
-    const removed = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`);
+    const removed = await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`);
     expect(removed.status).toBe(200);
     expect(removed.body.photos).toEqual([]);
     expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, `profile-photos/${userId}/photo.jpg`);
@@ -161,17 +163,17 @@ describe('profile photos before intake submission', () => {
     const key = `profile-photos/${userId}/photo.jpg`;
     profile = { photos: [key] };
     vi.mocked(deleteProfilePhoto).mockRejectedValueOnce(new Error('synthetic provider outage'));
-    const response = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`);
+    const response = await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(500);
     expect(profile.photos).toEqual([key]);
     expect(profileUpdate).not.toHaveBeenCalled();
-    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`).expect(200);
     expect(profile.photos).toEqual([]);
   });
 
   it('removes linked URLs without deleting any provider object', async () => {
     profile = { photos: ['https://example.test/linked-photo.jpg'] };
-    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`).expect(200);
     expect(deleteProfilePhoto).not.toHaveBeenCalled();
   });
 
@@ -188,7 +190,7 @@ describe('profile photos before intake submission', () => {
     const key = `profile-photos/${userId}/photo.jpg`;
     profile = { photos: [key] };
     vi.mocked(resolveProfilePhotoDisplayUrl).mockRejectedValueOnce(new Error('synthetic lookup outage'));
-    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(500);
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`).expect(500);
     expect(profile.photos).toEqual([key]);
     expect(profileUpdate).not.toHaveBeenCalled();
     expect(deleteProfilePhoto).not.toHaveBeenCalled();
@@ -197,7 +199,7 @@ describe('profile photos before intake submission', () => {
   it('deletes backing storage once when removing a normalized duplicate reference', async () => {
     const key = `profile-photos/${userId}/photo.jpg`;
     profile = { photos: [key, key] };
-    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) }).set('Authorization', `Bearer ${token}`).expect(200);
     expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
     expect(profile.photos).toEqual([]);
   });
@@ -258,7 +260,7 @@ describe('profile photos before intake submission', () => {
     const key = `profile-photos/${userId}/photo.jpg`;
     const url = `https://gallery.example.test/uploads/${key}`;
     profile = { photos: urlFirst ? [url, key] : [key, url] };
-    const response = await request(app).delete('/v1/me/profile/photos/0')
+    const response = await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) })
       .set('Host', 'gallery.example.test').set('X-Forwarded-Proto', 'https')
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(response.body.photos).toEqual([]);
@@ -274,7 +276,7 @@ describe('profile photos before intake submission', () => {
       .mockImplementationOnce(async (value) => value)
       .mockImplementationOnce(async () => `https://bucket.example.test/${key}?signature=next`)
       .mockImplementationOnce(async (value) => value);
-    const response = await request(app).delete('/v1/me/profile/photos/0')
+    const response = await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) })
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(response.body.photos).toEqual([]);
     expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
@@ -291,7 +293,7 @@ describe('profile photos before intake submission', () => {
     const listed = await request(app).get('/v1/me/profile/photos')
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(listed.body.photos.map((url: string) => new URL(url).pathname)).toEqual([`/${key}`, `/${other}`]);
-    const deleted = await request(app).delete(`/v1/me/profile/photos/${index}`)
+    const deleted = await request(app).delete(`/v1/me/profile/photos/${index}`).send({ photoId: listed.body.photoIds[index] })
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
     expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, index === 0 ? key : other);
@@ -311,7 +313,7 @@ describe('profile photos before intake submission', () => {
     const listed = await request(app).get('/v1/me/profile/photos')
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(listed.body.photos).toEqual([`https://bucket.example.test/${key}?signature=fresh`, second, third]);
-    await request(app).delete('/v1/me/profile/photos/0')
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) })
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(profile.photos).toEqual([second, third]);
     expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
@@ -360,11 +362,128 @@ describe('profile photos before intake submission', () => {
       .mockResolvedValueOnce(`/uploads/${key}`)
       .mockResolvedValueOnce('https://example.test/second.jpg')
       .mockRejectedValueOnce(new Error('synthetic signing outage'));
-    await request(app).delete('/v1/me/profile/photos/0')
+    await request(app).delete('/v1/me/profile/photos/0').send({ photoId: photoId(profile!.photos.find((p) => p.startsWith('profile-photos/')) ?? profile!.photos[0]) })
       .set('Authorization', `Bearer ${token}`).expect(500);
     expect(deleteProfilePhoto).not.toHaveBeenCalled();
     expect(profileUpdate).not.toHaveBeenCalled();
     expect(profile.photos).toEqual([key, 'https://example.test/second.jpg']);
+  });
+  it('binds actual dashboard profile GET to the shown photo across transient signing failure before any journal cleanup', async () => {
+    const a = `profile-photos/${userId}/a.jpg`;
+    const b = `profile-photos/${userId}/b.jpg`;
+    profile = { photos: [a, b] };
+    pending = [{ userId, storageKey: `profile-photos/${userId}/pending.jpg`, cleanupRequired: true }];
+    let aFails = true;
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) => {
+      if (value === a && aFails) throw new Error('synthetic signing failure');
+      return `https://bucket.example.test/${value}?signature=rotating`;
+    });
+    const shown = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(shown.body.profile.photos).toEqual([`https://bucket.example.test/${b}?signature=rotating`]);
+    expect(shown.body.profile.photoIds).toEqual([photoId(b)]);
+    aFails = false;
+    const stale = await request(app).delete('/v1/me/profile/photos/0')
+      .set('Authorization', `Bearer ${token}`).send({ photoId: shown.body.profile.photoIds[0] }).expect(409);
+    expect(stale.body.error).toMatchObject({ code: 'PHOTO_SELECTION_STALE', details: { photoIds: [photoId(a), photoId(b)] } });
+    expect(profile.photos).toEqual([a, b]);
+    expect(profileUpdate).not.toHaveBeenCalled();
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+    expect(journalDelete).not.toHaveBeenCalled();
+    expect(pending).toHaveLength(1);
+  });
+
+  it('requires photoId and never deletes by index alone', async () => {
+    const key = `profile-photos/${userId}/a.jpg`;
+    profile = { photos: [key] };
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`).expect(400);
+    expect(profile.photos).toEqual([key]);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('rejects the former index after another gallery deletion without retrying', async () => {
+    const a = `profile-photos/${userId}/a.jpg`;
+    const b = `profile-photos/${userId}/b.jpg`;
+    profile = { photos: [a, b] };
+    const shown = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: shown.body.profile.photoIds[0] }).expect(200);
+    vi.mocked(deleteProfilePhoto).mockClear();
+    const stale = await request(app).delete('/v1/me/profile/photos/1').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: shown.body.profile.photoIds[1] }).expect(409);
+    expect(stale.body.error.details.photoIds).toEqual([photoId(b)]);
+    expect(profile.photos).toEqual([b]);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unresolved journal row while allowing link add and deletion of a different photo', async () => {
+    const key = `profile-photos/${userId}/a.jpg`;
+    const orphan = `profile-photos/${userId}/orphan.jpg`;
+    profile = { photos: [key] };
+    pending = [{ userId, storageKey: orphan, cleanupRequired: true }];
+    vi.mocked(deleteProfilePhoto).mockImplementation(async (_userId, storageKey) => {
+      if (storageKey === orphan) throw new Error('synthetic cleanup outage');
+    });
+    const added = await request(app).post('/v1/me/profile/photos').set('Authorization', `Bearer ${token}`)
+      .send({ url: 'https://example.test/new.jpg' }).expect(200);
+    expect(added.body.photoIds).toEqual([photoId(key), photoId('https://example.test/new.jpg')]);
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: added.body.photoIds[0] }).expect(200);
+    expect(profile.photos).toEqual(['https://example.test/new.jpg']);
+    expect(pending).toEqual([{ userId, storageKey: orphan, cleanupRequired: true }]);
+    expect(journalDelete).not.toHaveBeenCalled();
+    expect(journalMark).toHaveBeenCalledWith({ where: { storageKey: orphan, userId }, data: { cleanupRequired: true } });
+  });
+
+  it('keeps owned identity stable across signed URL rotation and alias ordering', async () => {
+    const key = `profile-photos/${userId}/a.jpg`;
+    const alias = `https://bucket.example.test/${key}?signature=stored`;
+    profile = { photos: [alias, key] };
+    let signature = 0;
+    vi.mocked(resolveProfilePhotoDisplayUrl).mockImplementation(async (value) =>
+      value === key ? `https://bucket.example.test/${key}?signature=${++signature}` : value);
+    const first = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    profile.photos.reverse();
+    const second = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(first.body.profile.photos).not.toEqual(second.body.profile.photos);
+    expect(first.body.profile.photoIds).toEqual([photoId(key)]);
+    expect(second.body.profile.photoIds).toEqual(first.body.profile.photoIds);
+    await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: first.body.profile.photoIds[0] }).expect(200);
+    expect(profile.photos).toEqual([]);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, key);
+  });
+
+  it('serializes competing deletes and rejects the stale rendered identity under the lock', async () => {
+    const a = `profile-photos/${userId}/a.jpg`;
+    const b = `profile-photos/${userId}/b.jpg`;
+    profile = { photos: [a, b] };
+    const shown = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    const results = await Promise.all([1, 2].map(() => request(app).delete('/v1/me/profile/photos/0')
+      .set('Authorization', `Bearer ${token}`).send({ photoId: shown.body.profile.photoIds[0] })));
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    expect(profile.photos).toEqual([b]);
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(deleteProfilePhoto).toHaveBeenCalledWith(userId, a);
+    expect(results.find((result) => result.status === 409)?.body.error.details.photoIds).toEqual([photoId(b)]);
+  });
+
+  it('does not create a blob when concurrent cleanup becomes unresolved after reservation', async () => {
+    profile = { photos: [] };
+    const orphan = `profile-photos/${userId}/concurrent-orphan.jpg`;
+    journalCreate.mockImplementationOnce((args) => {
+      pending.push(args.data as { userId: string; storageKey: string });
+      pending.push({ userId, storageKey: orphan, cleanupRequired: true });
+      return Promise.resolve(args.data) as never;
+    });
+    vi.mocked(deleteProfilePhoto).mockImplementation(async (_user, key) => {
+      if (key === orphan) throw new Error('synthetic cleanup outage');
+    });
+    await request(app).post('/v1/me/profile/photos/upload').set('Authorization', `Bearer ${token}`)
+      .attach('file', Buffer.from('synthetic'), { filename: 'photo.jpg', contentType: 'image/jpeg' }).expect(500);
+    expect(uploadProfilePhoto).not.toHaveBeenCalled();
+    expect(profile.photos).toEqual([]);
+    expect(pending).toContainEqual({ userId, storageKey: orphan, cleanupRequired: true });
   });
 
 });
