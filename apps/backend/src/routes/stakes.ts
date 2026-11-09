@@ -13,6 +13,7 @@ import {
 } from "../services/dateStakeService.js";
 import { voidAuthorization } from "../paypal/stakeClient.js";
 import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
+import { reconcileIneligibleStake } from "../services/dateStakeAuthorization";
 import { asyncHandler } from "../middleware/errors";
 
 const router = Router();
@@ -93,13 +94,7 @@ router.post("/:id/cancel", requireBasicIdentity(), asyncHandler(async (req, res)
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: "cancelled" });
-  if (updated.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(updated.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on cancel failed", error?.message || error);
-    }
-  }
+  if (updated.paypalOrderId) await reconcileIneligibleStake(updated);
   res.json({ ok: true, stake: updated });
 }));
 
@@ -123,18 +118,18 @@ router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, re
   }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  if (stake.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(stake.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on complete failed", error?.message || error);
-    }
-  }
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
     ruleOutcome: "both_show"
   });
+  if (updated.paypalAuthorizationId) {
+    try {
+      await voidAuthorization(updated.paypalAuthorizationId);
+    } catch (error: any) {
+      console.warn("[date-stakes] void on complete failed", error?.message || error);
+    }
+  }
   res.json({ ok: true, stake: updated });
 }));
 

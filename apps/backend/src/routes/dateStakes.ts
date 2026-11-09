@@ -14,6 +14,7 @@ import {
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import { voidAuthorization } from "../paypal/stakeClient.js";
 import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
+import { reconcileIneligibleStake } from "../services/dateStakeAuthorization";
 
 const router = Router();
 
@@ -134,7 +135,7 @@ router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/authorize-paypal", requireBasicIdentity(), authorizeDateStakeHandler);
 
-router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/cancel", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const { grace } = cancelSchema.parse(req.body);
   const userId = req.user?.id;
@@ -144,15 +145,9 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: grace ? "grace_cancel" : "cancelled" });
-  if (updated.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(updated.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on cancel failed", error?.message || error);
-    }
-  }
+  if (updated.paypalOrderId) await reconcileIneligibleStake(updated);
   res.json({ ok: true, stake: updated });
-});
+}));
 
 router.post("/:id/confirm-show", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
@@ -181,19 +176,19 @@ router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, re
     noShowUserId
   });
   const shouldVoid = ruleOutcome === "both_show" || ruleOutcome === "grace_cancel";
-  if (shouldVoid && stake.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(stake.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on complete failed", error?.message || error);
-    }
-  }
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
     ruleOutcome,
     noShowUserId: noShowUserId ?? stake.noShowUserId ?? null
   });
+  if (shouldVoid && updated.paypalAuthorizationId) {
+    try {
+      await voidAuthorization(updated.paypalAuthorizationId);
+    } catch (error: any) {
+      console.warn("[date-stakes] void on complete failed", error?.message || error);
+    }
+  }
   if (ruleOutcome === "both_show") {
     await recordMatchRankingOutcomeForUsers({
       userIds: [updated.initiatorId, updated.counterpartId],

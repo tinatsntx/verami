@@ -39,14 +39,21 @@ export async function setDateStakeStatus(
 ): Promise<DateStake> {
   return prisma.$transaction(async (tx) => {
     const completing = status === "released_one" || status === "released_both";
-    if (completing) {
-      // Serialize completion against the durable authorization-cleanup claim.
+    if (completing || status === "failed") {
+      // Serialize completion and cancellation against cleanup and final outcomes.
       await tx.$queryRaw`SELECT id FROM date_stakes WHERE id = ${id}::uuid FOR UPDATE`;
     }
     const previous = await tx.dateStake.findUnique({
       where: { id },
       select: { status: true, matchId: true, ruleOutcome: true },
     });
+
+    // released_both is final. released_one may still advance to completion,
+    // but cancellation cannot turn a retained completed hold into cleanup.
+    if (previous && (previous.status === "released_both" ||
+        (previous.status === "released_one" && status !== "released_both"))) {
+      throw new AppError(409, "stake_already_completed", "This Date Stake outcome is final.");
+    }
 
     if (completing && previous &&
         (previous.status === "failed" ||
