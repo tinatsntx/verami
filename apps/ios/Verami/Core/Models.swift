@@ -66,6 +66,8 @@ struct Profile: Codable, Sendable {
     var lookingFor: String?
     var bio: String?
     var photos: [String]
+    /// Server identities for `photos`, in the same order; removal must name the photo it was shown.
+    var photoIds: [String]? = nil
     var snapshotSummary: Snapshot?
     var age: Int?
     struct Snapshot: Codable, Sendable {

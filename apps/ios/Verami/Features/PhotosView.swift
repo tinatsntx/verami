@@ -3,7 +3,7 @@ import PhotosUI
 import ImageIO
 
 struct PhotosView: View {
-    private struct Response: Decodable, Sendable { let photos: [String] }
+    private struct Response: Decodable, Sendable { let photos: [String]; let photoIds: [String]? }
     @Environment(AppStore.self) private var store
     @State private var selection: PhotosPickerItem?
     @State private var selectedData: Data?
@@ -52,12 +52,25 @@ struct PhotosView: View {
             var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"profile.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8)
             body.append(data); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
             let result: Response = try await store.api.request("/v1/me/profile/photos/upload", method: "POST", body: body, headers: ["Content-Type": "multipart/form-data; boundary=\(boundary)"])
-            store.profile?.photos = result.photos; selectedData = nil; selection = nil; status = "Your photo has been added."
+            apply(result); selectedData = nil; selection = nil; status = "Your photo has been added."
         } catch { self.error = error.localizedDescription }
     }
     private func remove(_ index: Int) async {
         if store.isPreview { status = "Preview only. No photo was removed."; return }
         busy = true; error = nil; defer { busy = false; removing = nil }
-        do { let result: Response = try await store.api.request("/v1/me/profile/photos/\(index)", method: "DELETE"); store.profile?.photos = result.photos } catch { self.error = error.localizedDescription }
+        // The server deletes by position only when the identity still matches what this screen showed.
+        guard let ids = store.profile?.photoIds, ids.count == store.profile?.photos.count, ids.indices.contains(index) else {
+            error = "Your photos changed. Check them and try again."; await store.refresh(); return
+        }
+        struct Request: Encodable { let photoId: String }
+        do {
+            let result: Response = try await store.api.request("/v1/me/profile/photos/\(index)", method: "DELETE", body: APIClient.json(Request(photoId: ids[index])))
+            apply(result)
+        } catch APIError.server(409, let message) {
+            self.error = message; await store.refresh()
+        } catch { self.error = error.localizedDescription }
+    }
+    private func apply(_ result: Response) {
+        store.profile?.photos = result.photos; store.profile?.photoIds = result.photoIds
     }
 }
