@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { asyncHandler } from "../middleware/errors";
+import { AppError, asyncHandler } from "../middleware/errors";
 import { z } from "zod";
 
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
@@ -12,7 +12,6 @@ import {
   setDateStakeStatus
 } from "../services/dateStakeService.js";
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
-import { voidAuthorization } from "../paypal/stakeClient.js";
 import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
 import { reconcileIneligibleStake } from "../services/dateStakeAuthorization";
 
@@ -176,26 +175,32 @@ router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, re
     noShowUserId
   });
   const shouldVoid = ruleOutcome === "both_show" || ruleOutcome === "grace_cancel";
+  if (stake.status === "released_both") {
+    if (!shouldVoid || stake.ruleOutcome !== ruleOutcome) {
+      throw new AppError(409, "stake_already_completed", "This Date Stake outcome is final.");
+    }
+    // Same-outcome retry only releases remaining holds; never rewrite final state.
+    await reconcileIneligibleStake(stake);
+    return res.json({ ok: true, stake });
+  }
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
     ruleOutcome,
     noShowUserId: noShowUserId ?? stake.noShowUserId ?? null
   });
-  if (shouldVoid && updated.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(updated.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on complete failed", error?.message || error);
+  try {
+    if (ruleOutcome === "both_show") {
+      await recordMatchRankingOutcomeForUsers({
+        userIds: [updated.initiatorId, updated.counterpartId],
+        type: "successful_date",
+        meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
+        requestId: (req as any).requestId ?? null,
+      });
     }
-  }
-  if (ruleOutcome === "both_show") {
-    await recordMatchRankingOutcomeForUsers({
-      userIds: [updated.initiatorId, updated.counterpartId],
-      type: "successful_date",
-      meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
-      requestId: (req as any).requestId ?? null,
-    });
+  } finally {
+    // Completion tracking and required hold release must not suppress each other.
+    if (shouldVoid && updated.paypalOrderId) await reconcileIneligibleStake(updated);
   }
   res.json({ ok: true, stake: updated });
 }));

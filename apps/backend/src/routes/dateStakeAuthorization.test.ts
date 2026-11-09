@@ -477,14 +477,14 @@ describe.each(['/api/date-stakes', '/api/stakes'])('%s payment object binding', 
     'releases a late authorization after %s completion',
     async (ruleOutcome) => {
       vi.mocked(paypal.authorizeOrder).mockImplementationOnce(async () => {
-        providerOrder.purchase_units[0].payments = structuredClone(
-          providerAuthorization.purchase_units[0].payments,
-        );
         await request(appFor())
           .post(`/api/date-stakes/${stakeId}/complete`)
           .send(ruleOutcome === 'both_show' ? { bothShow: true } : { grace: true })
           .expect(200);
         expect(stake.paypalAuthorizationId).toBeNull();
+        providerOrder.purchase_units[0].payments = structuredClone(
+          providerAuthorization.purchase_units[0].payments,
+        );
         return structuredClone(providerAuthorization);
       });
       await request(appFor()).post(path()).send({}).expect(409);
@@ -766,6 +766,89 @@ describe.each(['/api/date-stakes', '/api/stakes'])('%s payment object binding', 
       paypalAuthorizationId: 'AUTH1',
       ruleOutcome: null,
     });
+  });
+
+  it('completion sweeps every bound hold even without a saved authorization id', async () => {
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [
+        { id: 'AUTH1', status: 'CREATED' },
+        { id: 'AUTH2', status: 'PENDING' },
+      ],
+    };
+    await request(appFor()).post(`${prefix}/${stakeId}/complete`).send({}).expect(200);
+    expect(paypal.voidAuthorization).toHaveBeenCalledTimes(2);
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+    expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH2');
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'both_show' });
+  });
+
+  it('completion reports a failed release and retries the same final outcome without rewriting it', async () => {
+    const auths = [
+      { id: 'AUTH1', status: 'CREATED' },
+      { id: 'AUTH2', status: 'PENDING' },
+    ];
+    providerOrder.purchase_units[0].payments = { authorizations: auths };
+    vi.mocked(paypal.voidAuthorization)
+      .mockImplementationOnce(async () => {
+        auths[0].status = 'VOIDED';
+      })
+      .mockRejectedValueOnce(new Error('synthetic outage'));
+    const failed = await request(appFor())
+      .post(`${prefix}/${stakeId}/complete`)
+      .send({})
+      .expect(503);
+    expect(failed.body.error.code).toBe('AUTHORIZATION_CLEANUP_REQUIRED');
+    expect(failed.body.error.message).toContain('Retry this Date Stake request');
+    expect(recordMatchRankingOutcomeForUsers).toHaveBeenCalledTimes(
+      prefix === '/api/date-stakes' ? 1 : 0,
+    );
+    const completed = structuredClone(stake);
+    const events = vi.mocked(emitStakeStatusChanged).mock.calls.length;
+    await request(appFor()).post(`${prefix}/${stakeId}/complete`).send({}).expect(200);
+    expect(paypal.voidAuthorization).toHaveBeenNthCalledWith(3, 'AUTH2');
+    expect(stake).toEqual(completed);
+    expect(recordMatchRankingOutcomeForUsers).toHaveBeenCalledTimes(
+      prefix === '/api/date-stakes' ? 1 : 0,
+    );
+    expect(emitStakeStatusChanged).toHaveBeenCalledTimes(events);
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'both_show' });
+  });
+
+  it('grace completion retries release failures and preserves its final policy outcome', async () => {
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [
+        { id: 'AUTH1', status: 'PENDING' },
+        { id: 'AUTH2', status: 'CREATED' },
+      ],
+    };
+    vi.mocked(paypal.voidAuthorization).mockRejectedValueOnce(new Error('synthetic outage'));
+    const complete = `/api/date-stakes/${stakeId}/complete`;
+    await request(appFor()).post(complete).send({ grace: true }).expect(503);
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'grace_cancel' });
+    await request(appFor()).post(complete).send({ bothShow: true }).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledTimes(1);
+    await request(appFor()).post(complete).send({ grace: true }).expect(200);
+    expect(paypal.voidAuthorization).toHaveBeenNthCalledWith(2, 'AUTH1');
+    expect(paypal.voidAuthorization).toHaveBeenNthCalledWith(3, 'AUTH2');
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'grace_cancel' });
+  });
+
+  it('late-hold cleanup tells clients to retry authorization, not cancel a final stake', async () => {
+    vi.mocked(paypal.authorizeOrder).mockImplementationOnce(async () => {
+      stake.status = 'released_both';
+      stake.ruleOutcome = 'both_show';
+      return structuredClone(providerAuthorization);
+    });
+    vi.mocked(paypal.voidAuthorization).mockRejectedValueOnce(new Error('synthetic outage'));
+    const failed = await request(appFor()).post(path()).send({}).expect(503);
+    expect(failed.body.message).toContain('Retry this Date Stake authorization');
+    expect(failed.body.message).not.toContain('Cancel');
+    providerOrder.purchase_units[0].payments = structuredClone(
+      providerAuthorization.purchase_units[0].payments,
+    );
+    await request(appFor()).post(path()).send({}).expect(409);
+    expect(paypal.voidAuthorization).toHaveBeenCalledTimes(2);
+    expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'both_show' });
   });
 
   it('rejects caller substitution before creating or authorizing an order', async () => {

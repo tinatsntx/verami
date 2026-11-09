@@ -11,10 +11,9 @@ import {
   getDateStake,
   setDateStakeStatus,
 } from "../services/dateStakeService.js";
-import { voidAuthorization } from "../paypal/stakeClient.js";
 import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
 import { reconcileIneligibleStake } from "../services/dateStakeAuthorization";
-import { asyncHandler } from "../middleware/errors";
+import { AppError, asyncHandler } from "../middleware/errors";
 
 const router = Router();
 
@@ -118,18 +117,20 @@ router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, re
   }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  if (stake.status === "released_both") {
+    if (stake.ruleOutcome !== "both_show") {
+      throw new AppError(409, "stake_already_completed", "This Date Stake outcome is final.");
+    }
+    // Same-outcome retry only releases remaining holds; never rewrite final state.
+    await reconcileIneligibleStake(stake);
+    return res.json({ ok: true, stake });
+  }
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
     ruleOutcome: "both_show"
   });
-  if (updated.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(updated.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on complete failed", error?.message || error);
-    }
-  }
+  if (updated.paypalOrderId) await reconcileIneligibleStake(updated);
   res.json({ ok: true, stake: updated });
 }));
 

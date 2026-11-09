@@ -154,7 +154,7 @@ async function voidUncommittedAuthorization(
     throw new AppError(
       503,
       'authorization_cleanup_required',
-      'Cancel this Date Stake to retry releasing its PayPal hold.',
+      'Retry this Date Stake authorization to release its PayPal hold.',
     );
   }
   await prisma.$transaction(async (tx) => {
@@ -264,7 +264,7 @@ async function cleanupBoundOrderAuthorizations(
     throw new AppError(
       503,
       cleanupRequired,
-      'Retry this Date Stake authorization to release all holds on its PayPal order.',
+      'Retry this Date Stake request to release all holds on its PayPal order.',
     );
   }
   // Only report completion after every void succeeds, preserving cancellation.
