@@ -49,6 +49,8 @@ describe("intake submission", () => {
     txUserUpdateMock.mockResolvedValue({ id: "user-1" });
     txDraftUpsertMock.mockResolvedValue({});
     transactionMock.mockImplementation(async (callback: any) => callback({
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      profile: { findUnique: vi.fn().mockResolvedValue({ photos: [] }) },
       user: { update: txUserUpdateMock },
       intakeDraft: { upsert: txDraftUpsertMock },
     }));

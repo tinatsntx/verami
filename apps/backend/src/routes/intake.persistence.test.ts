@@ -41,6 +41,7 @@ const idAgeCheckFallbackEnabledMock = vi.spyOn(idAgeCheckService, "idAgeCheckFal
 const txUserUpdateMock = vi.fn();
 const txDraftUpsertMock = vi.fn();
 const txQueryRawMock = vi.fn();
+const txProfileFindMock = vi.fn();
 
 function buildDraft(email = USER_EMAIL) {
   return {
@@ -117,6 +118,7 @@ describe("authenticated durable intake", () => {
     txUserUpdateMock.mockReset();
     txDraftUpsertMock.mockReset();
     txQueryRawMock.mockReset();
+    txProfileFindMock.mockReset().mockResolvedValue({ photos: [] });
     faceCheckEnabledMock.mockReset();
     selfieAgeGateEnabledMock.mockReset();
     idAgeCheckFallbackEnabledMock.mockReset();
@@ -149,6 +151,7 @@ describe("authenticated durable intake", () => {
       return callback({
         $queryRaw: txQueryRawMock,
         user: { update: txUserUpdateMock },
+        profile: { findUnique: txProfileFindMock },
         intakeDraft: { upsert: txDraftUpsertMock },
       });
     });
@@ -282,6 +285,8 @@ describe("authenticated durable intake", () => {
       .mockImplementationOnce(async (callback: unknown) => {
         if (typeof callback !== "function") throw new Error("Expected interactive submit transaction");
         return callback({
+          $queryRaw: txQueryRawMock,
+          profile: { findUnique: txProfileFindMock },
           user: {
             update: vi.fn().mockImplementation(async () => {
               intakeComplete = true;
@@ -380,9 +385,11 @@ describe("authenticated durable intake", () => {
       phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
       phoneVerification: null,
       selfieStatus: "approved",
-      profile: { photos: [`profile-photos/${USER_ID}/mobile-upload.jpg`] },
+      profile: { photos: [] },
+
     } as never);
 
+    txProfileFindMock.mockResolvedValue({ photos: [`profile-photos/${USER_ID}/mobile-upload.jpg`] });
     await request(app)
       .post("/v1/intake/submit")
       .set("Authorization", `Bearer ${tokenFor(USER_ID)}`)

@@ -5,6 +5,8 @@ import { readErrorEnvelope, resolveRequestId, logRequestId } from "../../api/err
 import {
   fetchDashboardProfilePhotos,
   removeDashboardProfilePhoto,
+  readStaleProfilePhotos,
+  PHOTO_SELECTION_STALE_MESSAGE,
   uploadDashboardProfilePhoto,
 } from "../../api/dashboard";
 import { HttpError } from "../../api/http";
@@ -154,6 +156,7 @@ export function MediaStep() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [profilePhotos, setProfilePhotos] = useState<string[]>([]);
+  const [profilePhotoIds, setProfilePhotoIds] = useState<string[]>([]);
   const [profilePhotoLimit, setProfilePhotoLimit] = useState(3);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
@@ -235,6 +238,7 @@ export function MediaStep() {
       .then((response) => {
         if (cancelled) return;
         setProfilePhotos(response.photos);
+        setProfilePhotoIds(response.photoIds ?? []);
         setProfilePhotoLimit(response.limit);
       })
       .catch((error) => {
@@ -658,6 +662,7 @@ export function MediaStep() {
     try {
       const response = await uploadDashboardProfilePhoto(file);
       setProfilePhotos(response.photos);
+      setProfilePhotoIds(response.photoIds ?? []);
       setProfilePhotoLimit(response.limit);
       setPhotoUploadNotice("Photo added from your device.");
     } catch (error) {
@@ -670,18 +675,28 @@ export function MediaStep() {
     }
   };
 
-  const removeUploadedPhoto = async (index: number) => {
+  const removeUploadedPhoto = async (index: number, photoId: string) => {
+    if (!photoId) return;
     setPhotoUploading(true);
     setPhotoUploadError(null);
     setPhotoUploadNotice(null);
     try {
-      const response = await removeDashboardProfilePhoto(index);
+      const response = await removeDashboardProfilePhoto(index, photoId);
       setProfilePhotos(response.photos);
+      setProfilePhotoIds(response.photoIds ?? []);
       setProfilePhotoLimit(response.limit);
       setPhotoUploadNotice("Photo removed.");
     } catch (error) {
       const envelope = await readErrorEnvelope(error);
-      setPhotoUploadError(envelope?.message ?? "We couldn’t remove that photo yet.");
+      const stale = await readStaleProfilePhotos(error);
+      if (stale) {
+        setProfilePhotos(stale.photos);
+        setProfilePhotoIds(stale.photoIds);
+        if (stale.limit !== undefined) setProfilePhotoLimit(stale.limit);
+        setPhotoUploadError(PHOTO_SELECTION_STALE_MESSAGE);
+      } else {
+        setPhotoUploadError(envelope?.message ?? "We couldn’t remove that photo yet.");
+      }
     } finally {
       setPhotoUploading(false);
     }
@@ -726,8 +741,8 @@ export function MediaStep() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void removeUploadedPhoto(index)}
-                    disabled={photoUploading}
+                    onClick={() => void removeUploadedPhoto(index, profilePhotoIds[index])}
+                    disabled={photoUploading || !profilePhotoIds[index]}
                     className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Remove

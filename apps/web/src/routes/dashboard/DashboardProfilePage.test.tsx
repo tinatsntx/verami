@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpError } from '../../api/http';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +18,7 @@ vi.mock('../../components/ProfileStrengthCard', () => ({
 
 const fetchDashboardProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardProfile');
 const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary');
+const removePhotoMock = vi.spyOn(dashboardApi, 'removeDashboardProfilePhoto');
 const fetchDashboardChemistryMock = vi.spyOn(dashboardApi, 'fetchDashboardChemistry');
 
 function buildProfile(
@@ -31,6 +34,7 @@ function buildProfile(
     lookingFor: 'A long-term relationship.',
     bio: 'Playful, direct, and steady.',
     photos: [],
+    photoIds: [],
     photoLimit: 9,
     snapshotSummary: {
       relationshipIntent: 'long_term',
@@ -216,6 +220,7 @@ function buildChemistry(overrides: ChemistryOverrides = {}): dashboardApi.Dashbo
 
 describe('DashboardProfilePage', () => {
   beforeEach(() => {
+    removePhotoMock.mockReset();
     fetchDashboardProfileMock.mockReset();
     fetchDashboardSummaryMock.mockReset();
     fetchDashboardChemistryMock.mockReset();
@@ -254,4 +259,38 @@ describe('DashboardProfilePage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start Chemistry on phone' })).toBeDisabled();
   });
+
+  it('sends the rendered ID and refreshes stale photos without retrying removal', async () => {
+    fetchDashboardProfileMock.mockResolvedValue(buildProfile({
+      photos: ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
+      photoIds: ['id-a', 'id-b'],
+    }));
+    fetchDashboardChemistryMock.mockResolvedValue({ ok: true, chemistry: buildChemistry() });
+    removePhotoMock.mockRejectedValue(new HttpError(new Response(JSON.stringify({ error: {
+      code: 'PHOTO_SELECTION_STALE', details: {
+        photos: ['profile-photos/current.jpg'], photoIds: ['id-current'], limit: 3,
+      },
+    } }), { status: 409 })));
+    render(<MemoryRouter><DashboardProfilePage /></MemoryRouter>);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Remove' }))[1]);
+    expect(removePhotoMock).toHaveBeenCalledWith(1, 'id-b');
+    expect(await screen.findByText('Your photos changed. Check and try again.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Profile 1' })).toHaveAttribute('src', expect.stringContaining('/uploads/profile-photos/current.jpg'));
+    expect(screen.queryByRole('img', { name: 'Profile 2' })).not.toBeInTheDocument();
+    expect(removePhotoMock).toHaveBeenCalledTimes(1);
+    // Only a new, explicit click may delete the refreshed selection.
+    removePhotoMock.mockResolvedValue({ ok: true, photos: [], photoIds: [], limit: 3, remaining: 3, tier: 'FREE_CORE' });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(removePhotoMock).toHaveBeenLastCalledWith(0, 'id-current');
+    expect(await screen.findByText('Photo removed.')).toBeInTheDocument();
+  });
+
+  it('disables removal for legacy photos without IDs', async () => {
+    fetchDashboardProfileMock.mockResolvedValue(buildProfile({ photos: ['https://example.com/legacy.jpg'] }));
+    fetchDashboardChemistryMock.mockResolvedValue({ ok: true, chemistry: buildChemistry() });
+    render(<MemoryRouter><DashboardProfilePage /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeDisabled();
+    expect(removePhotoMock).not.toHaveBeenCalled();
+  });
+
 });

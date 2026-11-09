@@ -1630,3 +1630,15 @@ enum RetentionJobStatus {
   SUCCEEDED
   FAILED
 }
+
+// Recovery journal committed before provider PUT; intentionally survives user deletion
+// until storage cleanup succeeds. All lifecycle mutations take the user's row lock.
+model ProfilePhotoUpload {
+  storageKey String @id @map("storage_key")
+  userId String @db.Uuid @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  cleanupRequired Boolean @default(false) @map("cleanup_required")
+
+  @@index([userId], map: "profile_photo_uploads_user_idx")
+  @@map("profile_photo_uploads")
+}
