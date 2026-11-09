@@ -486,4 +486,32 @@ describe('profile photos before intake submission', () => {
     expect(pending).toContainEqual({ userId, storageKey: orphan, cleanupRequired: true });
   });
 
+  it('keeps the full over-limit gallery aligned and removable after a stale selection', async () => {
+    const keys = ['a', 'b', 'c', 'd', 'e'].map((name) => `profile-photos/${userId}/${name}.jpg`);
+    profile = { photos: [...keys] };
+    const shown = await request(app).get('/v1/me/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(shown.body.profile.photoLimit).toBe(3);
+    expect(shown.body.profile.photoIds).toEqual(keys.map(photoId));
+    const stale = await request(app).delete('/v1/me/profile/photos/0').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: shown.body.profile.photoIds[1] }).expect(409);
+    const refreshed = stale.body.error.details;
+    expect(refreshed).toMatchObject({ limit: 3, remaining: 0, tier: 'FREE_CORE' });
+    expect(refreshed.photos.map((url: string) => new URL(url).pathname)).toEqual(keys.map((key) => `/uploads/${key}`));
+    expect(refreshed.photoIds).toEqual(keys.map(photoId));
+    expect(profile.photos).toEqual(keys);
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+    // A new explicit selection can remove every extra photo, including the last index.
+    const removedLast = await request(app).delete('/v1/me/profile/photos/4').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: refreshed.photoIds[4] }).expect(200);
+    expect(removedLast.body.photoIds).toEqual(keys.slice(0, 4).map(photoId));
+    expect(removedLast.body.remaining).toBe(0);
+    const removedNext = await request(app).delete('/v1/me/profile/photos/3').set('Authorization', `Bearer ${token}`)
+      .send({ photoId: removedLast.body.photoIds[3] }).expect(200);
+    expect(removedNext.body.photoIds).toEqual(keys.slice(0, 3).map(photoId));
+    expect(profile.photos).toEqual(keys.slice(0, 3));
+    expect(deleteProfilePhoto).toHaveBeenCalledTimes(2);
+    expect(deleteProfilePhoto).toHaveBeenNthCalledWith(1, userId, keys[4]);
+    expect(deleteProfilePhoto).toHaveBeenNthCalledWith(2, userId, keys[3]);
+  });
+
 });

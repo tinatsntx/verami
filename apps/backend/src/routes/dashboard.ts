@@ -6226,8 +6226,8 @@ dashboardRouter.delete(
       if (entry?.id !== photoId.data) {
         throw new AppError(409, 'photo_selection_stale', 'Your photos changed. Check and try again.', {
           reason: 'photo_selection_stale',
-          photos: entries.slice(0, photoLimit).map((photo) => photo.url),
-          photoIds: entries.slice(0, photoLimit).map((photo) => photo.id),
+          photos: entries.map((photo) => photo.url),
+          photoIds: entries.map((photo) => photo.id),
           limit: photoLimit, remaining: Math.max(0, photoLimit - entries.length), tier: tierLabel,
         });
       }
