@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: sodafountain/postgis_pgvector:15.3.4-20241202

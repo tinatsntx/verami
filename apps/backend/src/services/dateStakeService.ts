@@ -1,5 +1,6 @@
 import type { DateStake } from "../prismaClient";
 import { prisma } from "../db/prisma";
+import { AppError } from "../middleware/errors";
 import { emitStakeStatusChanged } from "./domainEvents";
 
 export async function createDateStake(params: {
@@ -37,10 +38,28 @@ export async function setDateStakeStatus(
   extra: Partial<DateStake> = {}
 ): Promise<DateStake> {
   return prisma.$transaction(async (tx) => {
+    const completing = status === "released_one" || status === "released_both";
+    if (completing || status === "failed") {
+      // Serialize completion and cancellation against cleanup and final outcomes.
+      await tx.$queryRaw`SELECT id FROM date_stakes WHERE id = ${id}::uuid FOR UPDATE`;
+    }
     const previous = await tx.dateStake.findUnique({
       where: { id },
-      select: { status: true, matchId: true },
+      select: { status: true, matchId: true, ruleOutcome: true },
     });
+
+    // released_both is final. released_one may still advance to completion,
+    // but cancellation cannot turn a retained completed hold into cleanup.
+    if (previous && (previous.status === "released_both" ||
+        (previous.status === "released_one" && status !== "released_both"))) {
+      throw new AppError(409, "stake_already_completed", "This Date Stake outcome is final.");
+    }
+
+    if (completing && previous &&
+        (previous.status === "failed" ||
+         ["authorization_cleanup_required", "authorization_voided"].includes(previous.ruleOutcome ?? ""))) {
+      throw new AppError(409, "authorization_cleanup_required", "This hold is being released and cannot be completed.");
+    }
 
     const updated = await tx.dateStake.update({
       where: { id },
