@@ -189,8 +189,34 @@ export async function reconcileIneligibleStake(stake: DateStake): Promise<void> 
   });
   if (reused) throw new AppError(409, 'paypal_order_reused');
   const order = await getOrder(orderId);
-  assertOrder(order, stake, orderId);
   const authorizations = [...(order.purchase_units?.[0]?.payments?.authorizations ?? [])];
+  try {
+    assertOrder(order, stake, orderId);
+  } catch (error) {
+    // Older accepted orders had no custom_id. Compatibility is release-only:
+    // verify the exact persisted authorization on its saved order, never adopt
+    // another ID or relax the strict new-authorization path below.
+    const unit = order.purchase_units?.[0];
+    const saved = authorizations.find((auth) => auth.id === stake.paypalAuthorizationId);
+    if (
+      order.id !== orderId ||
+      order.intent !== 'AUTHORIZE' ||
+      order.purchase_units?.length !== 1 ||
+      (unit?.custom_id != null && unit.custom_id !== '') ||
+      !amountMatches(unit?.amount, stake) ||
+      !validProviderId(stake.paypalAuthorizationId) ||
+      !saved ||
+      (saved.amount != null && !amountMatches(saved.amount, stake))
+    )
+      throw error;
+    const reusedAuthorization = await prisma.dateStake.findFirst({
+      where: { id: { not: stake.id }, paypalAuthorizationId: saved.id },
+      select: { id: true },
+    });
+    if (reusedAuthorization) throw new AppError(409, 'paypal_authorization_reused');
+    await cleanupBoundOrderAuthorizations(stake, orderId, [saved]);
+    return;
+  }
   // A lost provider response can leave only our durable, already-bound reference.
   if (
     validProviderId(stake.paypalAuthorizationId) &&

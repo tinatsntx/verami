@@ -851,6 +851,86 @@ describe.each(['/api/date-stakes', '/api/stakes'])('%s payment object binding', 
     expect(stake).toMatchObject({ status: 'released_both', ruleOutcome: 'both_show' });
   });
 
+  it.each(['cancel', 'complete'])(
+    'releases only a verified saved legacy authorization on %s',
+    async (action) => {
+      stake.status = 'authorized';
+      stake.paypalAuthorizationId = 'AUTH1';
+      delete providerOrder.purchase_units[0].custom_id;
+      providerOrder.purchase_units[0].payments = {
+        authorizations: [
+          { id: 'AUTH1', status: 'PENDING' },
+          { id: 'AUTH2', status: 'CREATED' },
+        ],
+      };
+      await request(appFor()).post(`${prefix}/${stakeId}/${action}`).send({}).expect(200);
+      expect(paypal.voidAuthorization).toHaveBeenCalledTimes(1);
+      expect(paypal.voidAuthorization).toHaveBeenCalledWith('AUTH1');
+      expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+      expect(stake.paypalAuthorizationId).toBe('AUTH1');
+      expect(stake.status).toBe(action === 'cancel' ? 'failed' : 'released_both');
+    },
+  );
+
+  it('retries a saved legacy release after provider failure without changing final outcome', async () => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    delete providerOrder.purchase_units[0].custom_id;
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [{ id: 'AUTH1', status: 'CREATED' }],
+    };
+    vi.mocked(paypal.voidAuthorization).mockRejectedValueOnce(new Error('synthetic outage'));
+    await request(appFor()).post(`${prefix}/${stakeId}/complete`).send({}).expect(503);
+    const completed = structuredClone(stake);
+    await request(appFor()).post(`${prefix}/${stakeId}/complete`).send({}).expect(200);
+    expect(stake).toEqual(completed);
+    expect(paypal.voidAuthorization).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    'foreign custom id',
+    'wrong order',
+    'wrong amount',
+    'wrong auth amount',
+    'missing saved id',
+    'different auth',
+    'reused auth',
+  ])('does not release an unverified legacy reference: %s', async (variant) => {
+    stake.status = 'authorized';
+    stake.paypalAuthorizationId = 'AUTH1';
+    delete providerOrder.purchase_units[0].custom_id;
+    providerOrder.purchase_units[0].payments = {
+      authorizations: [{ id: 'AUTH1', status: 'CREATED' }],
+    };
+    if (variant === 'foreign custom id') providerOrder.purchase_units[0].custom_id = 'other-stake';
+    if (variant === 'wrong order') providerOrder.id = 'OTHERORDER';
+    if (variant === 'wrong amount') providerOrder.purchase_units[0].amount.value = '0.01';
+    if (variant === 'wrong auth amount')
+      providerOrder.purchase_units[0].payments.authorizations[0].amount = {
+        value: '0.01',
+        currency_code: 'USD',
+      };
+    if (variant === 'missing saved id') stake.paypalAuthorizationId = null;
+    if (variant === 'different auth')
+      providerOrder.purchase_units[0].payments.authorizations[0].id = 'AUTH2';
+    if (variant === 'reused auth')
+      vi.mocked(prisma.dateStake.findFirst)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'other-stake' } as never);
+    await request(appFor()).post(`${prefix}/${stakeId}/cancel`).send({}).expect(409);
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+  });
+
+  it('never authorizes a legacy order lacking custom_id through the new acceptance path', async () => {
+    delete providerOrder.purchase_units[0].custom_id;
+    const response = await request(appFor()).post(path()).send({}).expect(409);
+    expect(response.body.error).toBe('paypal_order_mismatch');
+    expect(paypal.authorizeOrder).not.toHaveBeenCalled();
+    expect(paypal.voidAuthorization).not.toHaveBeenCalled();
+    expect(stake.paypalAuthorizationId).toBeNull();
+  });
+
   it('rejects caller substitution before creating or authorizing an order', async () => {
     stake.paypalOrderId = null;
     await request(appFor()).post(path()).send({ orderId: 'FOREIGNORDER' }).expect(409);
