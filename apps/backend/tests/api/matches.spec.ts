@@ -124,6 +124,7 @@ describe("matches API", () => {
     } as any);
     const transactionMock = vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (callback: any) => callback({
       $queryRaw: vi.fn().mockResolvedValue([{ id: "seeker-1" }]),
+      profile: { findUnique: vi.fn().mockResolvedValue({ photos: [] }) },
       user: { findUnique: vi.fn().mockResolvedValue({ id: "seeker-1", email, intakeComplete: false, valuesMap: { map: {} } }), update: vi.fn().mockResolvedValue({ id: "seeker-1" }) },
       intakeDraft: { upsert: vi.fn().mockResolvedValue({}) },
     }));

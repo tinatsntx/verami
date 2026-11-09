@@ -11,8 +11,9 @@ import {
   getDateStake,
   setDateStakeStatus,
 } from "../services/dateStakeService.js";
-import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
-import { asyncHandler } from "../middleware/errors";
+import { authorizeDateStakeHandler } from "./dateStakeAuthorization";
+import { reconcileIneligibleStake } from "../services/dateStakeAuthorization";
+import { AppError, asyncHandler } from "../middleware/errors";
 
 const router = Router();
 
@@ -27,10 +28,6 @@ const initiateStakeSchema = z.object({
 
 const holdSchema = z.object({
   dateId: z.string().uuid(),
-});
-
-const authorizeSchema = z.object({
-  orderId: z.string().min(1),
 });
 
 router.post("/hold", validate(holdSchema), requireBasicIdentity(), asyncHandler(async (_req, res) => {
@@ -72,37 +69,7 @@ router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), 
   }
 }));
 
-router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), asyncHandler(async (req, res) => {
-  try {
-    const { id } = req.params as { id: string };
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
-    if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-    const order = await createHold(stake.amountCents, stake.currency);
-    const authorized = await authorizeOrder(order.id);
-    const authorizationId =
-      authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
-    const updated = await setDateStakeStatus(stake.id, "authorized", {
-      paypalOrderId: order.id,
-      paypalAuthorizationId: authorizationId,
-      authorizedAt: new Date(),
-      updatedAt: new Date()
-    });
-    res.json({
-      ok: true,
-      stake: updated,
-      orderId: order.id,
-      authorizationId
-    });
-    console.info("[date-stakes] authorized", { stakeId: stake.id, orderId: order.id, authorizationId });
-  } catch (error: any) {
-    console.error("[date-stakes] authorize error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "authorize_failed" });
-  }
-}));
+router.post("/:id/authorize-paypal", requireBasicIdentity(), authorizeDateStakeHandler);
 
 router.get("/:id", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
@@ -125,14 +92,8 @@ router.post("/:id/cancel", requireBasicIdentity(), asyncHandler(async (req, res)
   }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  if (stake.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(stake.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on cancel failed", error?.message || error);
-    }
-  }
   const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: "cancelled" });
+  if (updated.paypalOrderId) await reconcileIneligibleStake(updated);
   res.json({ ok: true, stake: updated });
 }));
 
@@ -156,18 +117,20 @@ router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, re
   }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  if (stake.paypalAuthorizationId) {
-    try {
-      await voidAuthorization(stake.paypalAuthorizationId);
-    } catch (error: any) {
-      console.warn("[date-stakes] void on complete failed", error?.message || error);
+  if (stake.status === "released_both") {
+    if (stake.ruleOutcome !== "both_show") {
+      throw new AppError(409, "stake_already_completed", "This Date Stake outcome is final.");
     }
+    // Same-outcome retry only releases remaining holds; never rewrite final state.
+    await reconcileIneligibleStake(stake);
+    return res.json({ ok: true, stake });
   }
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
     ruleOutcome: "both_show"
   });
+  if (updated.paypalOrderId) await reconcileIneligibleStake(updated);
   res.json({ ok: true, stake: updated });
 }));
 

@@ -575,8 +575,9 @@ describeDb('dashboard hub routes', () => {
 
     expect(overCapResponse.body?.error?.code).toBe('PHOTO_LIMIT_REACHED');
 
+    const shown = await request(app).get('/v1/me/profile/photos').set('Authorization', `Bearer ${token}`).expect(200);
     const removeResponse = await request(app)
-      .delete('/v1/me/profile/photos/0')
+      .delete('/v1/me/profile/photos/0').send({ photoId: shown.body.photoIds[0] })
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(removeResponse.body?.photos?.length).toBe(2);

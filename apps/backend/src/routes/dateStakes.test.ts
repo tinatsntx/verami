@@ -2,13 +2,21 @@ import request from "supertest";
 import { vi, it, beforeAll, afterAll, expect } from "vitest";
 import jwt from "jsonwebtoken";
 
+const { mockOrder } = vi.hoisted(() => ({ mockOrder: { customId: '', amount: '5.00', currency: 'USD' } }));
+
 vi.mock("../paypal/stakeClient.js", () => ({
-  createHold: vi.fn(async () => ({ id: "order1" })),
+  createHold: vi.fn(async (amount: number, currency: string, options: { customId: string }) => {
+    mockOrder.customId = options.customId;
+    mockOrder.amount = (amount / 100).toFixed(2);
+    mockOrder.currency = currency;
+    return { id: "ORDER1", status: "APPROVED" };
+  }),
   getApprovalLink: vi.fn(() => null),
-  getOrder: vi.fn(async () => ({ id: "order1", links: [] })),
+  getOrder: vi.fn(async () => ({ id: "ORDER1", status: "APPROVED", intent: "AUTHORIZE", links: [],
+    purchase_units: [{ custom_id: mockOrder.customId, amount: { value: mockOrder.amount, currency_code: mockOrder.currency } }] })),
   authorizeOrder: vi.fn(async () => ({
-    id: "order1",
-    purchase_units: [{ payments: { authorizations: [{ id: "auth1" }] } }]
+    id: "ORDER1",
+    purchase_units: [{ payments: { authorizations: [{ id: "AUTH1", status: "CREATED", amount: { value: mockOrder.amount, currency_code: mockOrder.currency } }] } }]
   })),
   voidAuthorization: vi.fn(async () => ({}))
 }));

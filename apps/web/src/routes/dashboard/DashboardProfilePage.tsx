@@ -8,6 +8,8 @@ import {
   fetchDashboardChemistry,
   patchDashboardProfile,
   removeDashboardProfilePhoto,
+  readStaleProfilePhotos,
+  PHOTO_SELECTION_STALE_MESSAGE,
   resetDashboardChemistry,
   sendConciergeMessage,
   uploadDashboardProfilePhoto,
@@ -312,13 +314,14 @@ export function DashboardProfilePage() {
     });
   };
 
-  const applyPhotoState = (nextPhotos: string[], nextLimit: number) => {
+  const applyPhotoState = (nextPhotos: string[], nextPhotoIds: string[], nextLimit?: number) => {
     setProfile((current) => {
       if (!current) return current;
       return {
         ...current,
         photos: nextPhotos,
-        photoLimit: nextLimit,
+        photoIds: nextPhotoIds,
+        photoLimit: nextLimit ?? current.photoLimit,
       };
     });
   };
@@ -395,7 +398,7 @@ export function DashboardProfilePage() {
     setPhotoNotice(null);
     try {
       const response = await uploadDashboardProfilePhoto(file);
-      applyPhotoState(response.photos, response.limit);
+      applyPhotoState(response.photos, response.photoIds, response.limit);
       setChemistrySessionLink(null);
       await refreshChemistry().catch((err) => {
         console.error("dashboard chemistry refresh failed after photo upload", err);
@@ -409,13 +412,14 @@ export function DashboardProfilePage() {
     }
   };
 
-  const handleRemovePhoto = async (index: number) => {
+  const handleRemovePhoto = async (index: number, photoId: string) => {
+    if (!photoId) return;
     setPhotoSaving(true);
     setPhotoError(null);
     setPhotoNotice(null);
     try {
-      const response = await removeDashboardProfilePhoto(index);
-      applyPhotoState(response.photos, response.limit);
+      const response = await removeDashboardProfilePhoto(index, photoId);
+      applyPhotoState(response.photos, response.photoIds, response.limit);
       setChemistrySessionLink(null);
       await refreshChemistry().catch((err) => {
         console.error("dashboard chemistry refresh failed after photo removal", err);
@@ -423,7 +427,13 @@ export function DashboardProfilePage() {
       setPhotoNotice("Photo removed.");
     } catch (err) {
       const envelope = await readErrorEnvelope(err);
-      setPhotoError(envelope?.message ?? "We couldn’t remove that photo yet.");
+      const stale = await readStaleProfilePhotos(err);
+      if (stale) {
+        applyPhotoState(stale.photos, stale.photoIds, stale.limit);
+        setPhotoError(PHOTO_SELECTION_STALE_MESSAGE);
+      } else {
+        setPhotoError(envelope?.message ?? "We couldn’t remove that photo yet.");
+      }
     } finally {
       setPhotoSaving(false);
     }
@@ -758,13 +768,14 @@ export function DashboardProfilePage() {
 
       <ProfilePhotoManagerCard
         photos={profile.photos}
+        photoIds={profile.photoIds ?? []}
         photoLimit={profile.photoLimit}
         helperText={photoHelperText}
         photoSaving={photoSaving}
         photoNotice={photoNotice}
         photoError={photoError}
         onChoosePhoto={(file) => void handlePhotoFileSelected(file)}
-        onRemovePhoto={(index) => void handleRemovePhoto(index)}
+        onRemovePhoto={(index, photoId) => void handleRemovePhoto(index, photoId)}
       />
 
       {chemistry?.enabled ? (

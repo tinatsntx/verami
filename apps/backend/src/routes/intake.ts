@@ -281,15 +281,6 @@ export async function submitIntakeSubmission(
     dealbreakers: submission.dealbreakers,
   };
   const submittedAt = new Date();
-  const existingProfilePhotos = Array.isArray(user.profile?.photos)
-    ? user.profile.photos.filter(
-        (photo): photo is string => typeof photo === "string" && photo.trim().length > 0,
-      )
-    : [];
-  const profilePhotos = Array.from(
-    new Set([...existingProfilePhotos, ...(submission.media.photos ?? [])]),
-  );
-
   const updatedUser = await prisma.$transaction(async (tx) => {
     await lockMemberSettings(tx, user.id);
     const fresh = await tx.user.findUnique({ where: { id: user.id }, include: { valuesMap: true, preferences: true, intakeDraft: true } });
@@ -307,6 +298,16 @@ export async function submitIntakeSubmission(
         throw new AppError(409, "PREFERENCES_CHANGED", "Your saved preferences have changed. Reload your details before submitting again.");
       }
     }
+    // lockMemberSettings above holds the users row lock that serializes photo updates.
+    const currentProfile = await tx.profile.findUnique({
+      where: { userId: user.id }, select: { photos: true },
+    });
+    const existingProfilePhotos = Array.isArray(currentProfile?.photos)
+      ? currentProfile.photos.filter(
+          (photo): photo is string => typeof photo === "string" && photo.trim().length > 0,
+        )
+      : [];
+    const profilePhotos = Array.from(new Set([...existingProfilePhotos, ...(submission.media.photos ?? [])]));
     const updated = await tx.user.update({
       where: { id: user.id },
       data: {

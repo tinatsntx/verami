@@ -4,6 +4,7 @@ import { actOnDateJourney } from '../services/dateJourney';
 import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
 import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
 import { excludedMemberIds } from "../services/memberBlocks";
+import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -34,6 +35,8 @@ import {
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
+  deleteProfilePhoto,
+  createProfilePhotoStorageKey,
 } from '../services/profilePhotoStorage';
 import {
   chemistryScanSessionTtlMinutes,
@@ -504,6 +507,101 @@ function asProfilePhotos(value: unknown): string[] {
   return photos;
 }
 
+// Serialize gallery read/replace operations with intake submission and account deletion.
+async function updateProfilePhotos(
+  userId: string,
+  mutate: (photos: string[], tx: Prisma.TransactionClient) => Promise<string[]>,
+  afterPersist?: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  beforeCleanup?: (photos: string[]) => Promise<void>,
+): Promise<string[]> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+    const profile = await tx.profile.findUnique({ where: { userId }, select: { photos: true } });
+    if (!profile) throw new AppError(404, 'profile_not_found');
+    const current = asProfilePhotos(profile.photos);
+    // Validate the rendered selection before any journal or selected-photo deletion.
+    if (beforeCleanup) await beforeCleanup(current);
+    // A prior PUT may have succeeded even if its transaction/response failed.
+    // The durable journal remains until either a committed reference or deletion is proven.
+    const pending = await tx.profilePhotoUpload.findMany({
+      where: { userId, OR: [{ cleanupRequired: true }, { createdAt: { lt: new Date(Date.now() - 15 * 60_000) } }] },
+    });
+    for (const upload of pending) {
+      if (!current.includes(upload.storageKey)) {
+        try {
+          await deleteProfilePhoto(userId, upload.storageKey);
+        } catch {
+          await tx.profilePhotoUpload.updateMany({
+            where: { storageKey: upload.storageKey, userId }, data: { cleanupRequired: true },
+          });
+          console.error('[profile-photo] journal cleanup requires retry');
+          continue;
+        }
+      }
+      await tx.profilePhotoUpload.delete({ where: { storageKey: upload.storageKey } });
+    }
+    const next = await mutate(current, tx);
+    if (JSON.stringify(next) !== JSON.stringify(profile.photos)) {
+      await tx.profile.update({ where: { userId }, data: { photos: next as any } });
+    }
+    if (afterPersist) await afterPersist(tx);
+    return next;
+  }, { timeout: 60_000 });
+}
+
+type ProfilePhotoEntry = { id: string; url: string; references: string[] };
+
+// Keep response ordering and deletion indices tied to the same logical photos.
+async function resolveProfilePhotoEntries(
+  photos: string[],
+  origin: string | null,
+  ignoreResolutionErrors = false,
+): Promise<ProfilePhotoEntry[]> {
+  const resolved = await Promise.all(photos.map(async (photo) => {
+    try {
+      const displayUrl = await resolveProfilePhotoDisplayUrl(photo);
+      return { photo, url: displayUrl?.trim() ? ensureRenderablePhotoUrl(displayUrl, origin) : null };
+    } catch (error) {
+      if (!ignoreResolutionErrors) throw error;
+      return { photo, url: null };
+    }
+  }));
+  const address = (url: string) => {
+    const parsed = new URL(url, origin ?? 'https://profile-photo.invalid');
+    return `${parsed.origin}${parsed.pathname}`;
+  };
+  const ownedAddresses = new Set(resolved
+    .filter(({ photo, url }) => url && normalizeProfilePhotoStorageKey(photo))
+    .map(({ url }) => address(url!)));
+  const entries = new Map<string, ProfilePhotoEntry>();
+  for (const { photo, url } of resolved) {
+    if (!url) continue;
+    const key = ownedAddresses.has(address(url)) ? `owned:${address(url)}` : url;
+    const entry = entries.get(key);
+    if (entry) {
+      entry.references.push(photo);
+      // Prefer a freshly resolved owned URL over a stored, expired signature.
+      if (normalizeProfilePhotoStorageKey(photo)) entry.url = url;
+    } else {
+      entries.set(key, { id: '', url, references: [photo] });
+    }
+  }
+  return [...entries.values()].map((entry) => {
+    const ownedKey = entry.references.map(normalizeProfilePhotoStorageKey).find(Boolean);
+    const canonical = ownedKey ?? entry.references[0];
+    return { ...entry, id: createHash('sha256').update(canonical).digest('hex') };
+  });
+}
+
+function assertProfilePhotoCapacity(photoCount: number, photoLimit: number, tierLabel: string) {
+  if (photoCount >= photoLimit) {
+    throw new AppError(403, 'photo_limit_reached',
+      `This plan allows up to ${photoLimit} profile photos.`, {
+        reason: 'photo_limit_reached', tier: tierLabel, limit: photoLimit, currentCount: photoCount,
+      });
+  }
+}
+
 function resolveRequestOrigin(req: Request): string | null {
   const forwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
   const host = forwardedHost || req.get('host')?.trim();
@@ -589,33 +687,7 @@ async function resolvePhotoUrlsForResponse(
   values: string[],
   requestOrigin: string | null,
 ): Promise<string[]> {
-  if (!values.length) {
-    return [];
-  }
-  const resolved = await Promise.all(
-    values.map(async (value) => {
-      try {
-        const displayUrl = await resolveProfilePhotoDisplayUrl(value);
-        if (!displayUrl || !displayUrl.trim().length) {
-          return null;
-        }
-        return ensureRenderablePhotoUrl(displayUrl, requestOrigin);
-      } catch {
-        return null;
-      }
-    }),
-  );
-
-  const seen = new Set<string>();
-  const deduped: string[] = [];
-  for (const entry of resolved) {
-    if (!entry || !entry.trim().length || seen.has(entry)) {
-      continue;
-    }
-    seen.add(entry);
-    deduped.push(entry);
-  }
-  return deduped;
+  return (await resolveProfilePhotoEntries(values, requestOrigin, true)).map((entry) => entry.url);
 }
 
 async function resolveChemistryPhotoOptionsForResponse(
@@ -648,15 +720,11 @@ async function filterStoredPhotoKeysByResolvable(values: string[]): Promise<stri
   }
   const resolved = await Promise.all(
     values.map(async (value) => {
-      try {
-        const displayUrl = await resolveProfilePhotoDisplayUrl(value);
-        if (!displayUrl || !displayUrl.trim().length) {
-          return null;
-        }
-        return value;
-      } catch {
+      const displayUrl = await resolveProfilePhotoDisplayUrl(value);
+      if (!displayUrl || !displayUrl.trim().length) {
         return null;
       }
+      return value;
     }),
   );
 
@@ -2183,7 +2251,8 @@ async function buildProfileResponse(params: {
 }) {
   const mapValue = params.valuesMap;
   const storedPhotos = asProfilePhotos(params.profile.photos);
-  const photos = await resolvePhotoUrlsForResponse(storedPhotos, params.requestOrigin);
+  const entries = await resolveProfilePhotoEntries(storedPhotos, params.requestOrigin, true);
+  const photos = entries.map((entry) => entry.url);
   const photoLimit = getProfilePhotoLimit(params.tierLabel);
   return {
     displayName: params.profile.displayName,
@@ -2195,6 +2264,7 @@ async function buildProfileResponse(params: {
     lookingFor: asString(mapValue.looking_for),
     bio: params.profile.bio ?? null,
     photos,
+    photoIds: entries.map((entry) => entry.id),
     photoLimit,
     snapshotSummary: buildSnapshotSummary(mapValue),
   };
@@ -2276,7 +2346,8 @@ dashboardRouter.get(
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
     const profilePhotoValues = asProfilePhotos(user.profile?.photos);
-    const profilePhotos = await resolvePhotoUrlsForResponse(profilePhotoValues, requestOrigin);
+    const profileEntries = await resolveProfilePhotoEntries(profilePhotoValues, requestOrigin, true);
+    const profilePhotos = profileEntries.map((entry) => entry.url);
 
     const hasBio = Boolean(user.profile?.bio && user.profile.bio.trim().length > 0);
     const profileReadinessPercent = computeProfileReadiness({
@@ -2738,6 +2809,7 @@ dashboardRouter.get(
       profile: {
         snapshotSummary,
         photos: profilePhotos,
+        photoIds: profileEntries.map((entry) => entry.id),
         photoCount: profilePhotos.length,
         photoLimit,
       },
@@ -2852,10 +2924,10 @@ dashboardRouter.get(
     }
 
     const requestOrigin = resolveRequestOrigin(req);
-    const profilePhotos = await resolvePhotoUrlsForResponse(
-      asProfilePhotos(partner.profile.photos).slice(0, 6),
-      requestOrigin,
+    const profileEntries = await resolveProfilePhotoEntries(
+      asProfilePhotos(partner.profile.photos).slice(0, 6), requestOrigin, true,
     );
+    const profilePhotos = profileEntries.map((entry) => entry.url);
     const mapValue = asRecord(partner.valuesMap?.map);
     let latestDateStake = null;
     try {
@@ -3007,6 +3079,7 @@ dashboardRouter.get(
         state: asString(mapValue.state),
         bio: partner.profile.bio ?? null,
         photos: profilePhotos,
+        photoIds: profileEntries.map((entry) => entry.id),
         dateStake: latestDateStake,
         plan: latestPlan,
         warmIntro: latestWarmIntro,
@@ -5892,21 +5965,21 @@ dashboardRouter.get(
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
     const storedPhotos = asProfilePhotos(user.profile?.photos);
-    const filteredStoredPhotos = await filterStoredPhotoKeysByResolvable(storedPhotos);
+    let filteredStoredPhotos = await filterStoredPhotoKeysByResolvable(storedPhotos);
     if (filteredStoredPhotos.length !== storedPhotos.length) {
-      await prisma.profile.update({
-        where: { userId },
-        data: { photos: filteredStoredPhotos as any },
-      });
+      const missing = new Set(storedPhotos.filter((photo) => !filteredStoredPhotos.includes(photo)));
+      filteredStoredPhotos = await updateProfilePhotos(userId, async (current) =>
+        current.filter((photo) => !missing.has(photo)));
     }
-    const photoValues = filteredStoredPhotos.slice(0, photoLimit);
-    const photos = await resolvePhotoUrlsForResponse(photoValues, requestOrigin);
+    const entries = await resolveProfilePhotoEntries(filteredStoredPhotos, requestOrigin);
+    const photos = entries.slice(0, photoLimit).map((entry) => entry.url);
 
     res.json({
       ok: true,
       photos,
+      photoIds: entries.slice(0, photoLimit).map((entry) => entry.id),
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - photoValues.length),
+      remaining: Math.max(0, photoLimit - entries.length),
       tier: tierLabel,
     });
   }),
@@ -5963,53 +6036,23 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
-    const storedPhotos = asProfilePhotos(profile.photos);
-    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
-    if (photos.length !== storedPhotos.length) {
-      await prisma.profile.update({
-        where: { userId },
-        data: { photos: photos as any },
-      });
-    }
-
-    if (photos.includes(normalizedUrl)) {
-      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos, requestOrigin);
-      return res.json({
-        ok: true,
-        photos: resolvedPhotos,
-        limit: photoLimit,
-        remaining: Math.max(0, photoLimit - photos.length),
-        tier: tierLabel,
-      });
-    }
-
-    if (photos.length >= photoLimit) {
-      throw new AppError(
-        403,
-        'photo_limit_reached',
-        `This plan allows up to ${photoLimit} profile photos.`,
-        {
-          reason: 'photo_limit_reached',
-          tier: tierLabel,
-          limit: photoLimit,
-          currentCount: photos.length,
-        },
-      );
-    }
-
-    const nextPhotos = [...photos, normalizedUrl];
-    await prisma.profile.update({
-      where: { userId },
-      data: { photos: nextPhotos as any },
+    if (!user.profile) await ensureIntakePhotoProfile(userId);
+    const nextPhotos = await updateProfilePhotos(userId, async (current) => {
+      const photos = await filterStoredPhotoKeysByResolvable(current);
+      if (photos.includes(normalizedUrl) ||
+          (await resolvePhotoUrlsForResponse(photos, requestOrigin)).includes(normalizedUrl)) return photos;
+      assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length, photoLimit, tierLabel);
+      return [...photos, normalizedUrl];
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
+    const resolvedEntries = await resolveProfilePhotoEntries(nextPhotos, requestOrigin, true);
+    const resolvedPhotos = resolvedEntries.map((entry) => entry.url);
 
     res.json({
       ok: true,
       photos: resolvedPhotos,
+      photoIds: resolvedEntries.map((entry) => entry.id),
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),
@@ -6068,57 +6111,58 @@ dashboardRouter.post(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const profile = user.profile ?? await ensureIntakePhotoProfile(userId);
-    const storedPhotos = asProfilePhotos(profile.photos);
-    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
-    if (photos.length !== storedPhotos.length) {
-      await prisma.profile.update({
-        where: { userId },
-        data: { photos: photos as any },
-      });
-    }
+    if (!user.profile) await ensureIntakePhotoProfile(userId);
+    const photos = await filterStoredPhotoKeysByResolvable(asProfilePhotos(user.profile?.photos));
+    assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length, photoLimit, tierLabel);
 
-    if (photos.length >= photoLimit) {
-      throw new AppError(
-        403,
-        'photo_limit_reached',
-        `This plan allows up to ${photoLimit} profile photos.`,
-        {
-          reason: 'photo_limit_reached',
-          tier: tierLabel,
-          limit: photoLimit,
-          currentCount: photos.length,
-        },
-      );
-    }
-
-    let storedKey: string;
-    try {
-      storedKey = await uploadProfilePhoto(userId, file);
-    } catch (error) {
-      throw new AppError(
-        503,
-        'photo_upload_failed',
-        'Could not upload photo right now. Try again.',
-        {
-          reason: 'photo_upload_failed',
-          retryable: true,
-        },
-      );
-    }
-
-    const nextPhotos = [...photos, storedKey];
-    await prisma.profile.update({
-      where: { userId },
-      data: { photos: nextPhotos as any },
+    const storedKey = createProfilePhotoStorageKey(userId, file);
+    // Reserve quota and commit recovery state before a provider can create bytes.
+    await updateProfilePhotos(userId, async (current, tx) => {
+      const photos = await filterStoredPhotoKeysByResolvable(current);
+      const unresolved = await tx.profilePhotoUpload.findMany({ where: { userId, cleanupRequired: true } });
+      if (unresolved.length) throw new Error('Profile photo cleanup required before uploading.');
+      const pendingCount = await tx.profilePhotoUpload.count({ where: { userId } });
+      assertProfilePhotoCapacity((await resolveProfilePhotoEntries(photos, requestOrigin)).length + pendingCount, photoLimit, tierLabel);
+      await tx.profilePhotoUpload.create({ data: { userId, storageKey: storedKey } });
+      return photos;
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
+    let nextPhotos: string[];
+    try {
+      nextPhotos = await updateProfilePhotos(userId, async (current, tx) => {
+        const reservation = await tx.profilePhotoUpload.findUnique({ where: { storageKey: storedKey } });
+        if (!reservation || reservation.userId !== userId) {
+          throw new AppError(409, 'photo_upload_expired', 'Please retry this photo upload.');
+        }
+        const unresolved = await tx.profilePhotoUpload.findMany({ where: { userId, cleanupRequired: true } });
+        if (unresolved.length) throw new Error('Profile photo cleanup required before uploading.');
+        const latest = await filterStoredPhotoKeysByResolvable(current);
+        assertProfilePhotoCapacity((await resolveProfilePhotoEntries(latest, requestOrigin)).length, photoLimit, tierLabel);
+        try { await uploadProfilePhoto(userId, file, storedKey); }
+        catch {
+          throw new AppError(503, 'photo_upload_failed', 'Could not upload photo right now. Try again.', {
+            reason: 'photo_upload_failed', retryable: true,
+          });
+        }
+        return [...latest, storedKey];
+      }, (tx) => tx.profilePhotoUpload.delete({ where: { storageKey: storedKey } }));
+    } catch (error) {
+      // Re-read under the same lock before compensation: a commit response can be lost.
+      // If DB or provider cleanup fails, the committed reservation survives for retry/purge.
+      try {
+        await prisma.profilePhotoUpload.updateMany({ where: { storageKey: storedKey, userId }, data: { cleanupRequired: true } });
+        await updateProfilePhotos(userId, async (current) => current);
+      } catch { console.error('[profile-photo] upload cleanup requires retry'); }
+      throw error;
+    }
+    const resolvedEntries = await resolveProfilePhotoEntries(nextPhotos, requestOrigin, true);
+    const resolvedPhotos = resolvedEntries.map((entry) => entry.url);
 
     res.json({
       ok: true,
       photos: resolvedPhotos,
+      photoIds: resolvedEntries.map((entry) => entry.id),
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),
@@ -6139,6 +6183,12 @@ dashboardRouter.delete(
       });
     }
     const index = parsed.data.index;
+    const photoId = z.string().trim().min(1).max(128).safeParse(req.body?.photoId);
+    if (!photoId.success) {
+      throw new AppError(400, 'validation_error', 'Photo identity is required.', {
+        reason: 'photo_id_required',
+      });
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -6168,31 +6218,37 @@ dashboardRouter.delete(
     const tierLabel = formatTierLabel(tier);
     const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const storedPhotos = asProfilePhotos(user.profile.photos);
-    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
-    if (photos.length !== storedPhotos.length) {
-      await prisma.profile.update({
-        where: { userId },
-        data: { photos: photos as any },
-      });
-    }
-
-    if (index >= photos.length) {
-      throw new AppError(404, 'photo_not_found', 'Photo not found.', { reason: 'photo_not_found' });
-    }
-
-    const nextPhotos = photos.filter((_value, currentIndex) => currentIndex !== index);
-    await prisma.profile.update({
-      where: { userId },
-      data: { photos: nextPhotos as any },
+    let selected: ProfilePhotoEntry;
+    let availablePhotos: string[];
+    const nextPhotos = await updateProfilePhotos(userId, async () => {
+      for (const photo of selected.references) {
+        const key = normalizeProfilePhotoStorageKey(photo);
+        if (key) await deleteProfilePhoto(userId, key);
+      }
+      return availablePhotos.filter((photo) => !selected.references.includes(photo));
+    }, undefined, async (current) => {
+      availablePhotos = await filterStoredPhotoKeysByResolvable(current);
+      const entries = await resolveProfilePhotoEntries(availablePhotos, requestOrigin);
+      const entry = entries[index];
+      if (entry?.id !== photoId.data) {
+        throw new AppError(409, 'photo_selection_stale', 'Your photos changed. Check and try again.', {
+          reason: 'photo_selection_stale',
+          photos: entries.map((photo) => photo.url),
+          photoIds: entries.map((photo) => photo.id),
+          limit: photoLimit, remaining: Math.max(0, photoLimit - entries.length), tier: tierLabel,
+        });
+      }
+      selected = entry;
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
+    const resolvedEntries = await resolveProfilePhotoEntries(nextPhotos, requestOrigin, true);
+    const resolvedPhotos = resolvedEntries.map((entry) => entry.url);
 
     res.json({
       ok: true,
       photos: resolvedPhotos,
+      photoIds: resolvedEntries.map((entry) => entry.id),
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      remaining: Math.max(0, photoLimit - resolvedPhotos.length),
       tier: tierLabel,
     });
   }),

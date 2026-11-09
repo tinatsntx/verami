@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "../../../api/http";
 import { MediaStep } from "../MediaStep";
 import { createEmptyDraft } from "../../../schemas/intake";
 
@@ -16,7 +17,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../hooks/useSession", () => ({ useSession: () => ({ session: { user: { id: "test-user" } } }) }));
 vi.mock("../../../hooks/useIntakeWizard", () => ({ useIntakeWizard: () => ({ draft: createEmptyDraft(), updateDraft: mocks.update, validateSection: () => true, setCurrentStep: vi.fn(), saveDraft: vi.fn(), saving: false, validationErrors: {}, fieldErrors: {} }) }));
 vi.mock("../../../api/identity", async () => ({ ...await vi.importActual<typeof import("../../../api/identity")>("../../../api/identity"), createSelfieSession: mocks.create, fetchIdentityStatus: mocks.status }));
-vi.mock("../../../api/dashboard", () => ({
+vi.mock("../../../api/dashboard", async () => ({
+  ...await vi.importActual<typeof import("../../../api/dashboard")>("../../../api/dashboard"),
   fetchDashboardProfilePhotos: mocks.fetchPhotos,
   removeDashboardProfilePhoto: mocks.removePhoto,
   uploadDashboardProfilePhoto: mocks.uploadPhoto,
@@ -25,7 +27,7 @@ vi.mock("../../../api/dashboard", () => ({
 describe("mobile selfie setup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.fetchPhotos.mockResolvedValue({ ok: true, photos: [], limit: 3, remaining: 3, tier: "FREE_CORE" });
+    mocks.fetchPhotos.mockResolvedValue({ ok: true, photos: [], photoIds: [], limit: 3, remaining: 3, tier: "FREE_CORE" });
     mocks.status.mockResolvedValue({ phoneVerified: true, selfieStatus: "none", selfieReview: { enabled: true, requiredForIntake: true }, faceCheck: { enabled: false }, ageGate: { enabled: false }, idAgeCheck: { enabled: false } });
   });
 
@@ -84,4 +86,30 @@ describe("mobile selfie setup", () => {
     expect(screen.queryByText("Photo added from your device.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Choose a photo from your device")).toBeEnabled();
   });
+
+  it("sends the rendered ID and refreshes a stale selection without retrying", async () => {
+    mocks.fetchPhotos.mockResolvedValue({ ok: true, photos: ["https://example.com/a.jpg", "https://example.com/b.jpg"], photoIds: ["id-a", "id-b"], limit: 3 });
+    mocks.removePhoto.mockRejectedValue(new HttpError(new Response(JSON.stringify({ error: {
+      code: "PHOTO_SELECTION_STALE", details: { photos: ["profile-photos/current.jpg"], photoIds: ["id-current"], limit: 3 },
+    } }), { status: 409 })));
+    render(<MemoryRouter><MediaStep /></MemoryRouter>);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[1]);
+    expect(mocks.removePhoto).toHaveBeenCalledWith(1, "id-b");
+    expect(await screen.findByText("Your photos changed. Check and try again.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Profile 1" })).toHaveAttribute("src", expect.stringContaining("/uploads/profile-photos/current.jpg"));
+    expect(screen.queryByRole("img", { name: "Profile 2" })).not.toBeInTheDocument();
+    expect(mocks.removePhoto).toHaveBeenCalledTimes(1);
+    mocks.removePhoto.mockResolvedValue({ ok: true, photos: [], photoIds: [], limit: 3 });
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(mocks.removePhoto).toHaveBeenLastCalledWith(0, "id-current");
+    expect(await screen.findByText("Photo removed.")).toBeInTheDocument();
+  });
+
+  it("disables removal of legacy photos without IDs", async () => {
+    mocks.fetchPhotos.mockResolvedValue({ ok: true, photos: ["https://example.com/legacy.jpg"], limit: 3 });
+    render(<MemoryRouter><MediaStep /></MemoryRouter>);
+    expect(await screen.findByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(mocks.removePhoto).not.toHaveBeenCalled();
+  });
+
 });

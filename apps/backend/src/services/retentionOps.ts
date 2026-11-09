@@ -3,6 +3,7 @@ import { Prisma } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import { deleteSelfie } from "./selfieStorage";
 import { deleteTrustMedia } from "./trustMediaStorage";
+import { deleteProfilePhoto, normalizeProfilePhotoStorageKey } from "./profilePhotoStorage";
 
 type RetentionSummary = {
   chemistryPhotosDeleted: number;
@@ -26,6 +27,7 @@ type SensitiveArtifactPlan = {
   selfieKeys: string[];
   faceCheckKeys: string[];
   chemistryKeys: string[];
+  profilePhotoKeys: string[];
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -173,24 +175,25 @@ async function collectDueCounts(now = new Date()): Promise<DueCounts> {
   };
 }
 
-export async function buildSensitiveArtifactPlan(userId: string): Promise<SensitiveArtifactPlan> {
-  const [user, selfieSessions, faceAttempts, chemistryPhotos] = await Promise.all([
-    prisma.user.findUnique({
+export async function buildSensitiveArtifactPlan(userId: string, db: Prisma.TransactionClient = prisma): Promise<SensitiveArtifactPlan> {
+  const [user, selfieSessions, faceAttempts, chemistryPhotos, pendingUploads] = await Promise.all([
+    db.user.findUnique({
       where: { id: userId },
-      select: { selfieUrl: true },
+      select: { selfieUrl: true, profile: { select: { photos: true } } },
     }),
-    prisma.selfieVerificationSession.findMany({
+    db.selfieVerificationSession.findMany({
       where: { userId, selfieUrl: { not: null } },
       select: { selfieUrl: true },
     }),
-    prisma.faceCheckAttempt.findMany({
+    db.faceCheckAttempt.findMany({
       where: { userId },
       select: { selfieKeys: true },
     }),
-    prisma.chemistryPhoto.findMany({
+    db.chemistryPhoto.findMany({
       where: { userId },
       select: { storageKey: true },
     }),
+    db.profilePhotoUpload.findMany({ where: { userId }, select: { storageKey: true } }),
   ]);
 
   const selfieKeySet = new Set<string>();
@@ -212,24 +215,31 @@ export async function buildSensitiveArtifactPlan(userId: string): Promise<Sensit
     selfieKeys: Array.from(selfieKeySet),
     faceCheckKeys: Array.from(faceKeySet),
     chemistryKeys: chemistryPhotos.map((photo) => photo.storageKey),
+    profilePhotoKeys: Array.isArray(user?.profile?.photos)
+      ? Array.from(new Set([...pendingUploads.map((upload) => upload.storageKey), ...user.profile.photos.filter((key): key is string => typeof key === 'string')
+          .map(normalizeProfilePhotoStorageKey).filter((key): key is string => key !== null)]))
+      : pendingUploads.map((upload) => upload.storageKey),
   };
 }
 
-export async function purgeUserSensitiveArtifacts(userId: string): Promise<{
+export async function purgeUserSensitiveArtifacts(userId: string, db: Prisma.TransactionClient = prisma): Promise<{
   selfieKeysDeleted: number;
   faceCheckKeysDeleted: number;
   chemistryKeysDeleted: number;
+  profilePhotoKeysDeleted: number;
 }> {
-  const plan = await buildSensitiveArtifactPlan(userId);
+  const plan = await buildSensitiveArtifactPlan(userId, db);
 
   await Promise.all(plan.selfieKeys.map((key) => deleteSelfie(key).catch(() => undefined)));
   await Promise.all(plan.faceCheckKeys.map((key) => deleteTrustMedia("facecheck", key).catch(() => undefined)));
   await Promise.all(plan.chemistryKeys.map((key) => deleteTrustMedia("chemistry", key).catch(() => undefined)));
+  await Promise.all(plan.profilePhotoKeys.map((key) => deleteProfilePhoto(userId, key)));
 
   return {
     selfieKeysDeleted: plan.selfieKeys.length,
     faceCheckKeysDeleted: plan.faceCheckKeys.length,
     chemistryKeysDeleted: plan.chemistryKeys.length,
+    profilePhotoKeysDeleted: plan.profilePhotoKeys.length,
   };
 }
 

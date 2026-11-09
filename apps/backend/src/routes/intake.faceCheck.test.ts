@@ -100,6 +100,7 @@ describe("POST /v1/intake/submit verification trust gates", () => {
       return callback({
         $queryRaw: vi.fn().mockResolvedValue([{ id: USER_ID }]),
         user: { update: txUserUpdateMock, findUnique: userFindUniqueMock },
+        profile: { findUnique: vi.fn().mockResolvedValue({ photos: [] }) },
         intakeDraft: { upsert: txDraftUpsertMock },
       });
     });

@@ -2,17 +2,19 @@ import { useRef } from "react";
 
 type ProfilePhotoManagerCardProps = {
   photos: string[];
+  photoIds: string[];
   photoLimit: number;
   helperText: string;
   photoSaving: boolean;
   photoNotice: string | null;
   photoError: string | null;
   onChoosePhoto: (file: File) => void;
-  onRemovePhoto: (index: number) => void;
+  onRemovePhoto: (index: number, photoId: string) => void;
 };
 
 export function ProfilePhotoManagerCard({
   photos,
+  photoIds,
   photoLimit,
   helperText,
   photoSaving,
@@ -69,8 +71,8 @@ export function ProfilePhotoManagerCard({
               </div>
               <button
                 type="button"
-                onClick={() => onRemovePhoto(index)}
-                disabled={photoSaving}
+                onClick={() => onRemovePhoto(index, photoIds[index])}
+                disabled={photoSaving || !photoIds[index]}
                 className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Remove
