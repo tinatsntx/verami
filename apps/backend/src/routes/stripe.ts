@@ -2,6 +2,7 @@ import { Router } from "express";
 import { TRIAL_DAYS } from "@duet/shared";
 
 import { prisma } from "../db/prisma";
+import { asyncHandler } from "../middleware/errors";
 import { paymentsProvider } from "../config/payments.js";
 import { getOptionalEnv } from "../shared/env";
 import { getStripeClient, hasStripeConfig } from "../shared/stripe";
@@ -88,7 +89,7 @@ async function ensureStripeCustomerId(
   return customer.id;
 }
 
-router.post("/setup-intent", async (req, res) => {
+router.post("/setup-intent", asyncHandler(async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
@@ -115,9 +116,9 @@ router.post("/setup-intent", async (req, res) => {
     console.error("[stripe] setup intent error:", error?.message || error);
     res.status(500).json({ ok: false, error: "setup_intent_failed" });
   }
-});
+}));
 
-router.post("/checkout-session", async (req, res) => {
+router.post("/checkout-session", asyncHandler(async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
@@ -160,9 +161,9 @@ router.post("/checkout-session", async (req, res) => {
     console.error("stripe checkout session error", err?.message || err);
     return res.status(500).json({ ok: false, error: "stripe_checkout_failed" });
   }
-});
+}));
 
-router.post("/portal-session", async (req, res) => {
+router.post("/portal-session", asyncHandler(async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
@@ -192,6 +193,6 @@ router.post("/portal-session", async (req, res) => {
     console.error("stripe portal session error", err?.message || err);
     return res.status(500).json({ ok: false, error: "stripe_portal_failed" });
   }
-});
+}));
 
 export { router };

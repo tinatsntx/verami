@@ -42,7 +42,7 @@ const cancelSchema = z.object({
   grace: z.boolean().optional()
 });
 
-router.post("/initiate", requireBasicIdentity(), async (req, res) => {
+router.post("/initiate", requireBasicIdentity(), asyncHandler(async (req, res) => {
   try {
     const payload = initiateSchema.parse(req.body);
     const requesterId = req.user?.id;
@@ -114,9 +114,9 @@ router.post("/initiate", requireBasicIdentity(), async (req, res) => {
     console.error("[date-stakes] initiate error:", error?.message || error);
     res.status(500).json({ ok: false, error: "initiate_failed" });
   }
-});
+}));
 
-router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/opt-in", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const { optIn } = optInSchema.parse(req.body);
   const userId = req.user?.id;
@@ -130,9 +130,9 @@ router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
   if (userId === stake.counterpartId) update.counterpartOptIn = optIn;
   const updated = await prisma.dateStake.update({ where: { id }, data: update });
   res.json({ ok: true, stake: updated });
-});
+}));
 
-router.post("/:id/authorize-paypal", requireBasicIdentity(), authorizeDateStakeHandler);
+router.post("/:id/authorize-paypal", requireBasicIdentity(), asyncHandler(authorizeDateStakeHandler));
 
 router.post("/:id/cancel", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };

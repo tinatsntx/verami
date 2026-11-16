@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { createApp } from "./app";
 import { assertRuntimeSafety } from "./bootstrap/runtimeSafety";
+import { logUnhandledRejection } from "./bootstrap/unhandledRejection";
 import { mountEmailRoutes } from "./server/authEmail";
 import { getRegionLaunchConfig } from "./services/launchConfig";
 import { startDomainEventPublisher } from "./services/domainEventPublisher";
@@ -15,6 +16,8 @@ import {
 } from "./services/matchOperatingMetrics";
 import { createServer } from "http";
 import { reportOpenAIStartup } from './ai/startupProbe';
+
+process.on("unhandledRejection", logUnhandledRejection);
 
 assertRuntimeSafety();
 const app = createApp();

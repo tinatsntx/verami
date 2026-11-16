@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
+import { asyncHandler } from "../middleware/errors";
 
 export const router = Router();
 
@@ -16,7 +17,7 @@ const feedbackSchema = z
 router.post(
   "/signals/:signalId/feedback",
   validate(feedbackSchema),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const signalId = req.params.signalId;
     const userId = req.user!.id;
     const payload = req.body as z.infer<typeof feedbackSchema>;
@@ -86,5 +87,5 @@ router.post(
     }
 
     res.json({ ok: true });
-  }
+  })
 );

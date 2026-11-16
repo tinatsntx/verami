@@ -16,6 +16,7 @@ import {
   type Question
 } from "@duet/conversational-profiler";
 import { prisma } from "../db/prisma";
+import { asyncHandler } from "../middleware/errors";
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 import { decodeConciergeTurnState, encodeConciergeTurnState } from "../services/conciergeTurnState";
 import { sanitizeMemberSlate } from "../services/memberSlate";
@@ -629,7 +630,7 @@ if (SHOULD_SEED_FALLBACK) {
   });
 }
 
-router.post("/", async (req, res) => {
+router.post("/", asyncHandler(async (req, res) => {
   const userId = req.user?.id;
   if (!userId) {
     res.status(401).json({ error: "unauthorized" });
@@ -794,6 +795,6 @@ router.post("/", async (req, res) => {
         },
     requestId
   });
-});
+}));
 
 export { router as conciergeTurnRouter };

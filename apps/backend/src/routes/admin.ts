@@ -1459,7 +1459,7 @@ router.get(
 );
 
 // Selfies ---------------------------------------------------------------------
-router.get("/selfies/pending", async (_req, res) => {
+router.get("/selfies/pending", asyncHandler(async (_req, res) => {
   const users = await prisma.user.findMany({
     where: { selfieStatus: { in: [...SELFIE_PENDING_STATUSES] } },
     select: {
@@ -1534,9 +1534,9 @@ router.get("/selfies/pending", async (_req, res) => {
     return right - left;
   });
   res.json({ items });
-});
+}));
 
-router.get("/selfies/recent", async (req, res) => {
+router.get("/selfies/recent", asyncHandler(async (req, res) => {
   const limit = Math.min(toInt(req.query.limit as string | undefined, 50), 200);
   const users = await prisma.user.findMany({
     where: { selfieStatus: { in: [...SELFIE_REVIEWED_STATUSES] } },
@@ -1552,9 +1552,9 @@ router.get("/selfies/recent", async (req, res) => {
     take: limit,
   });
   res.json({ items: users });
-});
+}));
 
-router.get("/selfies/:userId", async (req, res) => {
+router.get("/selfies/:userId", asyncHandler(async (req, res) => {
   const userId = req.params.userId;
   let user: { selfieUrl: string | null } | null = null;
   let latestSessionSelfieUrl: string | null = null;
@@ -1642,7 +1642,7 @@ router.get("/selfies/:userId", async (req, res) => {
     console.warn("[admin] selfie preview missing", { userId, selfieKeys: keyCandidates, error: message });
   }
   return res.status(404).json({ error: "not_found" });
-});
+}));
 
 router.post("/selfies/:userId/approve", validateResource({ params: z.object({ userId: z.string().uuid() }), body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const userId = req.params.userId;
@@ -1765,7 +1765,7 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
 }));
 
 // Users -----------------------------------------------------------------------
-router.get("/users", async (req, res) => {
+router.get("/users", asyncHandler(async (req, res) => {
   const limit = toInt(req.query.limit as string | undefined, 50);
   const query = (req.query.query as string | undefined)?.trim();
 
@@ -1825,7 +1825,7 @@ router.get("/users", async (req, res) => {
   });
 
   res.json({ items });
-});
+}));
 
 router.post(
   "/users/:id/plan",
@@ -2936,7 +2936,7 @@ router.get(
 );
 
 // Stakes ----------------------------------------------------------------------
-router.get("/stakes/active", async (_req, res) => {
+router.get("/stakes/active", asyncHandler(async (_req, res) => {
   const stakes = await listActiveStakes();
   const withUsers = await Promise.all(
     stakes.map(async (stake) => {
@@ -2950,7 +2950,7 @@ router.get("/stakes/active", async (_req, res) => {
     }),
   );
   res.json({ items: withUsers });
-});
+}));
 
 router.post("/stakes/:id/void", validateResource({ params: idParamSchema }), asyncHandler(async (req, res) => {
   const stakeId = req.params.id;
@@ -2984,7 +2984,7 @@ router.post("/stakes/:id/void", validateResource({ params: idParamSchema }), asy
 }));
 
 // Memberships -----------------------------------------------------------------
-router.get("/memberships/past-due", async (_req, res) => {
+router.get("/memberships/past-due", asyncHandler(async (_req, res) => {
   const users = await prisma.user.findMany({
     where: { planStatus: { in: ["past_due", "canceled"] } },
     select: {
@@ -2996,10 +2996,10 @@ router.get("/memberships/past-due", async (_req, res) => {
     orderBy: { createdAt: "desc" },
   });
   res.json({ items: users });
-});
+}));
 
 // Identity status -------------------------------------------------------------
-router.get("/identity", async (req, res) => {
+router.get("/identity", asyncHandler(async (req, res) => {
   const state = String(req.query.state || "").trim().toLowerCase();
   const where: any = {};
   if (state === "unverified") {
@@ -3023,6 +3023,6 @@ router.get("/identity", async (req, res) => {
     take: 200,
   });
   res.json({ items: users });
-});
+}));
 
 export { router as adminRouter };

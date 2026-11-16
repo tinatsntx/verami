@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 
 import { getOptionalEnv } from "../shared/env.js";
 import { prisma } from "../db/prisma";
-import { AppError } from "./errors";
+import { AppError, asyncHandler } from "./errors";
 import { notifyNewAccountSignup } from "../services/signupNotification";
 import { hashDeletedIdentity, tokenWasIssuedAfterDeletion } from "../services/deletedIdentity";
 
@@ -190,7 +190,7 @@ const verifyBearerToken = async (token: string, secrets: string[]): Promise<Auth
 
 export function authMiddleware() {
   const secrets = resolveSecrets();
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
     const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
       ? authHeader.slice("Bearer ".length).trim()
@@ -219,12 +219,12 @@ export function authMiddleware() {
       console.warn("[auth] token verification failed", error?.message || error);
       return next(new AppError(401, "UNAUTHORIZED", "Unauthorized"));
     }
-  };
+  });
 }
 
 export function optionalAuthMiddleware() {
   const secrets = resolveSecrets();
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
     const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
       ? authHeader.slice("Bearer ".length).trim()
@@ -244,5 +244,5 @@ export function optionalAuthMiddleware() {
       console.warn("[auth] optional token verification failed", error?.message || error);
     }
     next();
-  };
+  });
 }
