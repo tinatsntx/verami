@@ -9,6 +9,19 @@ type ProfileRecord = {
 
 type PreferenceInput = string | string[];
 
+// Bump whenever buildCompatibilityVector output changes so cached results from older logic miss.
+// "cv2": foundational dimensions with no comparable stated preferences are UNKNOWN, not STRONG.
+export const RCFA_COMPATIBILITY_ALGORITHM_VERSION = "cv2";
+
+export function buildRcfaCompatibilityCacheVersion(
+  results: Array<{ id: string; userId: string }>,
+): string {
+  const orderedResultIds = [...results]
+    .sort((left, right) => left.userId.localeCompare(right.userId))
+    .map((result) => result.id);
+  return `rcfa_v1:${RCFA_COMPATIBILITY_ALGORITHM_VERSION}:${orderedResultIds.join(":")}`;
+}
+
 function scoreToStatus(diff: number): RcfaCompatibilityResult["vector"][number]["status"] {
   if (Number.isNaN(diff)) return "UNKNOWN";
   if (diff <= 0.4) return "STRONG";
@@ -166,7 +179,15 @@ export function buildCompatibilityVector(
     });
     const diffCount = statuses.filter((value) => value === "diff").length;
     const status: RcfaCompatibilityResult["vector"][number]["status"] =
-      diffCount === 0 ? "STRONG" : diffCount === 1 ? "GOOD" : diffCount === 2 ? "MIXED" : "WATCH";
+      statuses.length === 0
+        ? "UNKNOWN"
+        : diffCount === 0
+          ? "STRONG"
+          : diffCount === 1
+            ? "GOOD"
+            : diffCount === 2
+              ? "MIXED"
+              : "WATCH";
     vector.push({
       id: dimension.id,
       label: dimension.label,

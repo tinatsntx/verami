@@ -39,7 +39,7 @@ import {
   shouldThrottle,
   shouldWarn
 } from "../services/solicitationGuardrails";
-import { buildCompatibilityVector } from "../services/rcfa/compatibility";
+import { buildCompatibilityVector, buildRcfaCompatibilityCacheVersion } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 import { chemistryDropCount } from "../services/chemistry";
@@ -916,12 +916,8 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           });
         });
 
-        const cacheVersionFor = (resultA: typeof rcfaResults[number], resultB: typeof rcfaResults[number]) => {
-          const orderedResultIds = [resultA, resultB]
-            .sort((left, right) => left.userId.localeCompare(right.userId))
-            .map((result) => result.id);
-          return `rcfa_v1:${orderedResultIds.join(":")}`;
-        };
+        const cacheVersionFor = (resultA: typeof rcfaResults[number], resultB: typeof rcfaResults[number]) =>
+          buildRcfaCompatibilityCacheVersion([resultA, resultB]);
         const cacheSelectors = candidateIdsForRcfa.flatMap((candidateId) => {
           const resultA = latestByUser.get(seeker.id);
           const resultB = latestByUser.get(candidateId);
