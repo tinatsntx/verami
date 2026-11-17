@@ -1,10 +1,19 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+// Only the subscription calls made during deletion are replaced; nothing reaches PayPal. The
+// other cases create no PayPal subscription, so these mocks are never called for them.
+vi.mock("../services/paypalClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/paypalClient")>()),
+  getPaypalSubscriptionStatus: vi.fn(),
+  cancelPaypalSubscription: vi.fn(),
+}));
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { processDueAccountDeletionRequests, requestDataExport } from "../services/accountDeletionService";
+import { PaypalApiError, cancelPaypalSubscription, getPaypalSubscriptionStatus } from "../services/paypalClient";
 import { exactEmailInsensitive } from "../lib/emailMatch";
 import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
@@ -383,6 +392,313 @@ describeDb("account deletion routes", () => {
         expect(await prisma.waitlistEntry.count({ where: { email } }), `waitlist ${email}`).toBe(expected);
       }
     } finally {
+      await cleanup();
+    }
+  });
+
+  // Removes every row these synthetic members can own, in dependency order: under
+  // `prisma db push` the date_stakes and RCFA foreign keys are RESTRICT.
+  async function cleanupMembers(ids: string[], reportIds: string[] = []) {
+    const matchIds = (
+      await prisma.match.findMany({ where: { OR: [{ a: { in: ids } }, { b: { in: ids } }] }, select: { id: true } })
+    ).map((match) => match.id);
+    const dateIds = (
+      await prisma.datePlan.findMany({ where: { matchId: { in: matchIds } }, select: { id: true } })
+    ).map((date) => date.id);
+    await prisma.datePlanResponse.deleteMany({ where: { OR: [{ planId: { in: dateIds } }, { userId: { in: ids } }] } });
+    await prisma.feedback.deleteMany({ where: { OR: [{ dateId: { in: dateIds } }, { fromUser: { in: ids } }] } });
+    await prisma.datePlan.deleteMany({ where: { id: { in: dateIds } } });
+    await prisma.matchMessage.deleteMany({ where: { OR: [{ matchId: { in: matchIds } }, { senderId: { in: ids } }] } });
+    await prisma.dateStake.deleteMany({
+      where: { OR: [{ matchId: { in: matchIds } }, { initiatorId: { in: ids } }, { counterpartId: { in: ids } }] },
+    });
+    await prisma.match.deleteMany({ where: { id: { in: matchIds } } });
+    await prisma.rcfaAssessmentResponse.deleteMany({ where: { session: { userId: { in: ids } } } });
+    await prisma.rcfaAssessmentResult.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.rcfaAssessmentSession.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.report.deleteMany({
+      where: { OR: [{ id: { in: reportIds } }, { reporter: { in: ids } }, { reported: { in: ids } }] },
+    });
+    await prisma.accountDeletionRequest.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  }
+
+  async function createDueDeletionRequest(memberId: string, identityHash: string) {
+    return prisma.accountDeletionRequest.create({
+      data: {
+        userId: memberId,
+        status: "pending",
+        force: true,
+        requestedAt: new Date(Date.now() - 60_000),
+        executableAt: new Date(Date.now() - 60_000),
+        metadata: { deletedIdentityHash: identityHash },
+      },
+    });
+  }
+
+  it("removes the member's match for both people, with messages, dates, feedback and RCFA rows, and keeps the partner", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad41";
+    const partnerId = "00000000-0000-0000-0000-00000000ad42";
+    const ids = [memberId, partnerId];
+    await cleanupMembers(ids);
+    try {
+      await prisma.user.create({ data: { id: memberId, email: "synthetic-match-purge-ad41@example.test", verified: true } });
+      await prisma.user.create({ data: { id: partnerId, email: "synthetic-match-partner-ad42@example.test", verified: true } });
+      const match = await prisma.match.create({ data: { a: partnerId, b: memberId, status: "chat_open" } });
+      await prisma.matchMessage.create({ data: { matchId: match.id, senderId: memberId, body: "synthetic ad41" } });
+      await prisma.matchMessage.create({ data: { matchId: match.id, senderId: partnerId, body: "synthetic ad42" } });
+      const date = await prisma.datePlan.create({ data: { matchId: match.id, activity: "synthetic walk" } });
+      await prisma.datePlanResponse.create({ data: { planId: date.id, userId: partnerId, intent: "confirm_interest" } });
+      await prisma.feedback.create({ data: { dateId: date.id, fromUser: partnerId, notes: "synthetic partner feedback" } });
+      await prisma.feedback.create({ data: { fromUser: memberId, notes: "synthetic member feedback" } });
+      const session = await prisma.rcfaAssessmentSession.create({
+        data: { userId: memberId, form: "QUICK", status: "COMPLETED", seed: 41, totalItems: 1, responseCount: 1 },
+      });
+      await prisma.rcfaAssessmentResponse.create({
+        data: { sessionId: session.id, itemId: "synthetic-item", responsePayload: { value: 3 } },
+      });
+      await prisma.rcfaAssessmentResult.create({
+        data: {
+          userId: memberId,
+          sessionId: session.id,
+          form: "QUICK",
+          interpretability: "INTERPRETABLE",
+          useStatus: "ELIGIBLE",
+          dataQualityScore: 90,
+          constructScores: {},
+          validityReport: {},
+        },
+      });
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad41");
+
+      await processDueAccountDeletionRequests(50);
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
+      expect(await prisma.user.findUnique({ where: { id: partnerId } })).not.toBeNull();
+      expect(await prisma.match.count({ where: { id: match.id } })).toBe(0);
+      expect(await prisma.matchMessage.count({ where: { matchId: match.id } })).toBe(0);
+      expect(await prisma.matchMessage.count({ where: { senderId: partnerId } })).toBe(0);
+      expect(await prisma.datePlan.count({ where: { id: date.id } })).toBe(0);
+      expect(await prisma.datePlanResponse.count({ where: { planId: date.id } })).toBe(0);
+      expect(await prisma.feedback.count({ where: { OR: [{ dateId: date.id }, { fromUser: { in: ids } }] } })).toBe(0);
+      expect(await prisma.rcfaAssessmentSession.count({ where: { userId: memberId } })).toBe(0);
+      expect(await prisma.rcfaAssessmentResponse.count({ where: { sessionId: session.id } })).toBe(0);
+      expect(await prisma.rcfaAssessmentResult.count({ where: { userId: memberId } })).toBe(0);
+      const completed = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(completed?.status).toBe("completed");
+      expect((completed?.metadata as any)?.deletedIdentityHash).toBe("synthetic-identity-hash-ad41");
+      expect((completed?.metadata as any)?.accountDeletion?.matchDataPurge).toMatchObject({
+        matches: 1,
+        matchMessages: 2,
+        dates: 1,
+        datePlanResponses: 1,
+        feedback: 2,
+        rcfaSessions: 1,
+      });
+    } finally {
+      await cleanupMembers(ids);
+    }
+  });
+
+  it("completes the deletion of a member whose date stake is settled and removes the stake row", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad51";
+    const partnerId = "00000000-0000-0000-0000-00000000ad52";
+    const ids = [memberId, partnerId];
+    await cleanupMembers(ids);
+    try {
+      await prisma.user.create({ data: { id: memberId, email: "synthetic-settled-stake-ad51@example.test", verified: true } });
+      await prisma.user.create({ data: { id: partnerId, email: "synthetic-settled-partner-ad52@example.test", verified: true } });
+      const match = await prisma.match.create({ data: { a: memberId, b: partnerId, status: "chat_open" } });
+      const stake = await prisma.dateStake.create({
+        data: {
+          matchId: match.id,
+          initiatorId: memberId,
+          counterpartId: partnerId,
+          amountCents: 2000,
+          status: "failed",
+          ruleOutcome: "authorization_voided",
+          paypalOrderId: "SYNTHETICORDERAD51",
+          paypalAuthorizationId: "SYNTHETICAUTHAD51",
+          authorizedAt: new Date(Date.now() - 60 * 60 * 1000),
+          graceWindowHours: 24,
+        },
+      });
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad51");
+
+      await processDueAccountDeletionRequests(50);
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
+      expect(await prisma.user.findUnique({ where: { id: partnerId } })).not.toBeNull();
+      expect(await prisma.dateStake.count({ where: { id: stake.id } })).toBe(0);
+      expect((await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } }))?.status).toBe("completed");
+    } finally {
+      await cleanupMembers(ids);
+    }
+  });
+
+  it("postpones the deletion of a member with an open date stake and deletes nothing", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad61";
+    const partnerId = "00000000-0000-0000-0000-00000000ad62";
+    const ids = [memberId, partnerId];
+    await cleanupMembers(ids);
+    try {
+      await prisma.user.create({ data: { id: memberId, email: "synthetic-open-stake-ad61@example.test", verified: true } });
+      await prisma.user.create({ data: { id: partnerId, email: "synthetic-open-partner-ad62@example.test", verified: true } });
+      const match = await prisma.match.create({ data: { a: memberId, b: partnerId, status: "chat_open" } });
+      await prisma.matchMessage.create({ data: { matchId: match.id, senderId: memberId, body: "synthetic ad61" } });
+      const stake = await prisma.dateStake.create({
+        data: {
+          matchId: match.id,
+          initiatorId: partnerId,
+          counterpartId: memberId,
+          amountCents: 2000,
+          status: "authorized",
+          paypalOrderId: "SYNTHETICORDERAD61",
+          paypalAuthorizationId: "SYNTHETICAUTHAD61",
+          authorizedAt: new Date(Date.now() - 60 * 60 * 1000),
+          initiatorOptIn: true,
+          counterpartOptIn: true,
+          graceWindowHours: 24,
+        },
+      });
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad61");
+
+      await processDueAccountDeletionRequests(50);
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).not.toBeNull();
+      expect(await prisma.match.count({ where: { id: match.id } })).toBe(1);
+      expect(await prisma.matchMessage.count({ where: { matchId: match.id } })).toBe(1);
+      expect(await prisma.dateStake.count({ where: { id: stake.id } })).toBe(1);
+      const pending = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(pending?.status).toBe("pending");
+      expect(pending?.blockedAt).toBeNull();
+      expect(pending!.executableAt.getTime()).toBeGreaterThan(Date.now());
+      expect(pending?.metadata).toMatchObject({
+        deletedIdentityHash: "synthetic-identity-hash-ad61",
+        postponed: { reason: "open_stake", count: 1 },
+      });
+    } finally {
+      await cleanupMembers(ids);
+    }
+  });
+
+  it("keeps reports filed by and about the member with the member's identity removed", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad71";
+    const partnerId = "00000000-0000-0000-0000-00000000ad72";
+    const ids = [memberId, partnerId];
+    const reportIds: string[] = [];
+    await cleanupMembers(ids);
+    try {
+      await prisma.user.create({ data: { id: memberId, email: "synthetic-report-member-ad71@example.test", verified: true } });
+      await prisma.user.create({ data: { id: partnerId, email: "synthetic-report-partner-ad72@example.test", verified: true } });
+      const filed = await prisma.report.create({
+        data: {
+          reporter: memberId,
+          reported: partnerId,
+          reason: "synthetic filed reason",
+          metadata: { targetType: "profile", targetId: partnerId },
+        },
+      });
+      const about = await prisma.report.create({
+        data: {
+          reporter: partnerId,
+          reported: memberId,
+          reason: "synthetic about reason",
+          metadata: { targetType: "profile", targetId: memberId, details: "synthetic details" },
+        },
+      });
+      reportIds.push(filed.id, about.id);
+      await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad71");
+
+      await processDueAccountDeletionRequests(50);
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
+      const filedAfter = await prisma.report.findUnique({ where: { id: filed.id } });
+      const aboutAfter = await prisma.report.findUnique({ where: { id: about.id } });
+      expect(filedAfter).toMatchObject({ reporter: null, reported: partnerId, reason: "synthetic filed reason" });
+      expect(filedAfter?.metadata).toEqual({ targetType: "profile", targetId: partnerId });
+      expect(aboutAfter).toMatchObject({ reporter: partnerId, reported: null, reason: "synthetic about reason" });
+      expect(aboutAfter?.metadata).toEqual({ targetType: "profile", details: "synthetic details" });
+    } finally {
+      await cleanupMembers(ids, reportIds);
+    }
+  });
+
+  async function createMemberWithActiveSubscription(memberId: string, subscriptionId: string, email: string) {
+    await prisma.user.create({
+      data: { id: memberId, email, verified: true, planStatus: "active_paid", paypalSubscriptionId: subscriptionId },
+    });
+    await prisma.paypalSubscription.create({
+      data: { userId: memberId, subscriptionId, status: "ACTIVE", planId: "P-SYNTHETIC" },
+    });
+  }
+
+  it("cancels the member's active PayPal subscription before deleting the account", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad81";
+    const subscriptionId = "I-SYNTHETICAD81";
+    const cleanup = async () => {
+      await prisma.paypalSubscription.deleteMany({ where: { OR: [{ userId: memberId }, { subscriptionId }] } });
+      await cleanupMembers([memberId]);
+    };
+    await cleanup();
+    try {
+      await createMemberWithActiveSubscription(memberId, subscriptionId, "synthetic-paypal-cancel-ad81@example.test");
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad81");
+      vi.mocked(getPaypalSubscriptionStatus).mockResolvedValue("ACTIVE");
+      vi.mocked(cancelPaypalSubscription).mockResolvedValue(undefined);
+
+      await processDueAccountDeletionRequests(50);
+
+      const calls = vi.mocked(cancelPaypalSubscription).mock.calls.filter(([id]) => id === subscriptionId);
+      expect(calls).toEqual([[subscriptionId, "Account deleted"]]);
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
+      expect(await prisma.paypalSubscription.count({ where: { subscriptionId } })).toBe(0);
+      const completed = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(completed?.status).toBe("completed");
+      expect((completed?.metadata as any)?.accountDeletion?.subscriptionCancel).toEqual({
+        cancelled: 1,
+        alreadyInactive: 0,
+        notBillable: 0,
+        failed: 0,
+      });
+    } finally {
+      vi.mocked(getPaypalSubscriptionStatus).mockReset();
+      vi.mocked(cancelPaypalSubscription).mockReset();
+      await cleanup();
+    }
+  });
+
+  it("keeps the account and the pending request when the PayPal cancel fails", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad91";
+    const subscriptionId = "I-SYNTHETICAD91";
+    const cleanup = async () => {
+      await prisma.paypalSubscription.deleteMany({ where: { OR: [{ userId: memberId }, { subscriptionId }] } });
+      await cleanupMembers([memberId]);
+    };
+    await cleanup();
+    try {
+      await createMemberWithActiveSubscription(memberId, subscriptionId, "synthetic-paypal-fail-ad91@example.test");
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad91");
+      vi.mocked(getPaypalSubscriptionStatus).mockResolvedValue("ACTIVE");
+      vi.mocked(cancelPaypalSubscription).mockRejectedValue(new PaypalApiError(503));
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      await processDueAccountDeletionRequests(50);
+      log.mockRestore();
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).not.toBeNull();
+      expect(await prisma.paypalSubscription.count({ where: { subscriptionId } })).toBe(1);
+      const pending = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(pending?.status).toBe("pending");
+      expect(pending?.blockedAt).toBeNull();
+      expect(pending!.executableAt.getTime()).toBeGreaterThan(Date.now());
+      expect(pending?.metadata).toMatchObject({
+        deletedIdentityHash: "synthetic-identity-hash-ad91",
+        postponed: { reason: "subscription_cancel_failed", attempts: 1 },
+      });
+    } finally {
+      vi.mocked(getPaypalSubscriptionStatus).mockReset();
+      vi.mocked(cancelPaypalSubscription).mockReset();
       await cleanup();
     }
   });

@@ -115,6 +115,9 @@ describe('privacy coverage registry', () => {
       'AccountDeletionRequest.findMany': () => [{ id: 'synthetic-request', userId }],
       'AccountDeletionRequest.findUnique': () => ({ userId, status: 'pending', metadata: { deletedIdentityHash: 'h' } }),
       'User.findUnique': () => ({ email }),
+      // One match with one date (and no stakes) so the match-scoped deletes run.
+      'Match.findMany': () => [{ id: '00000000-0000-0000-0000-0000000000f2' }],
+      'DatePlan.findMany': () => [{ id: '00000000-0000-0000-0000-0000000000f3' }],
     };
 
     expect(await processDueAccountDeletionRequests()).toBe(1);

@@ -9,7 +9,7 @@ import { startDomainEventPublisher } from "./services/domainEventPublisher";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
 import { seedGodModeUsers } from "./services/godMode";
-import { processDueAccountDeletionRequests } from "./services/accountDeletionService";
+import { runAccountDeletionProcessingJob } from "./services/accountDeletionService";
 import {
   refreshRecentMatchSystemKpis,
   refreshRecentUserMatchMetricProjections,
@@ -146,7 +146,7 @@ const scheduleAccountDeletionProcessing = () => {
 
   const run = async () => {
     try {
-      await processDueAccountDeletionRequests();
+      await runAccountDeletionProcessingJob();
     } catch (error) {
       console.error("[account-deletion] processing failed", error);
     }

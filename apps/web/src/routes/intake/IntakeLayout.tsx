@@ -53,7 +53,19 @@ export function IntakeLayout() {
     saveDraft,
     saving,
     loadingDraft,
+    draftLoadFailed,
+    loadDraft,
   } = useIntakeWizard();
+  const [retryingDraftLoad, setRetryingDraftLoad] = useState(false);
+  const retryDraftLoad = async () => {
+    if (retryingDraftLoad) return;
+    setRetryingDraftLoad(true);
+    try {
+      await loadDraft(userEmail ?? "");
+    } finally {
+      setRetryingDraftLoad(false);
+    }
+  };
   const changeStep = async (step: Step) => {
     if (saving || loadingDraft) return;
     if (!intakeSubmitted && await saveDraft({ currentStep: step.id }) === false) return;
@@ -130,6 +142,24 @@ export function IntakeLayout() {
             </Link>
             <Link to="/dashboard/verification" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline">Check selfie review status</Link>
           </section>
+        )}
+        {draftLoadFailed && (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            <p>We couldn&apos;t load your saved answers, so saving is paused to protect them.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void retryDraftLoad()}
+                className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={retryingDraftLoad}
+              >
+                {retryingDraftLoad ? "Trying again…" : "Try again"}
+              </button>
+            </div>
+          </div>
         )}
         {alertMessages.length > 0 && (
           <div

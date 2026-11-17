@@ -42,6 +42,7 @@ import { AdminConsole } from "./routes/admin/AdminConsole";
 import { OpsPage } from "./routes/admin/OpsPage";
 import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePage";
 import { StakesPage } from "./routes/static/StakesPage";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { RequireAuth } from "./components/RequireAuth";
 import { RequireLaunchGate } from "./components/RequireLaunchGate";
 import { RequireIntakeComplete } from "./components/RequireIntakeComplete";
@@ -59,6 +60,7 @@ export function App() {
   return (
     <AuthSessionProvider>
       <SessionProvider>
+          <AppErrorBoundary>
           <Routes>
             <Route path="/" element={<Navigate to="/launch-gate" replace />} />
             <Route path="/launch-gate" element={<LaunchGatePage />} />
@@ -126,6 +128,7 @@ export function App() {
             <Route path="/admin/deletion" element={<AdminDeletionConsole />} />
             <Route path="*" element={<Navigate to="/intake/account" replace />} />
           </Routes>
+          </AppErrorBoundary>
       </SessionProvider>
     </AuthSessionProvider>
   );

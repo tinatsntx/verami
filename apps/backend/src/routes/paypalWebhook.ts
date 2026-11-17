@@ -17,6 +17,8 @@ const paypalEventSchema = z
   })
   .passthrough();
 
+const ACCOUNT_NOT_FOUND = "account_not_found";
+
 export async function paypalWebhookHandler(req: Request, res: Response) {
   try {
     const rawBody =
@@ -87,8 +89,17 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
 
     let handled = false;
     let errorMessage: string | null = null;
+    // An event for an account that no longer exists is acknowledged; its payload can carry
+    // the payer's name and email, so only the id, type and hash are kept for idempotency.
+    let storedPayload: Prisma.InputJsonObject = payload;
     try {
-      handled = await handlePaypalEvent(event);
+      const outcome = await handlePaypalEvent(event);
+      if (outcome === ACCOUNT_NOT_FOUND) {
+        handled = true;
+        storedPayload = { redacted: ACCOUNT_NOT_FOUND };
+      } else {
+        handled = outcome;
+      }
     } catch (error: any) {
       errorMessage = error?.message || String(error);
       console.error("[paypal] webhook processing error:", errorMessage);
@@ -102,14 +113,14 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
         payloadHash,
         processedAt: handled ? new Date() : null,
         error: handled ? null : errorMessage,
-        payload,
+        payload: storedPayload,
       },
       update: {
         eventType: event?.event_type ?? null,
         payloadHash,
         processedAt: handled ? new Date() : null,
         error: handled ? null : errorMessage,
-        payload,
+        payload: storedPayload,
       },
     });
 
@@ -120,7 +131,7 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
   }
 }
 
-async function handlePaypalEvent(event: any): Promise<boolean> {
+async function handlePaypalEvent(event: any): Promise<boolean | typeof ACCOUNT_NOT_FOUND> {
   const eventType = String(event?.event_type || "");
   const resource = event?.resource || {};
   const subscriptionId = resource?.id || resource?.billing_agreement_id;
@@ -141,6 +152,14 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
   const userId = typeof resource?.custom_id === "string" && resource.custom_id.length ? resource.custom_id : existingSubscription?.userId;
   if (!userId) {
     return false;
+  }
+
+  // Looked up before the upsert, which would otherwise fail on the foreign key. Nothing is
+  // cancelled here: other environments can share the PayPal app.
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    console.warn(JSON.stringify({ event: "paypal.webhook.account_not_found", eventType, subscriptionId }));
+    return ACCOUNT_NOT_FOUND;
   }
 
   const payerId = resource?.subscriber?.payer_id ?? existingSubscription?.payerId ?? null;
@@ -166,12 +185,6 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
       raw: resource,
     },
   });
-
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-
-  if (!user) {
-    return false;
-  }
 
   await applyMembershipStatus(user.id, statusUpdate.planStatus, {
     paypalSubscriptionId: subscriptionId,

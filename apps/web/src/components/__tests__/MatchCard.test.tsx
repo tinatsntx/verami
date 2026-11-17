@@ -2,9 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
-import { MatchCard } from "../MatchCard";
+import { CHAT_REFRESH_INTERVAL_MS, MatchCard } from "../MatchCard";
 import type { MatchCardProps } from "../MatchCard";
 import * as matchesApi from "../../api/matches";
 import type { MatchChatMessage, MatchChatState } from "../../api/matches";
@@ -310,6 +310,223 @@ describe("MatchCard chat messages", () => {
 
     expect(screen.queryByText("Stale first match message")).not.toBeInTheDocument();
     expect(screen.getByText("Hi from the second match")).toBeInTheDocument();
+  });
+
+  it("retries a failed load once when the member chooses Try again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .spyOn(matchesApi, "fetchMatchChatMessages")
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({
+        ok: true,
+        chat: openChat("chat-1"),
+        messages: [chatMessage("msg-1", "Hello after retry")],
+      });
+
+    render(
+      <MemoryRouter>
+        <MatchCard viewerEmail="viewer@example.com" viewerVerificationLevel={2} item={chatItem("match-1", "chat-1")} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Could not load chat messages. Try again.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Hello after retry")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load chat messages. Try again.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("MatchCard chat refresh", () => {
+  let visibility: DocumentVisibilityState = "visible";
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+  });
+
+  beforeEach(() => {
+    visibility = "visible";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    vi.restoreAllMocks();
+  });
+
+  function setVisibility(next: DocumentVisibilityState) {
+    visibility = next;
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+
+  function advanceRefreshInterval() {
+    act(() => {
+      vi.advanceTimersByTime(CHAT_REFRESH_INTERVAL_MS);
+    });
+  }
+
+  function renderOpenChat() {
+    return render(
+      <MemoryRouter>
+        <MatchCard viewerEmail="viewer@example.com" viewerVerificationLevel={2} item={chatItem("match-1", "chat-1")} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows a new message from the other person after the refresh interval", async () => {
+    const fetchMock = vi
+      .spyOn(matchesApi, "fetchMatchChatMessages")
+      .mockResolvedValueOnce({ ok: true, chat: openChat("chat-1"), messages: [chatMessage("msg-1", "Hello from Jamie")] })
+      .mockResolvedValueOnce({
+        ok: true,
+        chat: openChat("chat-1"),
+        messages: [chatMessage("msg-1", "Hello from Jamie"), chatMessage("msg-2", "Are you free Friday?")],
+      });
+
+    renderOpenChat();
+    expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
+
+    advanceRefreshInterval();
+
+    expect(await screen.findByText("Are you free Friday?")).toBeInTheDocument();
+    expect(screen.queryByText("Loading messages...")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith("viewer@example.com", "chat-1");
+  });
+
+  it("does not refresh while the tab is hidden and refreshes once when it becomes visible", async () => {
+    const fetchMock = vi.spyOn(matchesApi, "fetchMatchChatMessages").mockResolvedValue({
+      ok: true,
+      chat: openChat("chat-1"),
+      messages: [chatMessage("msg-1", "Hello from Jamie")],
+    });
+
+    renderOpenChat();
+    expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
+
+    setVisibility("hidden");
+    advanceRefreshInterval();
+    advanceRefreshInterval();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    setVisibility("visible");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the visible messages and shows no error when a background refresh fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .spyOn(matchesApi, "fetchMatchChatMessages")
+      .mockResolvedValueOnce({ ok: true, chat: openChat("chat-1"), messages: [chatMessage("msg-1", "Hello from Jamie")] })
+      .mockRejectedValueOnce(new Error("network down"));
+
+    renderOpenChat();
+    expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
+
+    advanceRefreshInterval();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Hello from Jamie")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load chat messages. Try again.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading messages...")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("neither drops nor duplicates a message sent while a refresh is in flight", async () => {
+    const sent: MatchChatMessage = {
+      id: "msg-mine",
+      senderId: "viewer-user",
+      body: "Friday works for me",
+      createdAt: "2026-02-18T00:05:00.000Z",
+      isYou: true,
+    };
+    let resolveRefresh: (value: Awaited<ReturnType<typeof matchesApi.fetchMatchChatMessages>>) => void = () => {};
+    const fetchMock = vi
+      .spyOn(matchesApi, "fetchMatchChatMessages")
+      .mockResolvedValueOnce({ ok: true, chat: openChat("chat-1"), messages: [chatMessage("msg-1", "Hello from Jamie")] })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        ok: true,
+        chat: openChat("chat-1"),
+        messages: [chatMessage("msg-1", "Hello from Jamie"), sent],
+      });
+    vi.spyOn(matchesApi, "sendMatchChatMessage").mockResolvedValue({ ok: true, message: sent });
+
+    renderOpenChat();
+    expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
+
+    advanceRefreshInterval();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    await userEvent.type(screen.getByPlaceholderText("Send a quick hello"), "Friday works for me");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Friday works for me")).toBeInTheDocument();
+
+    // The in-flight refresh was answered before the send landed, so it does not include it.
+    await act(async () => {
+      resolveRefresh({ ok: true, chat: openChat("chat-1"), messages: [chatMessage("msg-1", "Hello from Jamie")] });
+    });
+    expect(screen.getAllByText("Friday works for me")).toHaveLength(1);
+    expect(screen.getByText("Hello from Jamie")).toBeInTheDocument();
+
+    advanceRefreshInterval();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getAllByText("Friday works for me")).toHaveLength(1);
+    expect(screen.getByText("Hello from Jamie")).toBeInTheDocument();
+  });
+
+  it("stops refreshing after unmount", async () => {
+    const fetchMock = vi.spyOn(matchesApi, "fetchMatchChatMessages").mockResolvedValue({
+      ok: true,
+      chat: openChat("chat-1"),
+      messages: [chatMessage("msg-1", "Hello from Jamie")],
+    });
+
+    const view = renderOpenChat();
+    expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
+    advanceRefreshInterval();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    view.unmount();
+    advanceRefreshInterval();
+    advanceRefreshInterval();
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

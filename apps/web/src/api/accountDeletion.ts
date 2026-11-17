@@ -18,6 +18,10 @@ export type AccountDeletionState = {
   holdActive: boolean;
   holdReason?: string | null;
   billingStatus: string;
+  /** Set while a due deletion waits for an open Date Stake or a failed PayPal cancel; null otherwise. */
+  postponement?: { reason: "open_stake" | "subscription_cancel_failed"; nextCheckAt: string } | null;
+  /** "paypal" while the member has a PayPal subscription that can still bill. */
+  subscriptionNotice?: "paypal" | null;
 };
 
 export type DeletionReauthProof = {

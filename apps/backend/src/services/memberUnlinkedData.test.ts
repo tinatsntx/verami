@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+// No member here has a PayPal subscription; mocked so a regression cannot reach the network.
+vi.mock('./paypalClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./paypalClient')>()),
+  getPaypalSubscriptionStatus: vi.fn(async () => {
+    throw new Error('unexpected_paypal_call');
+  }),
+  cancelPaypalSubscription: vi.fn(async () => {
+    throw new Error('unexpected_paypal_call');
+  }),
+}));
+
 import { prisma } from '../db/prisma';
 import { processDueAccountDeletionRequests } from './accountDeletionService';
 import * as emailPreferences from './emailPreferences';
@@ -85,8 +96,23 @@ describe('self-serve deletion wiring', () => {
     vi.restoreAllMocks();
   });
 
+  // Match-scope, stake-check and match-data delegates (memberMatchData / memberStakeHolds).
+  function matchDataDelegates() {
+    return Object.fromEntries(
+      [
+        'match', 'datePlan', 'datePlanResponse', 'datePlanDayOfSignal', 'datePlanOutcomeResolution',
+        'datePlanNextStepDecision', 'feedback', 'stake', 'stakeIntent', 'botNegotiation', 'matchMessage',
+        'dateStake', 'rcfaAssessmentResponse', 'rcfaAssessmentResult', 'rcfaAssessmentSession', 'report', 'matchSlate',
+      ].map((name) => [
+        name,
+        { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn().mockResolvedValue({ count: 0 }), update: vi.fn() },
+      ]),
+    );
+  }
+
   function deletionTx(order: string[], overrides: { conciergeSnapshotDelete?: () => Promise<unknown> } = {}) {
     const tx = {
+      ...matchDataDelegates(),
       ...fakeTx({ conciergeSnapshot: 1, rcfaCompatibilityCache: 2 }),
       $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
       accountDeletionRequest: {
@@ -94,6 +120,7 @@ describe('self-serve deletion wiring', () => {
         update: vi.fn().mockResolvedValue({}),
       },
       profilePhotoUpload: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      paypalSubscription: { findMany: vi.fn().mockResolvedValue([]) },
       accountDataExportJob: { findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
       user: {
         findUnique: vi.fn().mockResolvedValue({ email: 'Member@Example.test' }),
@@ -113,10 +140,23 @@ describe('self-serve deletion wiring', () => {
     return tx;
   }
 
-  function stubDeletionDependencies(tx: unknown) {
+  function stubDeletionDependencies(tx: any) {
     vi.spyOn(prisma.accountDeletionRequest, 'findMany').mockResolvedValue([
       { id: 'synthetic-deletion', userId },
     ] as never);
+    // The pre-transaction reads (request, stakes, subscriptions) use the base client.
+    for (const [model, method] of [
+      ['accountDeletionRequest', 'findUnique'],
+      ['match', 'findMany'],
+      ['dateStake', 'findMany'],
+      ['stake', 'findMany'],
+      ['stakeIntent', 'findMany'],
+      ['paypalSubscription', 'findMany'],
+      ['user', 'findUnique'],
+    ] as const) {
+      vi.spyOn((prisma as any)[model], method).mockImplementation((args: any) => tx[model][method](args));
+    }
+    vi.spyOn(prisma, '$queryRaw').mockResolvedValue([] as never);
     vi.spyOn(prisma.accountDeletionRequest, 'update').mockResolvedValue({} as never);
     vi.spyOn(prisma, '$transaction').mockImplementation(async (callback: any) => callback(tx));
     vi.spyOn(retention, 'purgeUserSensitiveArtifacts').mockResolvedValue({
@@ -162,9 +202,13 @@ describe('self-serve deletion wiring', () => {
 
     expect(await processDueAccountDeletionRequests()).toBe(0);
 
+    // Blocked by the purge failure itself, not by an earlier step.
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.conciergeSnapshot.deleteMany).toHaveBeenCalledTimes(1);
     expect(tx.user.delete).not.toHaveBeenCalled();
     const blocked = vi.mocked(prisma.accountDeletionRequest.update).mock.calls[0][0] as any;
     expect(blocked.data.status).toBe('blocked');
+    expect(blocked.data.metadata.accountDeletion.errorClass).toBe('Error');
     expect(blocked.data.metadata.accountDeletion).not.toHaveProperty('unlinkedDataPurge');
   });
 });

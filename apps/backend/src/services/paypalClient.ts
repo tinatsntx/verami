@@ -26,6 +26,7 @@ async function fetchAccessToken(signal?: AbortSignal): Promise<string> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: params,
+    ...(signal ? { signal } : {}),
   });
   if (!response.ok) {
     const text = await response.text();
@@ -54,6 +55,7 @@ async function paypalRequest<TResponse>(path: string, init: RequestInit = {}): P
     const text = await response.text();
     throw new Error(`PayPal request failed (${response.status}): ${text}`);
   }
+  if (response.status === 204) return undefined as TResponse;
   return (await response.json()) as TResponse;
 }
 
@@ -112,6 +114,62 @@ export async function createPaypalSubscription(input: {
 
 export async function fetchPaypalSubscription(subscriptionId: string, signal?: AbortSignal): Promise<PaypalSubscriptionDetail> {
   return paypalRequest<PaypalSubscriptionDetail>(`/v1/billing/subscriptions/${subscriptionId}`, { method: "GET", signal });
+}
+
+/** Bound on each PayPal call made while deleting an account (token request included). */
+export const PAYPAL_SUBSCRIPTION_CALL_TIMEOUT_MS = 10_000;
+
+/** A failed PayPal response. Carries the HTTP status only: provider bodies can hold payer data. */
+export class PaypalApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super("paypal_request_failed");
+    this.name = "PaypalApiError";
+    this.status = status;
+  }
+}
+
+// Used only by the subscription calls below: bounded by a timeout, a 204 is a success, and a
+// failure keeps no response body.
+async function paypalSubscriptionCall(path: string, init: RequestInit): Promise<Response> {
+  const signal = AbortSignal.timeout(PAYPAL_SUBSCRIPTION_CALL_TIMEOUT_MS);
+  const token = await fetchAccessToken(signal);
+  const { baseUrl } = paymentsConfig.paypal;
+  const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
+    signal,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!response.ok) {
+    await response.text().catch(() => "");
+    throw new PaypalApiError(response.status);
+  }
+  return response;
+}
+
+/** The subscription's status, e.g. ACTIVE or CANCELLED. A PaypalApiError with 404 for an unknown id. */
+export async function getPaypalSubscriptionStatus(subscriptionId: string): Promise<string> {
+  const response = await paypalSubscriptionCall(
+    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    { method: "GET" },
+  );
+  const detail = (await response.json()) as { status?: unknown };
+  return typeof detail.status === "string" ? detail.status : "";
+}
+
+/**
+ * Cancels a subscription. PayPal allows it only while ACTIVE or SUSPENDED (otherwise 422) and
+ * answers 204 with no body.
+ */
+export async function cancelPaypalSubscription(subscriptionId: string, reason: string): Promise<void> {
+  await paypalSubscriptionCall(`/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 }
 
 export function resolveAppUrl(path: string): string {
@@ -231,6 +289,16 @@ export async function capturePaypalAuthorization(authorizationId: string): Promi
   });
 }
 
+/** The authorization's status, e.g. CREATED, CAPTURED or VOIDED. Throws on a non-2xx reply. */
+export async function getPaypalAuthorizationStatus(authorizationId: string): Promise<string> {
+  const detail = await paypalRequest<{ status?: unknown }>(
+    `/v2/payments/authorizations/${encodeURIComponent(authorizationId)}`,
+    { method: "GET" },
+  );
+  return typeof detail?.status === "string" ? detail.status : "";
+}
+
+/** PayPal answers a void with 204 No Content or with 200 and a JSON body; both are success. */
 export async function voidPaypalAuthorization(authorizationId: string): Promise<void> {
   await paypalRequest(`/v2/payments/authorizations/${authorizationId}/void`, {
     method: "POST",

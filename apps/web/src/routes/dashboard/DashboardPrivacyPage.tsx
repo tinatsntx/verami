@@ -60,9 +60,23 @@ function deletionSummary(state: AccountDeletionState | null): string {
   if (phase === "pending") return "Deletion request is pending and can still be cancelled.";
   if (phase === "in_progress") return "Deletion is currently in progress.";
   if (phase === "complete") return "Your account has been deleted.";
-  if (phase === "blocked") return "Deletion is blocked. Contact support for help.";
+  if (phase === "blocked") return "We could not complete your deletion. Please contact support so we can finish it.";
   if (phase === "cancelled") return "Deletion request was cancelled.";
   return "No deletion request submitted.";
+}
+
+// Same destination as the Membership page's "Manage or cancel directly in PayPal" link.
+function PaypalAutopayLink() {
+  return (
+    <a
+      href="https://www.paypal.com/myaccount/autopay/"
+      target="_blank"
+      rel="noreferrer"
+      className="font-semibold text-[var(--verami-color-primary)] hover:opacity-80"
+    >
+      paypal.com/myaccount/autopay
+    </a>
+  );
 }
 
 export function DashboardPrivacyPage() {
@@ -395,10 +409,27 @@ export function DashboardPrivacyPage() {
           <article className="rounded-3xl border border-rose-200 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-rose-700">Account deletion</h2>
             <p className="mt-1 text-sm text-slate-600">{deletionSummary(deletionState)}</p>
+            {deletionState?.postponement?.reason === "open_stake" ? (
+              <p className="mt-1 text-sm text-slate-600">
+                Your deletion is waiting for an open Date Stake to be settled. It will finish automatically once it is.
+              </p>
+            ) : null}
+            {deletionState?.postponement?.reason === "subscription_cancel_failed" ? (
+              <p className="mt-1 text-sm text-slate-600">
+                We could not cancel your PayPal subscription yet, so your deletion is waiting. We will try again
+                automatically. You can also cancel it yourself in PayPal. <PaypalAutopayLink />
+              </p>
+            ) : null}
             <p className="mt-1 text-xs text-slate-500">
               We schedule deletion for the later of 30 days or your paid access end date. Active subscriptions are not refunded.
             </p>
-            {deletionState?.executableAt ? (
+            {deletionState?.subscriptionNotice === "paypal" ? (
+              <p className="mt-1 text-xs text-slate-500">
+                Your PayPal subscription stays active until your account is deleted, and we cancel it then. To avoid
+                another charge before that, cancel it now in PayPal. <PaypalAutopayLink />
+              </p>
+            ) : null}
+            {deletionState?.executableAt && !deletionState.postponement ? (
               <p className="mt-1 text-xs text-slate-500">Access continues until: {formatDate(deletionState.executableAt)}</p>
             ) : null}
             <label className="mt-3 block text-sm text-slate-600">

@@ -156,7 +156,7 @@ const phaseDescriptions: Record<string, string> = {
   pending: "Deletion is eligible to begin soon.",
   in_progress: "We are currently erasing your data.",
   complete: "Your account has been deleted.",
-  blocked: "We could not complete your deletion. Support has been notified.",
+  blocked: "We could not complete your deletion. Please contact support so we can finish it.",
   cancelled: "Deletion was cancelled.",
 };
 
@@ -344,8 +344,10 @@ function DangerZoneCard() {
           {state?.phase === "in_progress" && (
             <p className="text-sm text-slate-600">We are processing your deletion now. This may take a few minutes.</p>
           )}
-          {state?.phase === "blocked" && (
-            <p className="text-sm text-red-600">Support will review this request shortly.</p>
+          {state?.postponement && (
+            <p className="text-sm text-slate-600">
+              Your deletion is waiting for an open Date Stake to be settled. It will finish automatically once it is.
+            </p>
           )}
         </div>
         {error && (
@@ -513,7 +515,7 @@ function DeletionStatusBanner({ phase }: { phase: AccountDeletionPhase }) {
   } else if (phase === "in_progress") {
     message = "Deletion is running now. This can take a few minutes.";
   } else if (phase === "blocked") {
-    message = "We ran into an issue deleting your account and are investigating.";
+    message = "We ran into an issue deleting your account. Please contact support so we can finish it.";
   } else if (phase === "complete") {
     message = "Your account has been permanently deleted.";
   } else if (phase === "cancelled") {

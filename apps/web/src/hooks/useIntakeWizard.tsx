@@ -40,6 +40,8 @@ export type IntakeWizardContextValue = {
   resetDraft: () => void;
   saving: boolean;
   loadingDraft: boolean;
+  /** The signed-in member's saved draft could not be loaded; saving stays paused until `loadDraft` succeeds. */
+  draftLoadFailed: boolean;
   saveDraft: (options?: SaveDraftOptions) => Promise<boolean>;
   loadDraft: (email: string) => Promise<void>;
   submitDraft: () => Promise<void>;
@@ -61,6 +63,8 @@ const SECTION_KEYS = Object.keys(intakeSectionSchemas) as Array<keyof IntakeDraf
 const SECTION_SET = new Set(SECTION_KEYS);
 
 const SUBMISSION_EMAIL_KEY = "duet:lastSubmittedEmail";
+const DRAFT_LOAD_PAUSED_MESSAGE =
+  "We couldn't load your saved details, so saving is paused to protect them. Choose Try again at the top of the page, or reload.";
 
 type IssueLike = { path: (string | number)[]; message: string };
 
@@ -70,6 +74,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<IntakeDraft>(() => createEmptyDraft());
   const [saving, setSaving] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   const [currentStep, setCurrentStep] = useState("account");
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -162,6 +167,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setSubmitError(null);
     setSubmitRetryable(false);
     setLoadingDraft(true);
+    setDraftLoadFailed(false);
     setValidationErrors((prev) => {
       const next = { ...prev };
       delete next.account;
@@ -200,10 +206,10 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
           return;
         }
         console.error("authenticated draft load error", error);
+        setDraftLoadFailed(true);
         setValidationErrors((prev) => ({
           ...prev,
-          account:
-            "We couldn't load your saved details, so saving is paused to protect them. Reload to try again.",
+          account: DRAFT_LOAD_PAUSED_MESSAGE,
         }));
       } finally {
         if (active) {
@@ -229,6 +235,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     previousAuthenticatedDraftKeyRef.current = null;
     authenticatedDraftReadyKeyRef.current = null;
     lastLocalPrefillRef.current = null;
+    setDraftLoadFailed(false);
     setDraft(createEmptyDraft());
     setCurrentStep("account");
     setValidationErrors({});
@@ -356,9 +363,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       authenticatedDraftKey &&
       authenticatedDraftReadyKeyRef.current !== authenticatedDraftKey
     ) {
-      const message =
-        "We couldn't verify your saved details, so saving is paused to protect them. Reload to try again.";
-      setValidationErrors((prev) => ({ ...prev, account: message }));
+      setValidationErrors((prev) => ({
+        ...prev,
+        account: draftLoadFailed
+          ? DRAFT_LOAD_PAUSED_MESSAGE
+          : "We couldn't verify your saved details yet, so saving is paused to protect them. Try again in a moment.",
+      }));
       return false;
     }
 
@@ -405,6 +415,10 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   };
 
   const loadDraft = async (_email: string) => {
+    const requestedDraftKey = authenticatedDraftKey;
+    // Ignore the result if the signed-in account changed while this load was in flight.
+    const isStale = () =>
+      requestedDraftKey !== null && previousAuthenticatedDraftKeyRef.current !== requestedDraftKey;
     setLoadingDraft(true);
     try {
       if (authenticatedDraftKey) {
@@ -416,6 +430,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         email: authenticatedDraftEmail || accountEmail || null,
         authenticated: Boolean(authenticatedDraftKey),
       });
+      if (isStale()) {
+        return;
+      }
       if (authenticatedDraftKey) {
         const accountDraft = saved
           ? mergeWithDefaults(intakeDraftSchema.parse(saved))
@@ -425,6 +442,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         }
         setDraft(accountDraft);
         authenticatedDraftReadyKeyRef.current = authenticatedDraftKey;
+        setDraftLoadFailed(false);
         setValidationErrors((prev) => {
           const next = { ...prev };
           delete next.account;
@@ -441,15 +459,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("load draft error", error);
-      if (authenticatedDraftKey) {
+      if (authenticatedDraftKey && !isStale()) {
+        setDraftLoadFailed(true);
         setValidationErrors((prev) => ({
           ...prev,
-          account:
-            "We couldn't load your saved details, so saving is paused to protect them. Reload to try again.",
+          account: DRAFT_LOAD_PAUSED_MESSAGE,
         }));
       }
     } finally {
-      setLoadingDraft(false);
+      if (!isStale()) {
+        setLoadingDraft(false);
+      }
     }
   };
 
@@ -591,6 +611,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     },
     saving,
     loadingDraft: loadingDraft || accountDataMasked,
+    draftLoadFailed: authenticatedDraftKey !== null && draftLoadFailed,
     saveDraft,
     loadDraft,
     submitDraft,
