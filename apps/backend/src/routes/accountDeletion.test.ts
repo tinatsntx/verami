@@ -1,10 +1,19 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+// Only the subscription calls made during deletion are replaced; nothing reaches PayPal. The
+// other cases create no PayPal subscription, so these mocks are never called for them.
+vi.mock("../services/paypalClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/paypalClient")>()),
+  getPaypalSubscriptionStatus: vi.fn(),
+  cancelPaypalSubscription: vi.fn(),
+}));
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { processDueAccountDeletionRequests, requestDataExport } from "../services/accountDeletionService";
+import { PaypalApiError, cancelPaypalSubscription, getPaypalSubscriptionStatus } from "../services/paypalClient";
 import { exactEmailInsensitive } from "../lib/emailMatch";
 import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
@@ -612,6 +621,85 @@ describeDb("account deletion routes", () => {
       expect(aboutAfter?.metadata).toEqual({ targetType: "profile", details: "synthetic details" });
     } finally {
       await cleanupMembers(ids, reportIds);
+    }
+  });
+
+  async function createMemberWithActiveSubscription(memberId: string, subscriptionId: string, email: string) {
+    await prisma.user.create({
+      data: { id: memberId, email, verified: true, planStatus: "active_paid", paypalSubscriptionId: subscriptionId },
+    });
+    await prisma.paypalSubscription.create({
+      data: { userId: memberId, subscriptionId, status: "ACTIVE", planId: "P-SYNTHETIC" },
+    });
+  }
+
+  it("cancels the member's active PayPal subscription before deleting the account", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad81";
+    const subscriptionId = "I-SYNTHETICAD81";
+    const cleanup = async () => {
+      await prisma.paypalSubscription.deleteMany({ where: { OR: [{ userId: memberId }, { subscriptionId }] } });
+      await cleanupMembers([memberId]);
+    };
+    await cleanup();
+    try {
+      await createMemberWithActiveSubscription(memberId, subscriptionId, "synthetic-paypal-cancel-ad81@example.test");
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad81");
+      vi.mocked(getPaypalSubscriptionStatus).mockResolvedValue("ACTIVE");
+      vi.mocked(cancelPaypalSubscription).mockResolvedValue(undefined);
+
+      await processDueAccountDeletionRequests(50);
+
+      const calls = vi.mocked(cancelPaypalSubscription).mock.calls.filter(([id]) => id === subscriptionId);
+      expect(calls).toEqual([[subscriptionId, "Account deleted at the member's request"]]);
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
+      expect(await prisma.paypalSubscription.count({ where: { subscriptionId } })).toBe(0);
+      const completed = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(completed?.status).toBe("completed");
+      expect((completed?.metadata as any)?.accountDeletion?.subscriptionCancel).toEqual({
+        cancelled: 1,
+        alreadyInactive: 0,
+        notBillable: 0,
+        failed: 0,
+      });
+    } finally {
+      vi.mocked(getPaypalSubscriptionStatus).mockReset();
+      vi.mocked(cancelPaypalSubscription).mockReset();
+      await cleanup();
+    }
+  });
+
+  it("keeps the account and the pending request when the PayPal cancel fails", async () => {
+    const memberId = "00000000-0000-0000-0000-00000000ad91";
+    const subscriptionId = "I-SYNTHETICAD91";
+    const cleanup = async () => {
+      await prisma.paypalSubscription.deleteMany({ where: { OR: [{ userId: memberId }, { subscriptionId }] } });
+      await cleanupMembers([memberId]);
+    };
+    await cleanup();
+    try {
+      await createMemberWithActiveSubscription(memberId, subscriptionId, "synthetic-paypal-fail-ad91@example.test");
+      const request = await createDueDeletionRequest(memberId, "synthetic-identity-hash-ad91");
+      vi.mocked(getPaypalSubscriptionStatus).mockResolvedValue("ACTIVE");
+      vi.mocked(cancelPaypalSubscription).mockRejectedValue(new PaypalApiError(503));
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      await processDueAccountDeletionRequests(50);
+      log.mockRestore();
+
+      expect(await prisma.user.findUnique({ where: { id: memberId } })).not.toBeNull();
+      expect(await prisma.paypalSubscription.count({ where: { subscriptionId } })).toBe(1);
+      const pending = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });
+      expect(pending?.status).toBe("pending");
+      expect(pending?.blockedAt).toBeNull();
+      expect(pending!.executableAt.getTime()).toBeGreaterThan(Date.now());
+      expect(pending?.metadata).toMatchObject({
+        deletedIdentityHash: "synthetic-identity-hash-ad91",
+        postponed: { reason: "subscription_cancel_failed", attempts: 1 },
+      });
+    } finally {
+      vi.mocked(getPaypalSubscriptionStatus).mockReset();
+      vi.mocked(cancelPaypalSubscription).mockReset();
+      await cleanup();
     }
   });
 });

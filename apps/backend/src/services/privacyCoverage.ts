@@ -123,7 +123,7 @@ export const PRIVACY_COVERAGE: Record<Prisma.ModelName, PrivacyCoverageEntry> = 
   PaypalSubscription: {
     deletion: 'schema_cascade',
     export: 'included',
-    note: 'Export: status, planId, next billing, timestamps; subscription/payer ids and raw JSON excluded.',
+    note: 'Export: status, planId, next billing, timestamps; subscription/payer ids and raw JSON excluded. A subscription that can still bill is cancelled at PayPal before the user row is deleted (memberSubscriptionCancel); a failed cancel postpones the deletion.',
   },
   PaypalEvent: {
     deletion: 'open',
@@ -133,7 +133,7 @@ export const PRIVACY_COVERAGE: Record<Prisma.ModelName, PrivacyCoverageEntry> = 
   PaypalWebhookEvent: {
     deletion: 'open',
     export: 'excluded',
-    note: 'Raw provider payloads not keyed to a member; may contain payer details. Raw provider JSON is never exported.',
+    note: 'Raw provider payloads not keyed to a member; may contain payer details. Events for an account that no longer exists are stored without the payload (id, type, hash only). Raw provider JSON is never exported.',
   },
   SelfieVerificationSession: { deletion: 'schema_cascade', export: 'included', note: 'Export: status/timestamps; token and selfie URL excluded.' },
   IdAgeCheckSession: { deletion: 'schema_cascade', export: 'included', note: 'Export: status/ageVerified/faceMatch/timestamps; token and provider id excluded.' },

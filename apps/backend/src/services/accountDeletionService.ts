@@ -11,13 +11,22 @@ import { suppressEmailForDeletion, ensureEmailPreference, serializeEmailPreferen
 import { purgeMemberUnlinkedData, type MemberUnlinkedDataPurgeSummary } from "./memberUnlinkedData";
 import { loadMemberMatchScope, purgeMemberMatchData, type MemberMatchDataPurgeSummary } from "./memberMatchData";
 import { countOpenMemberStakes } from "./memberStakeHolds";
+import {
+  cancelMemberPaypalSubscriptions,
+  listSubscriptionsNeedingPaypalCall,
+  type MemberSubscriptionCancelSummary,
+} from "./memberSubscriptionCancel";
 import { loadAccountExportSections } from "./accountDataExportSections";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
 const REAUTH_TTL_MS = 15 * 60 * 1000;
-/** A due deletion with an open Date Stake is re-checked after this many hours. */
+/** A due deletion with an open Date Stake, or a failed subscription cancel, is re-checked after this many hours. */
 export const ACCOUNT_DELETION_POSTPONE_HOURS = 24;
+/** Consecutive failed subscription-cancel runs after which the request is blocked for support. */
+export const SUBSCRIPTION_CANCEL_MAX_ATTEMPTS = 7;
+/** Plan statuses under which a PayPal subscription can still charge the member. */
+const BILLABLE_PLAN_STATUSES = new Set(["active_trial", "active_paid", "past_due"]);
 
 type DeletionStatus = "none" | "pending" | "in_progress" | "cancelled" | "completed" | "blocked";
 type DeletionPhase = "none" | "scheduled" | "pending" | "in_progress" | "complete" | "blocked" | "cancelled";
@@ -39,9 +48,14 @@ export type AccountDeletionState = {
   holdReason?: string | null;
   billingStatus: string;
   postponement?: DeletionPostponement | null;
+  /** "paypal" while the member has a PayPal subscription that can still bill; no provider ids. */
+  subscriptionNotice?: "paypal" | null;
 };
 
-export type DeletionPostponement = { reason: "open_stake"; nextCheckAt: string };
+export type DeletionPostponement = {
+  reason: "open_stake" | "subscription_cancel_failed";
+  nextCheckAt: string;
+};
 
 export type DeletionReauthProof = {
   timestamp: number;
@@ -166,6 +180,7 @@ function buildDeletionMetadata(
     artifactPurge?: ArtifactPurgeSummary;
     unlinkedDataPurge?: MemberUnlinkedDataPurgeSummary;
     matchDataPurge?: MemberMatchDataPurgeSummary;
+    subscriptionCancel?: MemberSubscriptionCancelSummary;
     exportsExpired?: number;
     error?: string | null;
     errorClass?: string;
@@ -184,6 +199,7 @@ function buildDeletionMetadata(
       artifactPurge: patch.artifactPurge ?? null,
       ...(patch.unlinkedDataPurge ? { unlinkedDataPurge: patch.unlinkedDataPurge } : {}),
       ...(patch.matchDataPurge ? { matchDataPurge: patch.matchDataPurge } : {}),
+      ...(patch.subscriptionCancel ? { subscriptionCancel: patch.subscriptionCancel } : {}),
       error: patch.error ?? null,
       ...(patch.errorClass ? { errorClass: patch.errorClass } : {}),
     },
@@ -232,7 +248,59 @@ async function expireUserExportsTx(
   return jobs.length;
 }
 
-async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<AccountDeletionProcessingSummary> {
+/**
+ * Keeps the request pending and re-checks it later. The attempts counter counts consecutive
+ * subscription-cancel failures only: any other postponement replaces `postponed` and so
+ * restarts it. Returns "exhausted" once the limit is reached, so the caller blocks the request.
+ */
+async function postponeForFailedSubscriptionCancel(
+  requestId: string,
+  metadata: unknown,
+  now: Date,
+): Promise<"postponed" | "skipped" | "exhausted"> {
+  const current = toRecord(metadata);
+  const previous = toRecord(current.postponed);
+  const previousAttempts =
+    previous.reason === "subscription_cancel_failed" && typeof previous.attempts === "number" ? previous.attempts : 0;
+  const attempts = previousAttempts + 1;
+  if (attempts >= SUBSCRIPTION_CANCEL_MAX_ATTEMPTS) {
+    return "exhausted";
+  }
+  const nextCheckAt = new Date(now.getTime() + ACCOUNT_DELETION_POSTPONE_HOURS * 60 * 60 * 1000);
+  const updated = await prisma.accountDeletionRequest.updateMany({
+    where: { id: requestId, status: "pending" },
+    data: {
+      executableAt: nextCheckAt,
+      metadata: {
+        ...current,
+        postponed: {
+          reason: "subscription_cancel_failed",
+          checkedAt: now.toISOString(),
+          nextCheckAt: nextCheckAt.toISOString(),
+          attempts,
+        },
+      } as any,
+    },
+  });
+  return updated.count > 0 ? "postponed" : "skipped";
+}
+
+export type AccountDeletionProcessingOptions = {
+  /**
+   * Default true. False for runs inside a member's HTTP request: a due request whose member has
+   * a subscription to check at PayPal is left untouched (skipped) for the scheduled run.
+   */
+  allowExternalCalls?: boolean;
+};
+
+/** Inline runs from member requests never wait on PayPal calls for other members. */
+const INLINE_PROCESSING: AccountDeletionProcessingOptions = { allowExternalCalls: false };
+
+export async function processDueAccountDeletionRequestsDetailed(
+  limit = 20,
+  options: AccountDeletionProcessingOptions = {},
+): Promise<AccountDeletionProcessingSummary> {
+  const allowExternalCalls = options.allowExternalCalls !== false;
   const due = await prisma.accountDeletionRequest.findMany({
     where: {
       status: "pending",
@@ -263,10 +331,49 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
     let artifactPurge: ArtifactPurgeSummary = {
       selfieKeysDeleted: 0, faceCheckKeysDeleted: 0, chemistryKeysDeleted: 0,
     };
-    // Read inside the transaction; still the committed value if the transaction rolls back.
+    // Read before and again inside the transaction; still the committed value if it rolls back.
     let existingMetadata: unknown;
 
     try {
+      // PayPal is never called inside the transaction. These reads take no lasting locks; the
+      // transaction below re-checks everything under its own locks.
+      const precheck = await prisma.accountDeletionRequest.findUnique({
+        where: { id: request.id },
+        select: { status: true, userId: true, metadata: true },
+      });
+      if (!precheck || precheck.status !== "pending") {
+        summary.skipped += 1;
+        continue;
+      }
+      existingMetadata = precheck.metadata;
+      if (!allowExternalCalls && (await listSubscriptionsNeedingPaypalCall(prisma, precheck.userId)).length) {
+        summary.skipped += 1;
+        continue;
+      }
+      // With an open stake the subscription step is skipped; the transaction postpones as before.
+      let subscriptionCancel: MemberSubscriptionCancelSummary | undefined;
+      let settledSubscriptionIds: string[] = [];
+      const precheckScope = await loadMemberMatchScope(prisma, precheck.userId);
+      if ((await countOpenMemberStakes(prisma, precheck.userId, precheckScope, now)) === 0) {
+        const cancelResult = await cancelMemberPaypalSubscriptions(prisma, precheck.userId, { allowExternalCalls });
+        if (cancelResult.deferred) {
+          summary.skipped += 1;
+          continue;
+        }
+        subscriptionCancel = cancelResult.summary;
+        settledSubscriptionIds = cancelResult.checkedIds;
+        if (subscriptionCancel.failed > 0) {
+          // A subscription that may still bill: nothing is deleted.
+          const outcome = await postponeForFailedSubscriptionCancel(request.id, precheck.metadata, now);
+          if (outcome === "exhausted") {
+            throw new Error("subscription_cancel_failed");
+          }
+          if (outcome === "postponed") summary.postponed += 1;
+          else summary.skipped += 1;
+          continue;
+        }
+      }
+
       const result = await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM users WHERE id = ${request.userId}::uuid FOR UPDATE`;
         const current = await tx.accountDeletionRequest.findUnique({
@@ -304,6 +411,22 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           });
           return {
             outcome: "postponed" as const,
+            exportsExpired: 0,
+          };
+        }
+        // The stake settled after the pre-check, so subscriptions were not checked: next run.
+        if (!subscriptionCancel) {
+          return {
+            outcome: "skipped" as const,
+            exportsExpired: 0,
+          };
+        }
+        // Database-only recheck under the user lock: a subscription the pre-check did not settle
+        // (e.g. created since) may bill, so leave the request for the next run.
+        const needingCall = await listSubscriptionsNeedingPaypalCall(tx, current.userId);
+        if (needingCall.some((id) => !settledSubscriptionIds.includes(id))) {
+          return {
+            outcome: "skipped" as const,
             exportsExpired: 0,
           };
         }
@@ -352,6 +475,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
                   artifactPurge,
                   unlinkedDataPurge,
                   matchDataPurge,
+                  subscriptionCancel,
                   exportsExpired,
                 }) as any,
               },
@@ -376,6 +500,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
               artifactPurge,
               unlinkedDataPurge,
               matchDataPurge,
+              subscriptionCancel,
               exportsExpired,
             }) as any,
           },
@@ -497,12 +622,18 @@ function mapStatus(status?: string | null): DeletionStatus {
 function postponementFromRequest(request?: { status: string; metadata?: unknown } | null): DeletionPostponement | null {
   if (request?.status !== "pending") return null;
   const postponed = toRecord(toRecord(request.metadata).postponed);
-  if (postponed.reason !== "open_stake" || typeof postponed.nextCheckAt !== "string") return null;
-  return { reason: "open_stake", nextCheckAt: postponed.nextCheckAt };
+  if (postponed.reason !== "open_stake" && postponed.reason !== "subscription_cancel_failed") return null;
+  if (typeof postponed.nextCheckAt !== "string") return null;
+  return { reason: postponed.reason, nextCheckAt: postponed.nextCheckAt };
+}
+
+/** A PayPal subscription id with a plan status that can still be charged (set by applyMembershipStatus). */
+function subscriptionNoticeFor(user: { planStatus: string; paypalSubscriptionId?: string | null }): "paypal" | null {
+  return user.paypalSubscriptionId && BILLABLE_PLAN_STATUSES.has(user.planStatus) ? "paypal" : null;
 }
 
 function serializeState(
-  user: { planStatus: string; membershipActiveUntil: Date | null },
+  user: { planStatus: string; membershipActiveUntil: Date | null; paypalSubscriptionId?: string | null },
   request?: {
     id: string;
     status: string;
@@ -533,6 +664,7 @@ function serializeState(
     holdReason: null,
     billingStatus: resolveBillingStatus(user),
     postponement: postponementFromRequest(request),
+    subscriptionNotice: subscriptionNoticeFor(user),
   };
 }
 
@@ -587,8 +719,11 @@ export function verifyDeletionReauthProof(
   }
 }
 
-export async function processDueAccountDeletionRequests(limit = 20): Promise<number> {
-  const summary = await processDueAccountDeletionRequestsDetailed(limit);
+export async function processDueAccountDeletionRequests(
+  limit = 20,
+  options: AccountDeletionProcessingOptions = {},
+): Promise<number> {
+  const summary = await processDueAccountDeletionRequestsDetailed(limit, options);
   return summary.completed + summary.alreadyDeleted;
 }
 
@@ -615,12 +750,13 @@ export async function runAccountDeletionProcessingJob(limit = 20): Promise<Accou
 }
 
 export async function fetchAccountDeletionState(userId: string): Promise<AccountDeletionState> {
-  await processDueAccountDeletionRequests();
+  await processDueAccountDeletionRequests(undefined, INLINE_PROCESSING);
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       planStatus: true,
       membershipActiveUntil: true,
+      paypalSubscriptionId: true,
     },
   });
   if (!user) {
@@ -631,7 +767,7 @@ export async function fetchAccountDeletionState(userId: string): Promise<Account
 }
 
 export async function requestAccountDeletion(userId: string, reason?: string, force = false): Promise<AccountDeletionState> {
-  await processDueAccountDeletionRequests();
+  await processDueAccountDeletionRequests(undefined, INLINE_PROCESSING);
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const user = await tx.user.findUnique({
@@ -639,6 +775,7 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
       select: {
         planStatus: true,
         membershipActiveUntil: true,
+        paypalSubscriptionId: true,
         email: true,
       },
     });
@@ -706,12 +843,13 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
 }
 
 export async function cancelAccountDeletionRequest(userId: string): Promise<AccountDeletionState> {
-  await processDueAccountDeletionRequests();
+  await processDueAccountDeletionRequests(undefined, INLINE_PROCESSING);
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       planStatus: true,
       membershipActiveUntil: true,
+      paypalSubscriptionId: true,
     },
   });
   if (!user) {

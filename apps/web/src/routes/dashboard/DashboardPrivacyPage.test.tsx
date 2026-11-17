@@ -185,6 +185,7 @@ describe("DashboardPrivacyPage", () => {
     });
 
     expect(await screen.findByText(waitingCopy)).toBeInTheDocument();
+    expect(screen.queryByText(/We could not cancel your PayPal subscription/)).not.toBeInTheDocument();
     // The next re-check time moves daily; it is not an access end date.
     expect(screen.queryByText(/Access continues until/)).not.toBeInTheDocument();
   });
@@ -195,6 +196,48 @@ describe("DashboardPrivacyPage", () => {
     expect(await screen.findByText(/Deletion requested and scheduled/)).toBeInTheDocument();
     expect(screen.queryByText(waitingCopy)).not.toBeInTheDocument();
     expect(screen.getByText(/Access continues until/)).toBeInTheDocument();
+  });
+
+  const subscriptionNoticeCopy =
+    "Your PayPal subscription stays active until your account is deleted, and we cancel it then. To avoid another charge before that, cancel it now in PayPal.";
+  const cancelFailedCopy =
+    "We could not cancel your PayPal subscription yet, so your deletion is waiting. We will try again automatically. You can also cancel it yourself in PayPal.";
+
+  function expectPaypalLinkNear(text: string) {
+    const paragraph = screen.getByText((_, element) => element?.tagName === "P" && element.textContent?.startsWith(text) === true);
+    const link = paragraph.querySelector("a");
+    expect(link).not.toBeNull();
+    expect(link).toHaveAttribute("href", "https://www.paypal.com/myaccount/autopay/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+  }
+
+  it("warns a member with a billable PayPal subscription that it is cancelled only at deletion", async () => {
+    renderWithDeletionState({ ...baseDeletionState, subscriptionNotice: "paypal" });
+
+    expect(await screen.findByText(/Deletion requested and scheduled/)).toBeInTheDocument();
+    expectPaypalLinkNear(subscriptionNoticeCopy);
+    expect(screen.getByText(/We schedule deletion for the later of 30 days/)).toBeInTheDocument();
+  });
+
+  it("does not show the PayPal notice without a billable subscription", async () => {
+    renderWithDeletionState({ ...baseDeletionState, subscriptionNotice: null });
+
+    expect(await screen.findByText(/Deletion requested and scheduled/)).toBeInTheDocument();
+    expect(screen.queryByText(/Your PayPal subscription stays active/)).not.toBeInTheDocument();
+  });
+
+  it("explains that a deletion is waiting on a failed PayPal cancel", async () => {
+    renderWithDeletionState({
+      ...baseDeletionState,
+      phase: "pending",
+      postponement: { reason: "subscription_cancel_failed", nextCheckAt: baseDeletionState.executableAt! },
+    });
+
+    expect(await screen.findByText(/Deletion request is pending/)).toBeInTheDocument();
+    expectPaypalLinkNear(cancelFailedCopy);
+    expect(screen.queryByText(waitingCopy)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Access continues until/)).not.toBeInTheDocument();
   });
 
   it("asks the member to contact support when deletion is blocked, without claiming support was notified", async () => {
