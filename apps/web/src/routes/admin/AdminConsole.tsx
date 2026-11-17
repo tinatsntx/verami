@@ -6,6 +6,7 @@ import { useAuthSession } from '../../hooks/useAuthSession';
 import { ensureBackendToken } from '../../lib/authClient';
 import { TEXAS_LAUNCH_REGION_KEY, TEXAS_LAUNCH_REGION_NAME } from '../../lib/launchRegion';
 import { ModerationQueuePanel, PilotControlsPanel, TrustStatusPanel } from './Phase2Panels';
+import { adminDeleteConfirmText, describeAdminDeleteFailure } from './adminDeleteMessages';
 
 type Verification = {
   id: string;
@@ -1056,9 +1057,7 @@ export const AdminConsole: React.FC = () => {
   const deleteUser = useCallback(
     async (userId: string, email: string | null) => {
       const label = email ?? userId;
-      const confirmed = window.confirm(
-        `Delete user ${label}? This permanently removes their account and intake data.`,
-      );
+      const confirmed = window.confirm(adminDeleteConfirmText(label));
       if (!confirmed) {
         return;
       }
@@ -1079,7 +1078,7 @@ export const AdminConsole: React.FC = () => {
         }
       } catch (err) {
         if (err instanceof HttpError) {
-          setUserError(`Delete failed (${err.response.status}).`);
+          setUserError(await describeAdminDeleteFailure(err));
         } else {
           setUserError((err as Error).message);
         }
@@ -1165,9 +1164,7 @@ export const AdminConsole: React.FC = () => {
       setDeleteState('error');
       return;
     }
-    const confirmed = window.confirm(
-      `Delete user ${normalizedEmail}? This permanently removes their account and intake data.`,
-    );
+    const confirmed = window.confirm(adminDeleteConfirmText(normalizedEmail));
     if (!confirmed) {
       return;
     }
@@ -1191,7 +1188,7 @@ export const AdminConsole: React.FC = () => {
       }
     } catch (err) {
       if (err instanceof HttpError) {
-        setDeleteError(`Delete failed (${err.response.status}).`);
+        setDeleteError(await describeAdminDeleteFailure(err));
       } else {
         setDeleteError((err as Error).message);
       }

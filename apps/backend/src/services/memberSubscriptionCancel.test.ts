@@ -80,8 +80,8 @@ describe('cancelMemberPaypalSubscriptions', () => {
     expect(summary).toEqual({ ...empty, cancelled: 1 });
     expect(getStatus).toHaveBeenCalledWith('I-BILLABLE');
     expect(cancel).toHaveBeenCalledTimes(1);
-    expect(cancel).toHaveBeenCalledWith('I-BILLABLE', "Account deleted at the member's request");
-    expect(SUBSCRIPTION_CANCEL_REASON).toBe("Account deleted at the member's request");
+    expect(cancel).toHaveBeenCalledWith('I-BILLABLE', "Account deleted");
+    expect(SUBSCRIPTION_CANCEL_REASON).toBe("Account deleted");
   });
 
   it.each(['CANCELLED', 'EXPIRED'])('does nothing when PayPal already reports %s', async (status) => {

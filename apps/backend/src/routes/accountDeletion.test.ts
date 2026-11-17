@@ -650,7 +650,7 @@ describeDb("account deletion routes", () => {
       await processDueAccountDeletionRequests(50);
 
       const calls = vi.mocked(cancelPaypalSubscription).mock.calls.filter(([id]) => id === subscriptionId);
-      expect(calls).toEqual([[subscriptionId, "Account deleted at the member's request"]]);
+      expect(calls).toEqual([[subscriptionId, "Account deleted"]]);
       expect(await prisma.user.findUnique({ where: { id: memberId } })).toBeNull();
       expect(await prisma.paypalSubscription.count({ where: { subscriptionId } })).toBe(0);
       const completed = await prisma.accountDeletionRequest.findUnique({ where: { id: request.id } });

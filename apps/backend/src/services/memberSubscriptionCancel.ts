@@ -1,7 +1,7 @@
 import type { Prisma } from '../prismaClient';
 import { PaypalApiError, cancelPaypalSubscription, getPaypalSubscriptionStatus } from './paypalClient';
 
-export const SUBSCRIPTION_CANCEL_REASON = "Account deleted at the member's request";
+export const SUBSCRIPTION_CANCEL_REASON = "Account deleted";
 
 export type MemberSubscriptionCancelSummary = {
   cancelled: number;

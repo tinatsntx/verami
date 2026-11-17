@@ -273,7 +273,7 @@ describe('account deletion processing with a PayPal subscription', () => {
 
     expect(summary.completed).toBe(1);
     expect(events).toEqual(['paypal.lookup:I-SYNTHC1', 'paypal.cancel:I-SYNTHC1', '$transaction']);
-    expect(cancel).toHaveBeenCalledWith('I-SYNTHC1', "Account deleted at the member's request");
+    expect(cancel).toHaveBeenCalledWith('I-SYNTHC1', "Account deleted");
     expect(tx.user.delete).toHaveBeenCalledTimes(1);
     const completion = tx.accountDeletionRequest.update.mock.calls
       .map(([args]: any[]) => args.data)

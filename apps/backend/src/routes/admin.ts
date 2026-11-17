@@ -41,7 +41,7 @@ import {
   sanitizeZipPrefixes,
 } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
-import { hashDeletedIdentity } from "../services/deletedIdentity";
+import { deleteAccountAsAdmin, type AdminAccountDeletionResult } from "../services/accountDeletionService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
 import { buildChemistryRerankEvaluation } from "../services/chemistryRerankEvaluation";
@@ -759,10 +759,6 @@ const isMissingColumnError = (error: unknown, columnName?: string): boolean => {
   return column === expected || column.endsWith(`.${expected}`) || column.endsWith(expected);
 };
 
-const isForeignKeyConstraintError = (error: unknown): boolean => {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
-};
-
 const SELFIE_PENDING_STATUSES = ["pending", "needs_manual_review", "PENDING", "NEEDS_MANUAL_REVIEW"] as const;
 const SELFIE_REVIEWED_STATUSES = ["approved", "rejected", "APPROVED", "REJECTED"] as const;
 
@@ -792,6 +788,19 @@ const ADMIN_MUTATION_USER_SELECT = {
   membershipActiveUntil: true,
   membershipStatus: true,
   membershipSource: true,
+  createdAt: true,
+} satisfies Prisma.UserSelect;
+
+/** What a user.delete audit keeps about the deleted member: no email, phone or free text. */
+const ADMIN_DELETE_AUDIT_USER_SELECT = {
+  id: true,
+  verified: true,
+  phoneVerified: true,
+  selfieStatus: true,
+  planStatus: true,
+  membershipStatus: true,
+  membershipSource: true,
+  membershipActiveUntil: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
@@ -996,34 +1005,51 @@ async function writeAudit(params: {
   }
 }
 
-async function purgeUserAssociations(params: { userId: string; email?: string | null }) {
-  const { userId } = params;
-  const normalizedEmail = normalizeEmail(params.email);
+const ADMIN_DELETE_REFUSALS: Record<
+  Exclude<AdminAccountDeletionResult["status"], "deleted" | "not_found">,
+  { httpStatus: number; error: string }
+> = {
+  open_stake: { httpStatus: 409, error: "account_deletion_open_stake" },
+  subscription_cancel_failed: { httpStatus: 502, error: "subscription_cancel_failed" },
+  failed: { httpStatus: 409, error: "account_deletion_failed" },
+};
 
-  await deleteUserAssociations(prisma, userId, normalizedEmail);
-}
-
-async function deleteUserWithIdentityTombstone(user: { id: string; email: string }): Promise<void> {
-  const completedAt = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.user.delete({ where: { id: user.id }, select: { id: true } });
-    await tx.accountDeletionRequest.create({
-      data: {
-        userId: user.id,
-        status: "completed",
-        reason: "admin_delete",
-        requestedAt: completedAt,
-        executableAt: completedAt,
-        startedAt: completedAt,
-        completedAt,
-        force: true,
-        metadata: {
-          deletedIdentityHash: hashDeletedIdentity(user.email),
-          source: "admin_delete",
-        },
-      },
+/** Deletes through the member deletion path and answers; refusals are audited too. */
+async function respondToAdminDelete(
+  req: express.Request,
+  res: express.Response,
+  user: Prisma.UserGetPayload<{ select: typeof ADMIN_DELETE_AUDIT_USER_SELECT }>,
+) {
+  const actor = (req as any).adminUser as string;
+  const result = await deleteAccountAsAdmin(user.id);
+  if (result.status === "not_found") {
+    return res.status(404).json({ error: "not_found" });
+  }
+  if (result.status === "deleted") {
+    await writeAudit({
+      actor,
+      action: "user.delete",
+      entityType: "user",
+      entityId: user.id,
+      before: user,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId: user.id },
     });
+    return res.json({ ok: true });
+  }
+  const { httpStatus, error } = ADMIN_DELETE_REFUSALS[result.status];
+  const code = result.status === "failed" ? { code: result.code } : {};
+  await writeAudit({
+    actor,
+    action: "user.delete_refused",
+    entityType: "user",
+    entityId: user.id,
+    before: user,
+    notes: error,
+    requestId: (req as any).requestId,
+    payloadSummary: { userId: user.id, ...code },
   });
+  return res.status(httpStatus).json({ error, ...code });
 }
 
 async function resetUserData(params: { userId: string; email?: string | null }) {
@@ -1981,34 +2007,13 @@ router.post(
   validateResource({ params: idParamSchema }),
   asyncHandler(async (req, res) => {
     const userId = req.params.id;
-    const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_MUTATION_USER_SELECT });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_DELETE_AUDIT_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
-    await purgeUserAssociations({ userId: user.id, email: user.email });
-    try {
-      await deleteUserWithIdentityTombstone(user);
-    } catch (error) {
-      if (!isForeignKeyConstraintError(error)) {
-        throw error;
-      }
-      return res.status(409).json({ error: "cannot_delete_user_due_to_related_records" });
-    }
-
-    await writeAudit({
-      actor,
-      action: "user.delete",
-      entityType: "user",
-      entityId: user.id,
-      before: user,
-      requestId: (req as any).requestId,
-      payloadSummary: { userId: user.id, email: normalizeEmail(user.email) }
-    });
-
-    res.json({ ok: true });
+    return respondToAdminDelete(req, res, user);
   }),
 );
 
@@ -2021,34 +2026,13 @@ router.post(
     if (!normalizedEmail) {
       return res.status(400).json({ error: "invalid_email" });
     }
-    const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: ADMIN_MUTATION_USER_SELECT });
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: ADMIN_DELETE_AUDIT_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
-    await purgeUserAssociations({ userId: user.id, email: user.email });
-    try {
-      await deleteUserWithIdentityTombstone(user);
-    } catch (error) {
-      if (!isForeignKeyConstraintError(error)) {
-        throw error;
-      }
-      return res.status(409).json({ error: "cannot_delete_user_due_to_related_records" });
-    }
-
-    await writeAudit({
-      actor,
-      action: "user.delete",
-      entityType: "user",
-      entityId: user.id,
-      before: user,
-      requestId: (req as any).requestId,
-      payloadSummary: { userId: user.id, email: normalizedEmail }
-    });
-
-    res.json({ ok: true });
+    return respondToAdminDelete(req, res, user);
   }),
 );
 
