@@ -6,6 +6,7 @@ import { prisma } from "../db/prisma";
 import Stripe from "stripe";
 import { authMiddleware } from "../middleware/auth";
 import { AppError, asyncHandler } from "../middleware/errors";
+import { areStubTrustProvidersAllowed } from "../verify/stubPolicy";
 
 export const router = Router();
 
@@ -15,7 +16,6 @@ const requireSignedInUser = authMiddleware();
 
 const MOCK_TOKEN_TTL_MS = 10 * 60 * 1000;
 const MAX_OUTSTANDING_MOCK_TOKENS = 10_000;
-const TRUTHY_ENV_VALUES = new Set(["1", "true", "yes", "on"]);
 
 type MockTokenEntry = { userId: string; expiresAt: number };
 
@@ -36,16 +36,10 @@ function usesStripe(): boolean {
   return resolveVerifyMode() === "stripe" && stripe !== null;
 }
 
-function envEnabled(key: string): boolean {
-  const value = (process.env[key] || "").trim().toLowerCase();
-  return TRUTHY_ENV_VALUES.has(value);
-}
-
 // Mock verification is refused in production unless the existing explicit stub
 // override is enabled. Read at request time so the decision follows the live env.
 function ensureMockVerificationAllowed(): void {
-  const isProduction = (process.env.NODE_ENV || "").trim().toLowerCase() === "production";
-  if (!isProduction || envEnabled("ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION")) {
+  if (areStubTrustProvidersAllowed()) {
     return;
   }
   throw new AppError(403, "FORBIDDEN", "Mock verification is disabled", {

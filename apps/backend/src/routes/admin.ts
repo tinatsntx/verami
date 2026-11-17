@@ -56,6 +56,7 @@ import {
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
+import { countableDocumentStatus } from "../verify/stubPolicy";
 import { buildAdminConciergeWorkspace } from "../services/adminConciergeWorkspace";
 import {
   buildConciergeActionCreateData,
@@ -1805,6 +1806,7 @@ router.get("/users", asyncHandler(async (req, res) => {
       createdAt: true,
       verificationStatus: {
         select: {
+          provider: true,
           status: true,
         },
       },
@@ -1816,7 +1818,7 @@ router.get("/users", asyncHandler(async (req, res) => {
     const summary = buildVerificationLevel({
       phoneVerified: user.phoneVerified,
       selfieStatus: user.selfieStatus,
-      documentStatus: verificationStatus?.status ?? null,
+      documentStatus: countableDocumentStatus(verificationStatus),
     });
     return {
       ...rest,

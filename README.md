@@ -89,7 +89,7 @@ Ops thresholds:
 - `PURGE_BACKLOG_WARNING_COUNT`
 - `VERIFICATION_FAILURE_SPIKE_THRESHOLD`
 
-Stub-backed ID-age and selfie-age features are blocked in production by default. Override only intentionally with `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true`.
+Stub-backed ID-age and selfie-age features, the `/v1/verify` mock flow and mock document verification are blocked in production by default. Override only intentionally with `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true`.
 
 ### CORS (fail closed)
 - Configure `ALLOWED_ORIGINS` as a comma-separated list (no spaces) of allowed browser origins.
