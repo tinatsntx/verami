@@ -209,4 +209,41 @@ export const PRIVACY_COVERAGE: Record<Prisma.ModelName, PrivacyCoverageEntry> = 
     export: 'excluded',
     note: 'Deleted after storage purge in the deletion transaction. Storage keys are internal.',
   },
+  NativeAuthGrant: {
+    deletion: 'schema_cascade',
+    export: 'excluded',
+    note: 'Two-minute iPhone sign-in grant; only the code hash and PKCE challenge are stored (secret).',
+  },
+  NativeSession: {
+    deletion: 'schema_cascade',
+    export: 'included',
+    note: 'Export key nativeSessions: id and created/expiry/revocation times.',
+  },
+  NativeRefreshToken: {
+    deletion: 'schema_cascade',
+    export: 'excluded',
+    note: 'Cascades with its NativeSession. Refresh token hashes are credentials.',
+  },
+  MemberBlock: {
+    deletion: 'schema_cascade',
+    export: 'included',
+    note: 'Export key memberBlocks: blocks the member made only; blocks by other members are excluded.',
+  },
+  MobileDevice: {
+    deletion: 'schema_cascade',
+    export: 'included',
+    note: 'Export key mobileDevices: id/environment/enabled/updatedAt; the APNs token is excluded.',
+  },
+  NotificationPreference: { deletion: 'schema_cascade', export: 'included', note: 'Export key notificationPreferences.' },
+  MobileEvent: {
+    deletion: 'schema_cascade',
+    export: 'included',
+    note: 'Export key mobileEvents: id/kind/matchId/createdAt; the dedupe key is excluded.',
+  },
+  MobileDelivery: {
+    deletion: 'schema_cascade',
+    export: 'included',
+    note: 'Cascades with its event or device. Export key mobileDeliveries: status/attempts/deliveredAt/lastErrorCode.',
+  },
+  MatchReadState: { deletion: 'schema_cascade', export: 'included', note: 'Export key matchReadStates.' },
 };
