@@ -85,8 +85,23 @@ describe('self-serve deletion wiring', () => {
     vi.restoreAllMocks();
   });
 
+  // Match-scope, stake-check and match-data delegates (memberMatchData / memberStakeHolds).
+  function matchDataDelegates() {
+    return Object.fromEntries(
+      [
+        'match', 'datePlan', 'datePlanResponse', 'datePlanDayOfSignal', 'datePlanOutcomeResolution',
+        'datePlanNextStepDecision', 'feedback', 'stake', 'stakeIntent', 'botNegotiation', 'matchMessage',
+        'dateStake', 'rcfaAssessmentResponse', 'rcfaAssessmentResult', 'rcfaAssessmentSession', 'report', 'matchSlate',
+      ].map((name) => [
+        name,
+        { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn().mockResolvedValue({ count: 0 }), update: vi.fn() },
+      ]),
+    );
+  }
+
   function deletionTx(order: string[], overrides: { conciergeSnapshotDelete?: () => Promise<unknown> } = {}) {
     const tx = {
+      ...matchDataDelegates(),
       ...fakeTx({ conciergeSnapshot: 1, rcfaCompatibilityCache: 2 }),
       $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
       accountDeletionRequest: {

@@ -47,12 +47,18 @@ it('retains the account and blocks deletion when backing-photo cleanup fails', a
   vi.spyOn(prisma, '$transaction').mockImplementation(async (callback: any) => callback({
     $queryRaw: vi.fn().mockResolvedValue([{ id: owner }]),
     accountDeletionRequest: { findUnique: vi.fn().mockResolvedValue({ userId: owner, status: 'pending' }) },
+    // No matches or stakes, so the open-stake check passes and the photo purge runs.
+    match: { findMany: vi.fn().mockResolvedValue([]) },
+    dateStake: { findMany: vi.fn().mockResolvedValue([]) },
+    stake: { findMany: vi.fn().mockResolvedValue([]) },
+    stakeIntent: { findMany: vi.fn().mockResolvedValue([]) },
     user: { delete: deleteUser },
   }));
   vi.spyOn(retention, 'purgeUserSensitiveArtifacts').mockRejectedValueOnce(
     new Error('synthetic provider outage'),
   );
   expect(await processDueAccountDeletionRequests()).toBe(0);
+  expect(retention.purgeUserSensitiveArtifacts).toHaveBeenCalledWith(owner, expect.anything());
   expect(deleteUser).not.toHaveBeenCalled();
   expect(prisma.accountDeletionRequest.update).toHaveBeenCalledWith(
     expect.objectContaining({

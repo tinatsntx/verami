@@ -9,11 +9,15 @@ import { finishRetentionJobRun, purgeUserSensitiveArtifacts } from "./retentionO
 import { hashDeletedIdentity } from "./deletedIdentity";
 import { suppressEmailForDeletion, ensureEmailPreference, serializeEmailPreference } from "./emailPreferences";
 import { purgeMemberUnlinkedData, type MemberUnlinkedDataPurgeSummary } from "./memberUnlinkedData";
+import { loadMemberMatchScope, purgeMemberMatchData, type MemberMatchDataPurgeSummary } from "./memberMatchData";
+import { countOpenMemberStakes } from "./memberStakeHolds";
 import { loadAccountExportSections } from "./accountDataExportSections";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
 const REAUTH_TTL_MS = 15 * 60 * 1000;
+/** A due deletion with an open Date Stake is re-checked after this many hours. */
+export const ACCOUNT_DELETION_POSTPONE_HOURS = 24;
 
 type DeletionStatus = "none" | "pending" | "in_progress" | "cancelled" | "completed" | "blocked";
 type DeletionPhase = "none" | "scheduled" | "pending" | "in_progress" | "complete" | "blocked" | "cancelled";
@@ -34,7 +38,10 @@ export type AccountDeletionState = {
   holdActive: boolean;
   holdReason?: string | null;
   billingStatus: string;
+  postponement?: DeletionPostponement | null;
 };
+
+export type DeletionPostponement = { reason: "open_stake"; nextCheckAt: string };
 
 export type DeletionReauthProof = {
   timestamp: number;
@@ -61,6 +68,7 @@ type AccountDeletionProcessingSummary = {
   completed: number;
   alreadyDeleted: number;
   blocked: number;
+  postponed: number;
   skipped: number;
   exportsExpired: number;
   artifactPurge: ArtifactPurgeSummary;
@@ -117,6 +125,27 @@ function serializeJobError(error: unknown): string {
   return String(error);
 }
 
+const SAFE_ERROR_CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
+// Messages the code throws itself are snake_case identifiers (e.g. deleted_identity_hash_missing).
+const INTERNAL_ERROR_MESSAGE = /^[a-z][a-z0-9_]{2,63}$/;
+
+/**
+ * A code and class that are safe to store and log. Raw messages are never kept: Prisma and
+ * provider errors can carry emails, ids or query values.
+ */
+function describeDeletionError(error: unknown): { code: string; errorClass: string } {
+  const raw = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  const message = error instanceof Error ? error.message : "";
+  const code =
+    typeof raw === "string" && SAFE_ERROR_CODE.test(raw)
+      ? raw
+      : INTERNAL_ERROR_MESSAGE.test(message)
+        ? message
+        : "unknown";
+  const name = error instanceof Error ? error.name : typeof error;
+  return { code, errorClass: SAFE_ERROR_CODE.test(name) ? name : "unknown" };
+}
+
 function buildExpiredExportPayload(existingPayload: unknown): Record<string, unknown> {
   const previous = toRecord(existingPayload);
   const omitted = Array.isArray(previous.omitted)
@@ -136,8 +165,10 @@ function buildDeletionMetadata(
   patch: {
     artifactPurge?: ArtifactPurgeSummary;
     unlinkedDataPurge?: MemberUnlinkedDataPurgeSummary;
+    matchDataPurge?: MemberMatchDataPurgeSummary;
     exportsExpired?: number;
     error?: string | null;
+    errorClass?: string;
     status: "completed" | "blocked";
     processedAt?: Date;
   },
@@ -152,7 +183,9 @@ function buildDeletionMetadata(
       exportsExpired: patch.exportsExpired ?? 0,
       artifactPurge: patch.artifactPurge ?? null,
       ...(patch.unlinkedDataPurge ? { unlinkedDataPurge: patch.unlinkedDataPurge } : {}),
+      ...(patch.matchDataPurge ? { matchDataPurge: patch.matchDataPurge } : {}),
       error: patch.error ?? null,
+      ...(patch.errorClass ? { errorClass: patch.errorClass } : {}),
     },
   };
 }
@@ -215,6 +248,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
     completed: 0,
     alreadyDeleted: 0,
     blocked: 0,
+    postponed: 0,
     skipped: 0,
     exportsExpired: 0,
     artifactPurge: {
@@ -229,6 +263,8 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
     let artifactPurge: ArtifactPurgeSummary = {
       selfieKeysDeleted: 0, faceCheckKeysDeleted: 0, chemistryKeysDeleted: 0,
     };
+    // Read inside the transaction; still the committed value if the transaction rolls back.
+    let existingMetadata: unknown;
 
     try {
       const result = await prisma.$transaction(async (tx) => {
@@ -240,6 +276,34 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
         if (!current || current.status !== "pending") {
           return {
             outcome: "skipped" as const,
+            exportsExpired: 0,
+          };
+        }
+        existingMetadata = current.metadata;
+
+        // Before anything destructive (storage purge included): a stake that may still hold
+        // a payment authorization postpones the deletion. No money action is taken here.
+        const matchScope = await loadMemberMatchScope(tx, current.userId);
+        const openStakes = await countOpenMemberStakes(tx, current.userId, matchScope, now);
+        if (openStakes > 0) {
+          const nextCheckAt = new Date(now.getTime() + ACCOUNT_DELETION_POSTPONE_HOURS * 60 * 60 * 1000);
+          await tx.accountDeletionRequest.update({
+            where: { id: request.id },
+            data: {
+              executableAt: nextCheckAt,
+              metadata: {
+                ...toRecord(current.metadata),
+                postponed: {
+                  reason: "open_stake",
+                  checkedAt: now.toISOString(),
+                  nextCheckAt: nextCheckAt.toISOString(),
+                  count: openStakes,
+                },
+              } as any,
+            },
+          });
+          return {
+            outcome: "postponed" as const,
             exportsExpired: 0,
           };
         }
@@ -259,6 +323,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           userId: current.userId,
           email: deletingUser?.email,
         });
+        const matchDataPurge = await purgeMemberMatchData(tx, current.userId, matchScope);
 
         await tx.accountDeletionRequest.update({
           where: { id: request.id },
@@ -286,6 +351,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
                   processedAt: now,
                   artifactPurge,
                   unlinkedDataPurge,
+                  matchDataPurge,
                   exportsExpired,
                 }) as any,
               },
@@ -309,6 +375,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
               processedAt: now,
               artifactPurge,
               unlinkedDataPurge,
+              matchDataPurge,
               exportsExpired,
             }) as any,
           },
@@ -325,21 +392,26 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
         summary.completed += 1;
       } else if (result.outcome === "already_deleted") {
         summary.alreadyDeleted += 1;
+      } else if (result.outcome === "postponed") {
+        summary.postponed += 1;
       } else {
         summary.skipped += 1;
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       summary.blocked += 1;
+      const { code, errorClass } = describeDeletionError(error);
+      console.error(JSON.stringify({ event: "account_deletion.blocked", requestId: request.id, code }));
       await prisma.accountDeletionRequest.update({
         where: { id: request.id },
         data: {
           status: "blocked",
           blockedAt: new Date(),
-          metadata: buildDeletionMetadata(undefined, {
+          metadata: buildDeletionMetadata(existingMetadata, {
             status: "blocked",
             processedAt: new Date(),
             artifactPurge,
-            error: error?.message ?? "unknown",
+            error: code,
+            errorClass,
           }) as any,
         },
       });
@@ -421,6 +493,14 @@ function mapStatus(status?: string | null): DeletionStatus {
   return "none";
 }
 
+/** Only a still-pending request can be waiting; completion or cancellation clears it. */
+function postponementFromRequest(request?: { status: string; metadata?: unknown } | null): DeletionPostponement | null {
+  if (request?.status !== "pending") return null;
+  const postponed = toRecord(toRecord(request.metadata).postponed);
+  if (postponed.reason !== "open_stake" || typeof postponed.nextCheckAt !== "string") return null;
+  return { reason: "open_stake", nextCheckAt: postponed.nextCheckAt };
+}
+
 function serializeState(
   user: { planStatus: string; membershipActiveUntil: Date | null },
   request?: {
@@ -433,6 +513,7 @@ function serializeState(
     completedAt: Date | null;
     cancelledAt: Date | null;
     blockedAt: Date | null;
+    metadata?: unknown;
   } | null,
 ): AccountDeletionState {
   return {
@@ -451,6 +532,7 @@ function serializeState(
     holdActive: false,
     holdReason: null,
     billingStatus: resolveBillingStatus(user),
+    postponement: postponementFromRequest(request),
   };
 }
 
@@ -468,6 +550,7 @@ async function latestDeletionRequest(userId: string) {
       completedAt: true,
       cancelledAt: true,
       blockedAt: true,
+      metadata: true,
     },
   });
 }
@@ -513,10 +596,12 @@ export async function runAccountDeletionProcessingJob(limit = 20): Promise<Accou
   const jobRun = await createRetentionJobRun(false);
   try {
     const summary = await processDueAccountDeletionRequestsDetailed(limit);
+    // A blocked request is an error for job health (pilotHealth counts FAILED runs).
     await finishRetentionJobRun({
       jobRunId: jobRun.id,
-      status: "SUCCEEDED",
+      status: summary.blocked > 0 ? "FAILED" : "SUCCEEDED",
       summary,
+      error: summary.blocked > 0 ? `blocked_requests:${summary.blocked}` : null,
     });
     return summary;
   } catch (error) {
@@ -577,6 +662,7 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
         completedAt: true,
         cancelledAt: true,
         blockedAt: true,
+        metadata: true,
       },
     });
     await suppressEmailForDeletion(tx, user.email);
@@ -611,6 +697,7 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
         completedAt: true,
         cancelledAt: true,
         blockedAt: true,
+        metadata: true,
       },
     });
 
@@ -659,6 +746,7 @@ export async function cancelAccountDeletionRequest(userId: string): Promise<Acco
       completedAt: true,
       cancelledAt: true,
       blockedAt: true,
+      metadata: true,
     },
   });
 

@@ -18,6 +18,8 @@ export type AccountDeletionState = {
   holdActive: boolean;
   holdReason?: string | null;
   billingStatus: string;
+  /** Set while a due deletion waits for an open Date Stake; null otherwise. */
+  postponement?: { reason: "open_stake"; nextCheckAt: string } | null;
 };
 
 export type DeletionReauthProof = {
