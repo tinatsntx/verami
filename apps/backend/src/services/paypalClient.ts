@@ -54,6 +54,7 @@ async function paypalRequest<TResponse>(path: string, init: RequestInit = {}): P
     const text = await response.text();
     throw new Error(`PayPal request failed (${response.status}): ${text}`);
   }
+  if (response.status === 204) return undefined as TResponse;
   return (await response.json()) as TResponse;
 }
 
@@ -287,6 +288,16 @@ export async function capturePaypalAuthorization(authorizationId: string): Promi
   });
 }
 
+/** The authorization's status, e.g. CREATED, CAPTURED or VOIDED. Throws on a non-2xx reply. */
+export async function getPaypalAuthorizationStatus(authorizationId: string): Promise<string> {
+  const detail = await paypalRequest<{ status?: unknown }>(
+    `/v2/payments/authorizations/${encodeURIComponent(authorizationId)}`,
+    { method: "GET" },
+  );
+  return typeof detail?.status === "string" ? detail.status : "";
+}
+
+/** PayPal answers a void with 204 No Content or with 200 and a JSON body; both are success. */
 export async function voidPaypalAuthorization(authorizationId: string): Promise<void> {
   await paypalRequest(`/v2/payments/authorizations/${authorizationId}/void`, {
     method: "POST",

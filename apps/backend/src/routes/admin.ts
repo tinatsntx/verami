@@ -29,7 +29,7 @@ import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfieBytes } from "../services/selfieStorage.js";
 import { listActiveStakes, updateStakeStatusById } from "../services/stakeService.js";
-import { voidPaypalAuthorization } from "../services/paypalClient.js";
+import { getPaypalAuthorizationStatus, voidPaypalAuthorization } from "../services/paypalClient.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
@@ -2963,11 +2963,18 @@ router.post("/stakes/:id/void", validateResource({ params: idParamSchema }), asy
   if (!stake.paypalAuthorizationId) {
     return res.status(400).json({ error: "missing_authorization" });
   }
+  let alreadyVoided = false;
   try {
     await voidPaypalAuthorization(stake.paypalAuthorizationId);
   } catch (error: any) {
     console.error("[admin] void paypal auth failed", error?.message || error);
-    return res.status(502).json({ error: "void_failed" });
+    // PayPal refuses a second void, so an earlier void that released the hold but failed here
+    // would otherwise stay stuck. Only an authorization PayPal reports as VOIDED counts.
+    const paypalStatus = await getPaypalAuthorizationStatus(stake.paypalAuthorizationId).catch(() => null);
+    if (paypalStatus !== "VOIDED") {
+      return res.status(502).json({ error: "void_failed" });
+    }
+    alreadyVoided = true;
   }
   const updated = await updateStakeStatusById(stakeId, "voided");
   await writeAudit({
@@ -2977,7 +2984,7 @@ router.post("/stakes/:id/void", validateResource({ params: idParamSchema }), asy
     entityId: stakeId,
     before: stake,
     after: updated,
-    notes: "admin_void",
+    notes: alreadyVoided ? "admin_void_already_voided" : "admin_void",
     requestId: (req as any).requestId,
     payloadSummary: { stakeId, authorizationId: stake.paypalAuthorizationId }
   });
