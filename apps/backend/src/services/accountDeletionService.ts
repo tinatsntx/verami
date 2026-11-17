@@ -8,6 +8,8 @@ import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 import { finishRetentionJobRun, purgeUserSensitiveArtifacts } from "./retentionOps";
 import { hashDeletedIdentity } from "./deletedIdentity";
 import { suppressEmailForDeletion, ensureEmailPreference, serializeEmailPreference } from "./emailPreferences";
+import { purgeMemberUnlinkedData, type MemberUnlinkedDataPurgeSummary } from "./memberUnlinkedData";
+import { loadAccountExportSections } from "./accountDataExportSections";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
@@ -133,6 +135,7 @@ function buildDeletionMetadata(
   existing: unknown,
   patch: {
     artifactPurge?: ArtifactPurgeSummary;
+    unlinkedDataPurge?: MemberUnlinkedDataPurgeSummary;
     exportsExpired?: number;
     error?: string | null;
     status: "completed" | "blocked";
@@ -148,6 +151,7 @@ function buildDeletionMetadata(
       processedAt: (patch.processedAt ?? new Date()).toISOString(),
       exportsExpired: patch.exportsExpired ?? 0,
       artifactPurge: patch.artifactPurge ?? null,
+      ...(patch.unlinkedDataPurge ? { unlinkedDataPurge: patch.unlinkedDataPurge } : {}),
       error: patch.error ?? null,
     },
   };
@@ -251,6 +255,10 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
         });
         const deletionMetadata = ensureDeletedIdentityMetadata(current.metadata, deletingUser?.email);
         if (deletingUser?.email) await suppressEmailForDeletion(tx, deletingUser.email, true);
+        const unlinkedDataPurge = await purgeMemberUnlinkedData(tx, {
+          userId: current.userId,
+          email: deletingUser?.email,
+        });
 
         await tx.accountDeletionRequest.update({
           where: { id: request.id },
@@ -277,6 +285,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
                   status: "completed",
                   processedAt: now,
                   artifactPurge,
+                  unlinkedDataPurge,
                   exportsExpired,
                 }) as any,
               },
@@ -299,6 +308,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
               status: "completed",
               processedAt: now,
               artifactPurge,
+              unlinkedDataPurge,
               exportsExpired,
             }) as any,
           },
@@ -937,7 +947,8 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
   const now = new Date();
   const expiresAt = new Date(now.getTime() + getExportTtlDays() * 24 * 60 * 60 * 1000);
   const downloadToken = randomBytes(24).toString("hex");
-  const payload = buildExportPayload({
+  const sections = await loadAccountExportSections(prisma, { userId, email: user.email });
+  const basePayload = buildExportPayload({
     communicationPreferences: serializeEmailPreference(await ensureEmailPreference(user.email)),
     user,
     profile: user.profile,
@@ -952,6 +963,8 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
         }
       : null,
   });
+  // Existing keys win so the added sections can never rename or replace them.
+  const payload = { ...sections, ...basePayload };
 
   const credentials = await prisma.credentialClaim.findMany({ where: { userId }, select: { id: true, type: true, label: true, domain: true, licenseState: true, licenseNumber: true, status: true, method: true, verificationEmail: true, verificationEmailSentAt: true, verifiedAt: true, createdAt: true, updatedAt: true } });
   const memberBlocks = await prisma.memberBlock.findMany({ where: { blockerId: userId }, select: { blockedId: true, createdAt: true } });

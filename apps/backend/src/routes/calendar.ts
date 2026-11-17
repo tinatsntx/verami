@@ -189,7 +189,7 @@ function minutesFromPreset(preset: string | number): number {
 /* ========================= CREATE / LIST / CANCEL ========================= */
 
 /** POST /v1/calendar/confirm */
-router.post("/confirm", async (req, res) => {
+router.post("/confirm", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const withName = String(req.body?.withName || "").trim();
@@ -229,10 +229,10 @@ router.post("/confirm", async (req, res) => {
     console.error("calendar confirm error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 /** GET /v1/calendar/list?email=... */
-router.get("/list", async (req, res) => {
+router.get("/list", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(String(req.query?.email || ""));
     if (!email) return res.status(400).json({ ok: false, error: "missing email" });
@@ -243,10 +243,10 @@ router.get("/list", async (req, res) => {
     console.error("calendar list error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 /** POST /v1/calendar/cancel  body: { email, id } */
-router.post("/cancel", async (req, res) => {
+router.post("/cancel", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const id = String(req.body?.id || "");
@@ -265,11 +265,11 @@ router.post("/cancel", async (req, res) => {
     console.error("calendar cancel error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 /* =============================== REMINDERS =============================== */
 
-router.post("/reminder/set", async (req, res) => {
+router.post("/reminder/set", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const id = String(req.body?.id || "");
@@ -304,9 +304,9 @@ router.post("/reminder/set", async (req, res) => {
     console.error("calendar reminder set error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/reminder/clear", async (req, res) => {
+router.post("/reminder/clear", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const id = String(req.body?.id || "");
@@ -326,9 +326,9 @@ router.post("/reminder/clear", async (req, res) => {
     console.error("calendar reminder clear error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/reminder/dismiss", async (req, res) => {
+router.post("/reminder/dismiss", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const id = String(req.body?.id || "");
@@ -353,7 +353,7 @@ router.post("/reminder/dismiss", async (req, res) => {
     console.error("calendar reminder dismiss error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 /* =============================== RESCHEDULE =============================== */
 
@@ -361,7 +361,7 @@ router.post("/reminder/dismiss", async (req, res) => {
  * body: { email, id, day?, window?, vibe?, area?, notes? }
  * updates provided fields; re-computes reminder.triggerAtUtc if reminder exists and not dismissed
  */
-router.post("/reschedule", async (req, res) => {
+router.post("/reschedule", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const id = String(req.body?.id || "");
@@ -409,7 +409,7 @@ router.post("/reschedule", async (req, res) => {
     console.error("calendar reschedule error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 /** POST /v1/calendar/suggest
  * body: {
@@ -419,7 +419,7 @@ router.post("/reschedule", async (req, res) => {
  * }
  * returns: { ok, suggestions: { day, window, vibe, area, why }[] }
  */
-router.post("/suggest", async (req, res) => {
+router.post("/suggest", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
     const withName = String(req.body?.withName || "").trim();
@@ -471,11 +471,11 @@ router.post("/suggest", async (req, res) => {
     console.error("calendar suggest error", { reason: openAIErrorReason(err) });
     return res.status(500).json({ ok:false, error:"server error" });
   }
-});
+}));
 /* ============================== ICS EXPORT ============================== */
 
 /** GET /v1/calendar/ics?email=...&id=... ? .ics download (includes VALARM if reminder exists) */
-publicRouter.get("/ics", async (req, res) => {
+publicRouter.get("/ics", asyncHandler(async (req, res) => {
   try {
     const email = normalizeEmail(String(req.query?.email || ""));
     const id = String(req.query?.id || "");
@@ -543,4 +543,4 @@ publicRouter.get("/ics", async (req, res) => {
     console.error("calendar ics error:", err?.message || err);
     res.status(500).send("server error");
   }
-});
+}));

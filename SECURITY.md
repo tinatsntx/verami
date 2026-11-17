@@ -36,7 +36,7 @@ Production startup blocks on:
 ## Verification and trust features
 - Phone verification is rate-limited and backed by Twilio or mock/test modes depending environment.
 - Selfie review, selfie-age gating, and ID-age fallback are intentionally treated as separate capabilities.
-- Stub-backed ID-age and selfie-age features are blocked in production by default unless `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true` is set deliberately.
+- Stub-backed ID-age and selfie-age features, the `/v1/verify` mock flow and mock document verification are blocked in production by default unless `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true` is set deliberately.
 - Feature flags available for staged rollout:
   - `ID_AGE_CHECK_ENABLED`
   - `SELFIE_AGE_GATE_ENABLED`

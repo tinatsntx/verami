@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { authMiddleware } from "../middleware/auth";
 import { validate } from "../middleware/validate";
+import { asyncHandler } from "../middleware/errors";
 import { createModerationCaseFromReport } from "../services/moderationCases";
 
 const router = Router();
@@ -27,11 +28,13 @@ const reportSchema = z
   })
   .strict();
 
+const profileTargetIdSchema = z.string().uuid();
+
 function buildReportReference(reportId: string): string {
   return `RPT-${reportId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
-router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), async (req, res) => {
+router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), asyncHandler(async (req, res) => {
   const payload = req.body as z.infer<typeof reportSchema>;
   const reporterId = req.user!.id;
 
@@ -39,7 +42,10 @@ router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), async 
   let metadata: Record<string, unknown> = { targetType: payload.targetType, targetId: payload.targetId };
 
   if (payload.targetType === "profile") {
-    reportedUserId = payload.targetId;
+    const reportedUser = profileTargetIdSchema.safeParse(payload.targetId).success
+      ? await prisma.user.findUnique({ where: { id: payload.targetId }, select: { id: true } })
+      : null;
+    reportedUserId = reportedUser?.id ?? null;
   } else if (payload.targetType === "message") {
     const message = await prisma.matchMessage.findUnique({
       where: { id: payload.targetId },
@@ -80,6 +86,6 @@ router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), async 
     reference: buildReportReference(report.reportId),
     message: "Thanks. We logged your report and our team can review it.",
   });
-});
+}));
 
 export { router as reportsRouter };

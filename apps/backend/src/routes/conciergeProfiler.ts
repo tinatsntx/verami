@@ -33,6 +33,7 @@ import {
   type UserProfile as MatcherUserProfile
 } from "@duet/reciprocal-matcher";
 import { runProfilerTurn, type TurnInput } from "../lib/profilerRuntime";
+import { asyncHandler } from "../middleware/errors";
 import { createPipelineLogger } from "../lib/pipelineDiagnostics";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 import { sanitizeMemberProfilerMeta, sanitizeMemberSlate } from "../services/memberSlate";
@@ -193,7 +194,7 @@ conciergeProfilerRouter.get("/ping", (_req, res) => {
   res.json({ ok: PROFILER_ENABLED, route: "profiler" });
 });
 
-conciergeProfilerRouter.post("/turn", async (req, res) => {
+conciergeProfilerRouter.post("/turn", asyncHandler(async (req, res) => {
   if (!PROFILER_ENABLED) {
     res.status(503).json({ error: "profiler_disabled" });
     return;
@@ -678,7 +679,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     }
     res.status(500).json({ error: "internal_error" });
   }
-});
+}));
 
 type SlatePayloadEntry = Record<string, unknown> & { id: string };
 

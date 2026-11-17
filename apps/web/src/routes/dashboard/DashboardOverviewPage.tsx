@@ -63,6 +63,19 @@ function relationshipBandLabel(band: DashboardSummary['relationshipProfile']['ba
   return 'Foundation';
 }
 
+function questionnaireStatusLabel(
+  interpretability: DashboardSummary['relationshipProfile']['rcfa']['interpretability'] | undefined,
+): string {
+  if (interpretability === 'INTERPRETABLE') return 'Relationship questionnaire complete';
+  if (interpretability === 'CAUTION') {
+    return 'Relationship questionnaire complete. A quick re-check could sharpen your matches';
+  }
+  if (interpretability === 'NOT_INTERPRETABLE') {
+    return 'Relationship questionnaire needs a fresh pass before it can shape your matches';
+  }
+  return 'Relationship questionnaire not finished yet';
+}
+
 function threadFeelsWarm(thread: DashboardSummary['messages']['matches'][number]): boolean {
   if (!thread.lastMessage || thread.status !== 'chat_open' || thread.introWindowClosed) {
     return false;
@@ -852,9 +865,6 @@ export function DashboardOverviewPage() {
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
               {relationshipBandLabel(summary.relationshipProfile.band)}
             </span>
-            <span className="rounded-full bg-[var(--verami-color-primary)] px-3 py-1 text-xs font-semibold text-white">
-              Score {summary.relationshipProfile.overallScore}
-            </span>
           </div>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -883,7 +893,7 @@ export function DashboardOverviewPage() {
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Signals</p>
             <p className="mt-1 text-sm font-semibold text-slate-900">
-              RCFA {summary.relationshipProfile.rcfa.interpretability ?? 'not ready'}
+              {questionnaireStatusLabel(summary.relationshipProfile.rcfa.interpretability)}
             </p>
             <p className="text-xs text-slate-600">
               Chemistry {summary.relationshipProfile.chemistry.hasInsights ? 'ready' : 'pending'} •
@@ -898,13 +908,6 @@ export function DashboardOverviewPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-xs text-slate-500">
-          Match north-star:{' '}
-          {summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers != null
-            ? `${summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers} successful dates per 100 verified active users over ${summary.operatingMetrics.system.windowDays} days`
-            : `waiting for enough verified activity over ${summary.operatingMetrics.system.windowDays} days`}
-          .
-        </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">

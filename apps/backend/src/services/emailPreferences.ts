@@ -6,6 +6,7 @@ import { prisma } from '../db/prisma';
 import { readStableRuntimeSecret } from '../config/runtimeSecrets';
 import { AppError } from '../middleware/errors';
 import { mobileEnabled, recordMobileEvent } from './mobileEvents';
+import { exactEmailInsensitive } from '../lib/emailMatch';
 
 export const EMAIL_NOTICE_VERSION = '2026-09-09';
 export type EmailCategory = 'launch' | 'product';
@@ -47,11 +48,11 @@ export async function ensureEmailPreference(email: string) {
     await lockEmailPreference(tx, emailHash);
     const existing = await tx.emailPreference.findUnique({ where: { emailHash } });
     if (existing) return existing;
-    const account = await tx.user.findFirst({ where: { email: { equals: normalized, mode: 'insensitive' } }, select: { id: true } });
+    const account = await tx.user.findFirst({ where: { email: exactEmailInsensitive(normalized) }, select: { id: true } });
     const pending = account ? await tx.accountDeletionRequest.findFirst({ where: { userId: account.id, status: { in: ['pending', 'in_progress', 'blocked'] } }, select: { id: true } }) : null;
     const waitlist = await tx.waitlistEntry.findFirst({
       where: {
-        email: { equals: normalized, mode: 'insensitive' },
+        email: exactEmailInsensitive(normalized),
         emailConsentAt: { not: null },
         emailSuppressedAt: null,
       },
@@ -113,7 +114,7 @@ export async function updateAccountEmailPreferences(
     await lockEmailPreference(tx, emailHash);
     const now = new Date();
     const historical = await tx.waitlistEntry.findFirst({
-      where: { email: { equals: normalizePreferenceEmail(user.email), mode: 'insensitive' }, emailConsentAt: { not: null }, emailSuppressedAt: null },
+      where: { email: exactEmailInsensitive(user.email), emailConsentAt: { not: null }, emailSuppressedAt: null },
       select: { emailConsentAt: true },
     });
     const data = {
@@ -130,7 +131,7 @@ export async function updateAccountEmailPreferences(
     });
     if (patch.launch !== undefined) {
       await tx.waitlistEntry.updateMany({
-        where: { email: { equals: normalizePreferenceEmail(user.email), mode: 'insensitive' } },
+        where: { email: exactEmailInsensitive(user.email) },
         data: { emailSuppressedAt: patch.launch ? null : now },
       });
     }
@@ -157,7 +158,7 @@ export async function suppressEmailForDeletion(tx: Tx, email: string, completed 
     update: data,
   });
   const where = {
-    email: { equals: normalizePreferenceEmail(email), mode: 'insensitive' as const },
+    email: exactEmailInsensitive(email),
   };
   if (completed) await tx.waitlistEntry.deleteMany({ where });
   else await tx.waitlistEntry.updateMany({ where, data: { emailSuppressedAt: new Date() } });

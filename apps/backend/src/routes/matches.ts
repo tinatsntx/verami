@@ -19,6 +19,7 @@ import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
 import { requireFaceCheck } from "../middleware/requireFaceCheck";
 import { validate } from "../middleware/validate";
+import { asyncHandler } from "../middleware/errors";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
@@ -42,7 +43,7 @@ import {
   shouldThrottle,
   shouldWarn
 } from "../services/solicitationGuardrails";
-import { buildCompatibilityVector } from "../services/rcfa/compatibility";
+import { buildCompatibilityVector, buildRcfaCompatibilityCacheVersion } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 import { chemistryDropCount } from "../services/chemistry";
@@ -723,7 +724,7 @@ options?: {
   };
 }
 
-router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
+router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), asyncHandler(async (req, res) => {
   try {
     const { limit, force } = req.query as unknown as MatchQueryInput;
 
@@ -923,12 +924,8 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           });
         });
 
-        const cacheVersionFor = (resultA: typeof rcfaResults[number], resultB: typeof rcfaResults[number]) => {
-          const orderedResultIds = [resultA, resultB]
-            .sort((left, right) => left.userId.localeCompare(right.userId))
-            .map((result) => result.id);
-          return `rcfa_v1:${orderedResultIds.join(":")}`;
-        };
+        const cacheVersionFor = (resultA: typeof rcfaResults[number], resultB: typeof rcfaResults[number]) =>
+          buildRcfaCompatibilityCacheVersion([resultA, resultB]);
         const cacheSelectors = candidateIdsForRcfa.flatMap((candidateId) => {
           const resultA = latestByUser.get(seeker.id);
           const resultB = latestByUser.get(candidateId);
@@ -1248,9 +1245,9 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     console.error("matches lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
+router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), asyncHandler(async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
@@ -1312,9 +1309,9 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
     console.error("drops lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/suggestions", requireFaceCheck("matching"), async (req, res) => {
+router.post("/suggestions", requireFaceCheck("matching"), asyncHandler(async (req, res) => {
   try {
     const { snapshot: rawSnapshot, yourName } = req.body || {};
     const snapshot = ensureSnapshot(rawSnapshot);
@@ -1362,9 +1359,9 @@ router.post("/suggestions", requireFaceCheck("matching"), async (req, res) => {
     console.error("suggestions error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/openers", async (req, res) => {
+router.post("/openers", asyncHandler(async (req, res) => {
   try {
     const { yourName, theirName, brief } = req.body || {};
     const openers = await firstMessageOpeners(yourName || "You", theirName || "Them", brief || "");
@@ -1373,9 +1370,9 @@ router.post("/openers", async (req, res) => {
     console.error("openers error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/intro/draft", async (req, res) => {
+router.post("/intro/draft", asyncHandler(async (req, res) => {
   try {
     const { yourName, theirName, brief } = req.body || {};
     const requestedCity =
@@ -1391,7 +1388,7 @@ router.post("/intro/draft", async (req, res) => {
     console.error("intro draft error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 router.post(
   "/chat/consent",
@@ -1399,7 +1396,7 @@ router.post(
   requireBasicIdentity(),
   requireFaceCheck("messaging"),
   validate(chatConsentSchema),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
   try {
     const viewer = await prisma.user.findUnique({ where: { id: req.user!.id } });
@@ -1508,10 +1505,10 @@ router.post(
     console.error("chat consent error", error);
     res.status(500).json({ ok: false, error: "chat_consent_failed" });
   }
-  },
+  }),
 );
 
-router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessagesQuerySchema, "query"), async (req, res) => {
+router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessagesQuerySchema, "query"), asyncHandler(async (req, res) => {
   const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
   try {
     const viewer = await prisma.user.findUnique({
@@ -1578,7 +1575,7 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
     console.error("chat messages fetch error", error);
     res.status(500).json({ ok: false, error: "chat_messages_failed" });
   }
-});
+}));
 
 router.post(
   "/chat/messages",
@@ -1586,7 +1583,7 @@ router.post(
   requireBasicIdentity(),
   requireFaceCheck("messaging"),
   validate(chatMessageSendSchema),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;
   try {
     const viewer = await prisma.user.findUnique({
@@ -1990,5 +1987,5 @@ router.post(
     console.error("chat message send error", error);
     res.status(500).json({ ok: false, error: "chat_message_failed" });
   }
-  },
+  }),
 );

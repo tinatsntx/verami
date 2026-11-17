@@ -7,6 +7,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
+import { asyncHandler } from "../middleware/errors";
 import {
   createPaypalPlan,
   createPaypalProduct,
@@ -284,7 +285,7 @@ const resolveCheckoutPlan = async (requestedTier?: CheckoutTier): Promise<Checko
   };
 };
 
-router.get("/plans", async (_req, res) => {
+router.get("/plans", asyncHandler(async (_req, res) => {
   try {
     const founding = await getFoundingAvailability();
     const verifiedPlanId = resolveVerifiedPlanId();
@@ -321,9 +322,9 @@ router.get("/plans", async (_req, res) => {
     console.error("[paypal] plans lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "plans_lookup_failed" });
   }
-});
+}));
 
-router.post("/create-plan", async (_req, res) => {
+router.post("/create-plan", asyncHandler(async (_req, res) => {
   if (process.env.NODE_ENV === "production") {
     return res.status(403).json({ ok: false, error: "disabled_in_production" });
   }
@@ -348,9 +349,9 @@ router.post("/create-plan", async (_req, res) => {
     console.error("[paypal] create plan error:", error?.message || error);
     res.status(500).json({ ok: false, error: "create_plan_failed" });
   }
-});
+}));
 
-router.post("/subscriptions", paypalSubscriptionLimiter, async (req, res) => {
+router.post("/subscriptions", paypalSubscriptionLimiter, asyncHandler(async (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -439,9 +440,9 @@ router.post("/subscriptions", paypalSubscriptionLimiter, async (req, res) => {
       message: typeof error?.message === "string" ? error.message : "PayPal subscription request failed",
     });
   }
-});
+}));
 
-router.get("/subscriptions/:id", paypalSubscriptionLimiter, async (req, res) => {
+router.get("/subscriptions/:id", paypalSubscriptionLimiter, asyncHandler(async (req, res) => {
   try {
     const authUserId = req.user?.id;
     if (!authUserId) {
@@ -524,9 +525,9 @@ router.get("/subscriptions/:id", paypalSubscriptionLimiter, async (req, res) => 
     console.error("[paypal] subscription lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "subscription_lookup_failed" });
   }
-});
+}));
 
-router.get("/subscriptions/user/:userId", paypalSubscriptionLimiter, async (req, res) => {
+router.get("/subscriptions/user/:userId", paypalSubscriptionLimiter, asyncHandler(async (req, res) => {
   const authUserId = req.user?.id;
   if (!authUserId) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
@@ -552,6 +553,6 @@ router.get("/subscriptions/user/:userId", paypalSubscriptionLimiter, async (req,
     console.warn("[paypal] membership status unavailable");
     res.status(error instanceof AppError ? error.statusCode : 500).json({ ok: false, error: error instanceof AppError ? error.code.toLowerCase() : "membership_status_failed" });
   }
-});
+}));
 
 export { router };

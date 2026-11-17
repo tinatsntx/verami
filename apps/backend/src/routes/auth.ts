@@ -45,7 +45,7 @@ async function requireTurnstile(req: Request): Promise<void> {
   });
 }
 
-router.post("/request-otp", validate(requestOtpSchema), async (req, res) => {
+router.post("/request-otp", validate(requestOtpSchema), asyncHandler(async (req, res) => {
   const { email } = req.body;
   const clientIp = req.ip ?? "unknown";
   try {
@@ -88,7 +88,7 @@ router.post("/request-otp", validate(requestOtpSchema), async (req, res) => {
     }
     throw error;
   }
-});
+}));
 
 router.post("/verify-otp", validate(verifyOtpSchema), asyncHandler(async (req, res) => {
   const { email, code } = req.body;

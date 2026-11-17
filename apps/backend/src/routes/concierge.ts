@@ -294,7 +294,7 @@ async function ensureConciergeThread(userId: string) {
 
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
 
-router.get("/thread", validate(conciergeThreadQuerySchema, "query"), async (req, res) => {
+router.get("/thread", validate(conciergeThreadQuerySchema, "query"), asyncHandler(async (req, res) => {
   const userId = req.user?.id;
   if (!userId) {
     res.status(401).json({ ok: false, error: "unauthorized" });
@@ -338,9 +338,9 @@ router.get("/thread", validate(conciergeThreadQuerySchema, "query"), async (req,
     }
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
-router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessageSchema), async (req, res) => {
+router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessageSchema), asyncHandler(async (req, res) => {
   const userId = req.user?.id;
   if (!userId) {
     res.status(401).json({ ok: false, error: "unauthorized" });
@@ -481,7 +481,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
     }
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));
 
 router.get("/intake/draft", validate(conciergeIntakeLookupSchema, "query"), (req, res) => {
   const { email } = req.query as { email: string };
@@ -506,7 +506,7 @@ router.post("/intake/draft", validate(conciergeDraftSaveSchema), (req, res) => {
   res.json({ ok: true, updatedAt });
 });
 
-router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeStartSchema), async (req, res) => {
+router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeStartSchema), asyncHandler(async (req, res) => {
   try {
     const account = res.locals.authenticatedAccount as AuthenticatedAccount;
     const {
@@ -605,7 +605,7 @@ router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeSta
     console.error("concierge start error:", err?.message || err);
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
-});
+}));
 
 router.post("/intake/reply", conciergeIntakeLimiter, validate(conciergeIntakeReplySchema), asyncHandler(async (req, res) => {
   try {
@@ -716,7 +716,7 @@ router.post("/intake/complete", conciergeIntakeLimiter, validate(conciergeIntake
   }
 }));
 
-router.post("/snapshot/update", validate(conciergeSnapshotUpdateSchema), async (req, res) => {
+router.post("/snapshot/update", validate(conciergeSnapshotUpdateSchema), asyncHandler(async (req, res) => {
   try {
     const { email, identity } = req.body as {
       email: string;
@@ -786,8 +786,8 @@ router.post("/snapshot/update", validate(conciergeSnapshotUpdateSchema), async (
     console.error("concierge snapshot update error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
-router.post("/intake/previous", async (req, res) => {
+}));
+router.post("/intake/previous", asyncHandler(async (req, res) => {
   try {
     const { email: rawEmail } = req.body ?? {};
     if (!rawEmail || (typeof rawEmail === "string" && !rawEmail.trim().length)) {
@@ -841,4 +841,4 @@ router.post("/intake/previous", async (req, res) => {
     console.error("concierge previous error:", err?.message || err);
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
-});
+}));

@@ -16,7 +16,7 @@ import { authMiddleware } from "./middleware/auth";
 import { requireHighTrust, requireLaunchGate, requireRcfaComplete } from "./middleware/requireLaunchGate";
 import { requireStepUpVerification } from "./middleware/requireStepUpVerification";
 import { trackUserActivity } from "./middleware/trackUserActivity";
-import { errorHandler } from "./middleware/errors";
+import { asyncHandler, errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
 import { memberBlocksRouter } from "./routes/memberBlocks";
 import { memberInteractionGuard } from "./middleware/memberInteraction";
@@ -92,9 +92,9 @@ export function createApp(): Express {
   app.options("*", cors(corsOpts));
 
   if (stripeEnabled) {
-    app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
+    app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), asyncHandler(stripeWebhookHandler));
   }
-  app.post("/api/paypal/webhook", express.raw({ type: "application/json" }), paypalWebhookHandler);
+  app.post("/api/paypal/webhook", express.raw({ type: "application/json" }), asyncHandler(paypalWebhookHandler));
 
   registerCoreMiddleware(app);
   const authGuard = authMiddleware();

@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as dashboardApi from '../../api/dashboard';
+import type { DashboardSummary } from '../../api/dashboard';
 import { DashboardOverviewPage } from './DashboardOverviewPage';
 
 describe('DashboardOverviewPage', () => {
@@ -629,5 +630,159 @@ describe('DashboardOverviewPage', () => {
         surface: 'dashboard_overview_plan_readiness',
       });
     });
+  });
+});
+
+function buildRelationshipSummary(
+  interpretability: DashboardSummary['relationshipProfile']['rcfa']['interpretability'],
+): DashboardSummary {
+  const now = '2026-02-18T00:00:00.000Z';
+  return {
+    ok: true,
+    user: { id: 'user-1', name: 'Taylor', email: 'taylor@example.com' },
+    launchGate: { mode: 'IN_PILOT', checkedAt: now },
+    intake: { status: 'submitted', lastUpdatedAt: now },
+    nextBestActions: [],
+    profileReadinessPercent: 76,
+    relationshipProfile: {
+      band: 'GROWING',
+      overallScore: 72,
+      trustScore: 68,
+      outcomeScore: 54,
+      explicitSignals: {
+        relationshipIntent: 'long_term',
+        valuesCount: 1,
+        interestsCount: 1,
+        dealbreakerCount: 1,
+        politicsConsent: false,
+      },
+      verification: {
+        phoneVerified: true,
+        selfieApproved: true,
+        faceCheckPassed: false,
+      },
+      chemistry: {
+        status: 'pending',
+        hasInsights: false,
+        tagCount: 0,
+      },
+      rcfa: {
+        status: interpretability ? 'COMPLETED' : 'NOT_STARTED',
+        interpretability,
+        dataQualityScore: null,
+        highlights: [],
+      },
+      behavior: {
+        activeDays30: 5,
+        chatsOpened30: 2,
+        messagesSent30: 6,
+        successfulDates90: 1,
+        noShowOrFailedDates90: 0,
+        reportsAgainst90: 0,
+        outcomeScore: 54,
+      },
+      summaryBullets: ['Intent is set to long term.'],
+    },
+    profile: {
+      snapshotSummary: {
+        relationshipIntent: 'long_term',
+        ageRange: { min: 28, max: 37 },
+        distanceKm: 20,
+        values: ['kindness'],
+        interests: ['hiking'],
+        dealbreakers: ['smoking'],
+        politicsConsent: false,
+        politics: null,
+      },
+      photos: [],
+      photoCount: 0,
+      photoLimit: 9,
+    },
+    verification: {
+      phoneVerified: true,
+      phoneVerifiedAt: now,
+      selfieStatus: 'approved',
+      selfieReviewReason: null,
+    },
+    membership: {
+      status: 'active_paid',
+      tier: 'MEMBER',
+      membershipSource: 'PAYPAL',
+      membershipActiveUntil: '2026-03-01T00:00:00.000Z',
+      paypalSubscriptionId: 'I-subscription',
+    },
+    dateStakes: { pendingCount: 0, activeCount: 0 },
+    counts: { unreadMessages: 0, newMatches: 0 },
+    messages: { concierge: null, matches: [] },
+    operatingMetrics: {
+      personal: {
+        userId: 'user-1',
+        activeDays30: 5,
+        chatsOpened30: 2,
+        messagesSent30: 6,
+        successfulDates90: 1,
+        noShowOrFailedDates90: 0,
+        reportsAgainst90: 0,
+        outcomeScore: 54,
+      },
+      system: {
+        windowDays: 28,
+        verifiedActiveUsers: 42,
+        chatsOpened: 30,
+        matchesWithFirstMessage: 24,
+        successfulDates: 12,
+        positiveFeedbackCount: 8,
+        hardNoFeedbackCount: 2,
+        successfulDatesPer100VerifiedActiveUsers: 28.57,
+      },
+    },
+    matchDrop: null,
+  };
+}
+
+describe('DashboardOverviewPage relationship profile', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(dashboardApi, 'logDashboardJourneyExperimentExposure').mockResolvedValue({ ok: true });
+  });
+
+  it.each([
+    ['INTERPRETABLE', 'Relationship questionnaire complete'],
+    [
+      'CAUTION',
+      'Relationship questionnaire complete. A quick re-check could sharpen your matches',
+    ],
+    [
+      'NOT_INTERPRETABLE',
+      'Relationship questionnaire needs a fresh pass before it can shape your matches',
+    ],
+    [null, 'Relationship questionnaire not finished yet'],
+  ] as const)('shows member-friendly questionnaire copy for %s', async (interpretability, copy) => {
+    vi.spyOn(dashboardApi, 'fetchDashboardSummary').mockResolvedValue(
+      buildRelationshipSummary(interpretability),
+    );
+
+    render(
+      <MemoryRouter>
+        <DashboardOverviewPage />
+      </MemoryRouter>,
+    );
+
+    const heading = await screen.findByRole('heading', { name: 'Relationship profile' });
+    const section = heading.closest('section');
+    expect(section).not.toBeNull();
+    const scoped = within(section as HTMLElement);
+
+    expect(scoped.getByText(copy)).toBeInTheDocument();
+    expect(scoped.getByText('Growing')).toBeInTheDocument();
+    expect(scoped.getByText('Trust')).toBeInTheDocument();
+    expect(scoped.getByText('Momentum')).toBeInTheDocument();
+
+    const text = section?.textContent ?? '';
+    expect(text).not.toMatch(/Score/);
+    expect(text).not.toMatch(/NOT_INTERPRETABLE/);
+    expect(text).not.toMatch(/CAUTION/);
+    expect(text).not.toMatch(/RCFA/);
+    expect(text).not.toMatch(/north-star/i);
   });
 });

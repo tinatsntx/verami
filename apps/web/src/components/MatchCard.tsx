@@ -169,9 +169,13 @@ export function MatchCard({
     if (!chat?.matchId || !chat.canChat) {
       return;
     }
-    if (messagesLoaded || messagesLoading) {
+    if (messagesLoaded) {
       return;
     }
+    // `messagesLoading` is deliberately not a dependency: toggling it would re-run this effect,
+    // cancel the in-flight request, and leave the chat stuck on "Loading messages...".
+    // A failed load leaves `messagesLoaded` false without changing any dependency, so it does not
+    // trigger an automatic refetch loop.
     let cancelled = false;
     setMessagesLoading(true);
     setChatError(null);
@@ -188,23 +192,19 @@ export function MatchCard({
         });
         setMessages(list);
         setMessagesLoaded(true);
+        setMessagesLoading(false);
       })
       .catch((error) => {
         console.error("chat messages load failed", error);
-        if (!cancelled) {
-          setChatError("Could not load chat messages. Try again.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setMessagesLoading(false);
-        }
+        if (cancelled) return;
+        setChatError("Could not load chat messages. Try again.");
+        setMessagesLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded, messagesLoading]);
+  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded]);
 
   useEffect(() => {
     if (messagesEndRef.current) {
@@ -370,7 +370,9 @@ export function MatchCard({
   const compatibilityVector = item.compatibility?.vector ?? [];
   const foundationalMismatches = item.compatibility?.foundationalFit?.mismatches ?? [];
   const chemistrySummary = buildChemistryRerankCardSummary(item.chemistryRerank ?? null);
-  const compatibilityPreview = compatibilityVector.slice(0, 4);
+  const compatibilityPreview = compatibilityVector
+    .filter((dimension) => dimension.status.trim().toUpperCase() !== "UNKNOWN")
+    .slice(0, 4);
   const compatibilityStrengths = compatibilityPreview
     .filter((dimension) => {
       const status = dimension.status.trim().toUpperCase();
@@ -540,26 +542,28 @@ export function MatchCard({
                   Worth discussing early: {compatibilityWatchouts.join(", ")}.
                 </p>
               ) : null}
-              <div className="mt-3 space-y-2">
-                {compatibilityPreview.map((dimension) => (
-                  <div key={dimension.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">{dimension.label}</p>
-                        <p className="text-xs text-slate-500">
-                          {compatibilityTypeLabel(dimension.type)} · {compatibilityStatusLabel(dimension.status)}
-                        </p>
+              {compatibilityPreview.length ? (
+                <div className="mt-3 space-y-2">
+                  {compatibilityPreview.map((dimension) => (
+                    <div key={dimension.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">{dimension.label}</p>
+                          <p className="text-xs text-slate-500">
+                            {compatibilityTypeLabel(dimension.type)} · {compatibilityStatusLabel(dimension.status)}
+                          </p>
+                        </div>
+                        <span
+                          className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
+                        >
+                          {compatibilityStatusLabel(dimension.status)}
+                        </span>
                       </div>
-                      <span
-                        className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
-                      >
-                        {compatibilityStatusLabel(dimension.status)}
-                      </span>
+                      <p className="mt-2 text-sm text-slate-600">{dimension.explanation}</p>
                     </div>
-                    <p className="mt-2 text-sm text-slate-600">{dimension.explanation}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : null}
               {foundationalMismatches.length ? (
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-rose-700">
                   {foundationalMismatches.slice(0, 2).map((mismatch) => (

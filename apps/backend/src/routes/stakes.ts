@@ -69,7 +69,7 @@ router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), 
   }
 }));
 
-router.post("/:id/authorize-paypal", requireBasicIdentity(), authorizeDateStakeHandler);
+router.post("/:id/authorize-paypal", requireBasicIdentity(), asyncHandler(authorizeDateStakeHandler));
 
 router.get("/:id", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };

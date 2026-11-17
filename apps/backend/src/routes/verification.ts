@@ -16,6 +16,7 @@ import {
 } from "../schemas/verification";
 import { prisma } from "../db/prisma";
 import { verificationProvider, type StoredStatus } from "../verify";
+import { areStubTrustProvidersAllowed, countableDocumentStatus } from "../verify/stubPolicy";
 import { buildVerificationLevel } from "../services/verificationLevel";
 import { isPhoneVerified } from "../services/phoneVerificationState";
 import { verifyTurnstileToken } from "../services/turnstile";
@@ -70,6 +71,12 @@ router.post("/document/start", validateBody(verificationStartSchema), asyncHandl
     });
   }
 
+  if (!areStubTrustProvidersAllowed()) {
+    throw new AppError(403, "FORBIDDEN", "Document verification is not available yet.", {
+      reason: "mock_verification_disabled",
+    });
+  }
+
   let startResult: unknown = null;
   if (typeof verificationProvider.startCheck === "function") {
     startResult = await verificationProvider.startCheck({ email: user.email, documentType });
@@ -114,6 +121,10 @@ router.get("/status", asyncHandler(async (req, res) => {
       });
     }
 
+    if (!areStubTrustProvidersAllowed()) {
+      return res.json({ ok: true, status: null });
+    }
+
     const providerStatus =
       typeof verificationProvider.getStatus === "function"
         ? await verificationProvider.getStatus(user.email)
@@ -156,13 +167,13 @@ router.get("/status", asyncHandler(async (req, res) => {
 
   const verificationStatus = await prisma.verificationStatus.findUnique({
     where: { userId },
-    select: { status: true },
+    select: { provider: true, status: true },
   });
 
   const summary = buildVerificationLevel({
     phoneVerified,
     selfieStatus: user.selfieStatus,
-    documentStatus: verificationStatus?.status ?? null,
+    documentStatus: countableDocumentStatus(verificationStatus),
   });
 
   res.json({ ok: true, ...summary });

@@ -4,6 +4,7 @@ import sg from "@sendgrid/mail";
 import rateLimit from "express-rate-limit";
 
 import { prisma } from "../db/prisma";
+import { asyncHandler } from "../middleware/errors";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 import { notifyNewAccountSignup } from "../services/signupNotification";
 
@@ -155,7 +156,7 @@ function remainingCooldownMs(lastSentAt: Date | null | undefined, now: Date) {
 
 export function mountEmailRoutes(app: express.Express) {
   if ((process.env.NODE_ENV ?? "development") !== "production") {
-    app.get("/api/_debug/ping-email", async (req, res) => {
+    app.get("/api/_debug/ping-email", asyncHandler(async (req, res) => {
       const testTo = String(req.query.to || "").trim();
       if (!testTo) {
         return res.status(400).json({ error: "to required ?to=you@example.com" });
@@ -181,11 +182,11 @@ export function mountEmailRoutes(app: express.Express) {
         console.error("DEBUG SEND ERROR", detail);
         return res.status(500).json({ error: "send_failed", detail });
       }
-    });
+    }));
   }
 
   // Issue initial verification email
-  app.post("/api/auth/request-email", verifyLimiter, jsonBody, async (req, res) => {
+  app.post("/api/auth/request-email", verifyLimiter, jsonBody, asyncHandler(async (req, res) => {
     const { email } = (req.body ?? {}) as { email?: string };
     if (typeof email !== "string" || !isValidEmail(email)) {
       return res.status(400).json({ error: "valid_email_required" });
@@ -235,10 +236,10 @@ export function mountEmailRoutes(app: express.Express) {
       console.error("REQUEST SEND ERROR", detail);
       return res.status(500).json({ error: "send_failed", detail });
     }
-  });
+  }));
 
   // Resend verification email with cooldown enforcement
-  app.post("/api/auth/resend-email", verifyLimiter, jsonBody, async (req, res) => {
+  app.post("/api/auth/resend-email", verifyLimiter, jsonBody, asyncHandler(async (req, res) => {
     const { email } = (req.body ?? {}) as { email?: string };
     if (typeof email !== "string" || !isValidEmail(email)) {
       return res.status(400).json({ error: "valid_email_required" });
@@ -278,10 +279,10 @@ export function mountEmailRoutes(app: express.Express) {
       console.error("RESEND SEND ERROR", detail);
       return res.status(500).json({ error: "send_failed", detail });
     }
-  });
+  }));
 
   // Verify token and mark account verified
-  app.get("/api/auth/verify", async (req, res) => {
+  app.get("/api/auth/verify", asyncHandler(async (req, res) => {
     const { token, redirect } = req.query as { token?: string; redirect?: string };
     const redirectBase =
       resolveRedirectFromQuery(typeof redirect === "string" ? redirect : undefined) ?? resolveRedirectFallback();
@@ -321,5 +322,5 @@ export function mountEmailRoutes(app: express.Express) {
       console.error("verify error", error?.message ?? error);
       return res.redirect(`${redirectBase}/dashboard?verified=0`);
     }
-  });
+  }));
 }
