@@ -16,6 +16,13 @@ import { MatchNextStepCard } from "./member/MatchNextStepCard";
 import { buildChemistryRerankCardSummary } from "../lib/chemistryRerank";
 import { buildMatchJourneyModel } from "../lib/matchJourney";
 
+// GET /v1/matches/chat/messages has no route limit of its own; it shares the backend's global
+// per-IP budget (1000 requests / 15 minutes) with every other API call, and the results page can
+// show many open chats at once. Each card therefore refreshes at most once a minute on its timer,
+// and a focus/visibility refresh is skipped if the card made a request within the last 30 seconds.
+export const CHAT_REFRESH_INTERVAL_MS = 60_000;
+const CHAT_REFRESH_MIN_GAP_MS = 30_000;
+
 export type MatchCardProps = {
   viewerEmail: string;
   viewerVerificationLevel?: number;
@@ -138,6 +145,8 @@ export function MatchCard({
   const [messages, setMessages] = useState<MatchChatMessage[]>([]);
   const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesLoadFailed, setMessagesLoadFailed] = useState(false);
+  const [messagesLoadAttempt, setMessagesLoadAttempt] = useState(0);
   const [messageInput, setMessageInput] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
   const [guardrailOpen, setGuardrailOpen] = useState(false);
@@ -149,6 +158,11 @@ export function MatchCard({
   const [reportReason, setReportReason] = useState("JOB_SOLICITATION");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const previousMatchIdRef = useRef<string | null>(item.chat?.matchId ?? null);
+  const lastMessagesRequestAtRef = useRef(0);
+  const refreshInFlightRef = useRef(false);
+  // Messages this member sent that a refresh response may not include yet (it was answered before
+  // the send landed). Kept until the server returns them, so a refresh never drops them.
+  const sentMessagesRef = useRef<MatchChatMessage[]>([]);
 
   useEffect(() => {
     const nextChat = item.chat ?? null;
@@ -161,6 +175,8 @@ export function MatchCard({
       setMessages([]);
       setMessagesLoaded(false);
       setMessagesLoading(false);
+      setMessagesLoadFailed(false);
+      sentMessagesRef.current = [];
       previousMatchIdRef.current = nextMatchId;
     }
   }, [item.id, item.chat]);
@@ -175,10 +191,12 @@ export function MatchCard({
     // `messagesLoading` is deliberately not a dependency: toggling it would re-run this effect,
     // cancel the in-flight request, and leave the chat stuck on "Loading messages...".
     // A failed load leaves `messagesLoaded` false without changing any dependency, so it does not
-    // trigger an automatic refetch loop.
+    // trigger an automatic refetch loop; only "Try again" (`messagesLoadAttempt`) loads again.
     let cancelled = false;
     setMessagesLoading(true);
+    setMessagesLoadFailed(false);
     setChatError(null);
+    lastMessagesRequestAtRef.current = Date.now();
     fetchMatchChatMessages(viewerEmail, chat.matchId)
       .then((response) => {
         if (cancelled) return;
@@ -198,11 +216,69 @@ export function MatchCard({
         console.error("chat messages load failed", error);
         if (cancelled) return;
         setChatError("Could not load chat messages. Try again.");
+        setMessagesLoadFailed(true);
         setMessagesLoading(false);
       });
 
     return () => {
       cancelled = true;
+    };
+  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded, messagesLoadAttempt]);
+
+  useEffect(() => {
+    const matchId = chat?.matchId;
+    if (!matchId || !chat.canChat || !messagesLoaded) {
+      return;
+    }
+    // Background refresh: never shows the loading placeholder or an error, and keeps one request
+    // in flight per card at most.
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState === "hidden" || refreshInFlightRef.current) return;
+      if (Date.now() - lastMessagesRequestAtRef.current < CHAT_REFRESH_MIN_GAP_MS) return;
+      refreshInFlightRef.current = true;
+      lastMessagesRequestAtRef.current = Date.now();
+      fetchMatchChatMessages(viewerEmail, matchId)
+        .then((response) => {
+          if (cancelled) return;
+          const serverIds = new Set(response.messages.map((message) => message.id));
+          sentMessagesRef.current = sentMessagesRef.current.filter((message) => !serverIds.has(message.id));
+          const list = [...response.messages, ...sentMessagesRef.current];
+          const last = list.length ? list[list.length - 1] : null;
+          setChat({
+            ...response.chat,
+            lastMessage: last
+              ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt }
+              : null,
+          });
+          // Keep the same array when nothing new arrived so the scroll-to-end effect does not fire.
+          setMessages((prev) =>
+            prev.length === list.length && prev.every((message, index) => message.id === list[index].id)
+              ? prev
+              : list,
+          );
+        })
+        .catch((error) => {
+          console.error("chat messages refresh failed", error);
+        })
+        .finally(() => {
+          refreshInFlightRef.current = false;
+        });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+    const intervalId = window.setInterval(refresh, CHAT_REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", refresh);
     };
   }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded]);
 
@@ -276,6 +352,7 @@ export function MatchCard({
         setChatError("Could not send message. Try again.");
         return;
       }
+      sentMessagesRef.current = [...sentMessagesRef.current, response.message];
       setMessages((prev) => [...prev, response.message]);
       setMessageInput("");
       setChat((prev) =>
@@ -638,6 +715,15 @@ export function MatchCard({
         {chatError ? (
           <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {chatError}
+            {messagesLoadFailed ? (
+              <button
+                type="button"
+                className="ml-2 font-semibold underline underline-offset-2"
+                onClick={() => setMessagesLoadAttempt((attempt) => attempt + 1)}
+              >
+                Try again
+              </button>
+            ) : null}
           </div>
         ) : null}
 
