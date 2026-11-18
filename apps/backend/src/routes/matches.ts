@@ -77,7 +77,8 @@ const chatConsentSchema = z
 
 const chatMessagesQuerySchema = z
   .object({
-    email: z.string().trim().min(1).email(),
+    // Not used: the viewer comes from the session. Still accepted (and validated) for older clients.
+    email: z.string().trim().min(1).email().optional(),
     matchId: z.string().trim().min(1),
     limit: z.coerce.number().int().min(1).max(200).optional(),
   })
