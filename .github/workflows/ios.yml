@@ -10,7 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulator:
-    runs-on: macos-26
+    # Runs on Tina's own Mac (self-hosted runner, Xcode 26), so it uses no
+    # GitHub Actions minutes. Jobs wait in the queue until that runner is online.
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
