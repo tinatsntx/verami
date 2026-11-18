@@ -1530,6 +1530,7 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
     const match = await prisma.match.findUnique({
       where: { id: payload.matchId },
       include: {
+        // Newest `limit` messages (id breaks createdAt ties); reversed below to oldest-first.
         messages: {
           where: beforeCursor(cursor),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
