@@ -1518,8 +1518,9 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
     const match = await prisma.match.findUnique({
       where: { id: payload.matchId },
       include: {
+        // Newest `limit` messages (id breaks createdAt ties); reversed below to oldest-first.
         messages: {
-          orderBy: { createdAt: "asc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: payload.limit ?? 100,
         },
       },
@@ -1537,7 +1538,7 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
 
     const windowClosed = isIntroWindowClosed(match, match.messages.length > 0);
     const chat = buildChatState(match, viewer.id, { hasMessages: match.messages.length > 0 });
-    const messages = match.messages.map((message) => ({
+    const messages = [...match.messages].reverse().map((message) => ({
       id: message.id,
       senderId: message.senderId,
       body: message.body,

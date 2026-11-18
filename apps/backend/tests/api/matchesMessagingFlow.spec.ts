@@ -234,7 +234,21 @@ describe("matches + messaging flow", () => {
         return null;
       }
       if (args?.include?.messages) {
-        const ordered = [...messages].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+        // Honour the route's orderBy (createdAt, then id; asc or desc) like Prisma would.
+        const orderBy = args.include.messages.orderBy;
+        const entries = (Array.isArray(orderBy) ? orderBy : orderBy ? [orderBy] : []) as Array<
+          Record<string, "asc" | "desc">
+        >;
+        const ordered = [...messages].sort((left, right) => {
+          for (const entry of entries) {
+            for (const [field, direction] of Object.entries(entry)) {
+              const l = field === "createdAt" ? left.createdAt.getTime() : (left as any)[field];
+              const r = field === "createdAt" ? right.createdAt.getTime() : (right as any)[field];
+              if (l !== r) return (l < r ? -1 : 1) * (direction === "desc" ? -1 : 1);
+            }
+          }
+          return 0;
+        });
         const take = args.include.messages.take as number | undefined;
         const selected = typeof take === "number" ? ordered.slice(0, take) : ordered;
         return {
