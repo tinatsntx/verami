@@ -84,7 +84,7 @@ describeDb("GET /v1/matches/chat/messages (database)", () => {
     const res = await request(app)
       .get("/v1/matches/chat/messages")
       .set("Authorization", `Bearer ${token}`)
-      .query({ email: `chat-history-${runTag}@example.test`, matchId });
+      .query({ matchId });
 
     expect(res.status).toBe(200);
     const ids = res.body.messages.map((m: { id: string }) => m.id);

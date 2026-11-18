@@ -197,7 +197,7 @@ export function MatchCard({
     setMessagesLoadFailed(false);
     setChatError(null);
     lastMessagesRequestAtRef.current = Date.now();
-    fetchMatchChatMessages(viewerEmail, chat.matchId)
+    fetchMatchChatMessages(chat.matchId)
       .then((response) => {
         if (cancelled) return;
         const list = response.messages;
@@ -223,7 +223,7 @@ export function MatchCard({
     return () => {
       cancelled = true;
     };
-  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded, messagesLoadAttempt]);
+  }, [chat?.matchId, chat?.canChat, messagesLoaded, messagesLoadAttempt]);
 
   useEffect(() => {
     const matchId = chat?.matchId;
@@ -238,7 +238,7 @@ export function MatchCard({
       if (Date.now() - lastMessagesRequestAtRef.current < CHAT_REFRESH_MIN_GAP_MS) return;
       refreshInFlightRef.current = true;
       lastMessagesRequestAtRef.current = Date.now();
-      fetchMatchChatMessages(viewerEmail, matchId)
+      fetchMatchChatMessages(matchId)
         .then((response) => {
           if (cancelled) return;
           const serverIds = new Set(response.messages.map((message) => message.id));
@@ -280,7 +280,7 @@ export function MatchCard({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", refresh);
     };
-  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded]);
+  }, [chat?.matchId, chat?.canChat, messagesLoaded]);
 
   useEffect(() => {
     if (messagesEndRef.current) {

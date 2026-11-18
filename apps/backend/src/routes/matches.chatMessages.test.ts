@@ -78,6 +78,15 @@ function getMessages(viewerId: string, query: Record<string, unknown> = {}) {
     .query({ email: "viewer@example.test", matchId: MATCH_ID, ...query });
 }
 
+// Same request with exactly the query given (no default email), as current web clients send it.
+function getMessagesWithQuery(viewerId: string, query: Record<string, unknown>) {
+  const token = jwt.sign({ sub: viewerId }, JWT_SECRET);
+  return request(createApp())
+    .get("/v1/matches/chat/messages")
+    .set("Authorization", `Bearer ${token}`)
+    .query(query);
+}
+
 describe("GET /v1/matches/chat/messages", () => {
   const savedFaceCheckMode = process.env.FACE_CHECK_MODE;
 
@@ -231,5 +240,68 @@ describe("GET /v1/matches/chat/messages", () => {
 
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ ok: false, error: "match_not_found" });
+  });
+
+  describe("email in the query", () => {
+    it("returns the messages when no email is sent (the viewer comes from the session)", async () => {
+      messages = buildMessages(3);
+
+      const res = await getMessagesWithQuery(VIEWER_ID, { matchId: MATCH_ID });
+
+      expect({ status: res.status, body: res.body }).toMatchObject({ status: 200, body: { ok: true } });
+      expect(res.body.messages.map((m: { id: string }) => m.id)).toEqual(["msg-001", "msg-002", "msg-003"]);
+    });
+
+    it("honours limit when no email is sent", async () => {
+      const res = await getMessagesWithQuery(VIEWER_ID, { matchId: MATCH_ID, limit: 2 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.messages.map((m: { id: string }) => m.id)).toEqual(["msg-104", "msg-105"]);
+    });
+
+    it("still accepts a valid email from older clients", async () => {
+      messages = buildMessages(3);
+
+      const res = await getMessagesWithQuery(VIEWER_ID, { email: "viewer@example.test", matchId: MATCH_ID });
+
+      expect(res.status).toBe(200);
+      expect(res.body.messages.map((m: { id: string }) => m.id)).toEqual(["msg-001", "msg-002", "msg-003"]);
+    });
+
+    it.each([["not-an-email"], [""], ["   "]])("still rejects an invalid email value %j", async (email) => {
+      const res = await getMessagesWithQuery(VIEWER_ID, { email, matchId: MATCH_ID });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+      expect(Object.keys(res.body.error.details.fields)).toEqual(["email"]);
+      // The member-block guard reads only the match's two member ids before validation runs;
+      // the route itself must reject the request without loading any messages.
+      expect(matchFindUnique.mock.calls.some(([args]) => args?.include?.messages)).toBe(false);
+    });
+
+    it("still requires matchId", async () => {
+      const res = await getMessagesWithQuery(VIEWER_ID, {});
+
+      expect(res.status).toBe(400);
+      expect(matchFindUnique).not.toHaveBeenCalled();
+    });
+
+    // validate() replaces .strict() with .passthrough() unless VALIDATION_STRICT_MODE=1 (read
+    // once at module load), so by default an unknown key is let through, before and after.
+    it("treats an unknown extra key the same as before (passthrough in the default mode)", async () => {
+      messages = buildMessages(3);
+
+      const withEmail = await getMessagesWithQuery(VIEWER_ID, {
+        email: "viewer@example.test",
+        matchId: MATCH_ID,
+        unexpected: "1",
+      });
+      expect(withEmail.status).toBe(200);
+
+      const res = await getMessagesWithQuery(VIEWER_ID, { matchId: MATCH_ID, unexpected: "1" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.messages).toHaveLength(3);
+    });
   });
 });

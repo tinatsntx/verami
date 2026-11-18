@@ -246,7 +246,7 @@ describe("MatchCard chat messages", () => {
     expect(await screen.findByText("Hello from Jamie")).toBeInTheDocument();
     expect(screen.queryByText("Loading messages...")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith("viewer@example.com", "chat-1");
+    expect(fetchMock).toHaveBeenCalledWith("chat-1");
   });
 
   it("shows the error once and does not refetch automatically after a failure", async () => {
@@ -271,7 +271,7 @@ describe("MatchCard chat messages", () => {
 
   it("loads the new match's messages when the item changes, ignoring a slow previous response", async () => {
     let resolveFirst: (value: Awaited<ReturnType<typeof matchesApi.fetchMatchChatMessages>>) => void = () => {};
-    const fetchMock = vi.spyOn(matchesApi, "fetchMatchChatMessages").mockImplementation((_email, matchId) => {
+    const fetchMock = vi.spyOn(matchesApi, "fetchMatchChatMessages").mockImplementation((matchId) => {
       if (matchId === "chat-1") {
         return new Promise((resolve) => {
           resolveFirst = resolve;
@@ -289,7 +289,7 @@ describe("MatchCard chat messages", () => {
         <MatchCard viewerEmail="viewer@example.com" viewerVerificationLevel={2} item={chatItem("match-1", "chat-1")} />
       </MemoryRouter>,
     );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("viewer@example.com", "chat-1"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("chat-1"));
 
     rerender(
       <MemoryRouter>
@@ -298,7 +298,7 @@ describe("MatchCard chat messages", () => {
     );
 
     expect(await screen.findByText("Hi from the second match")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith("viewer@example.com", "chat-2");
+    expect(fetchMock).toHaveBeenCalledWith("chat-2");
 
     await act(async () => {
       resolveFirst({
@@ -406,7 +406,7 @@ describe("MatchCard chat refresh", () => {
     expect(await screen.findByText("Are you free Friday?")).toBeInTheDocument();
     expect(screen.queryByText("Loading messages...")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenLastCalledWith("viewer@example.com", "chat-1");
+    expect(fetchMock).toHaveBeenLastCalledWith("chat-1");
   });
 
   it("does not refresh while the tab is hidden and refreshes once when it becomes visible", async () => {

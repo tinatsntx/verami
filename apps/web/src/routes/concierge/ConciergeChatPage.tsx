@@ -2450,7 +2450,7 @@ export function ConciergeChatPage() {
       setChatLoadingId(suggestion.id);
       setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
       try {
-        const response = await fetchMatchChatMessages(email, chat.matchId);
+        const response = await fetchMatchChatMessages(chat.matchId);
         setChatMessagesById((prev) => ({ ...prev, [suggestion.id]: response.messages }));
         const lastMessage = response.chat.lastMessage
           ? response.chat.lastMessage
