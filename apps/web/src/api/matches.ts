@@ -120,8 +120,9 @@ type ChatMessagesResponse = {
   messages: MatchChatMessage[];
 };
 
-export async function fetchMatchChatMessages(email: string, matchId: string, limit?: number) {
-  const params = new URLSearchParams({ email, matchId });
+// The server identifies the viewer from the session; no email goes in the request address.
+export async function fetchMatchChatMessages(matchId: string, limit?: number) {
+  const params = new URLSearchParams({ matchId });
   if (limit) {
     params.set("limit", String(limit));
   }

@@ -464,7 +464,7 @@ export function DashboardMessagesPage() {
     let active = true;
     setSelectedMatchLoading(true);
     setMatchError(null);
-    void fetchMatchChatMessages(viewerEmail, selectedMatchId, 120)
+    void fetchMatchChatMessages(selectedMatchId, 120)
       .then((response) => {
         if (!active) return;
         setSelectedMatchMessages(response.messages);
