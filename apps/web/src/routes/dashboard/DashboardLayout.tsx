@@ -25,8 +25,7 @@ export function DashboardLayout() {
       <div className={`${warmSurface ? "warm-spark spark-dashboard" : ""} mx-auto flex w-full max-w-7xl gap-7 px-4 py-5 md:px-6 md:py-8`}>
         <aside className="sticky top-8 hidden h-fit w-60 shrink-0 rounded-3xl border border-slate-200/80 bg-white p-4 md:block">
           <Link to="/dashboard" className="mb-6 flex items-center gap-2 px-3 py-2">
-            <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" />
-            <span className="text-xl font-semibold tracking-tight text-brand-900">verami</span>
+            <img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" />
           </Link>
           <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Your space</p>
           <nav aria-label="Account navigation" className="flex flex-col gap-1">
@@ -41,8 +40,7 @@ export function DashboardLayout() {
         <main className="verami-form min-w-0 flex-1">
           <div className="mb-5 flex min-h-11 items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <Link to="/dashboard" className="flex items-center gap-2">
-              <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-8 w-8 md:hidden" />
-              <span className="text-lg font-semibold tracking-tight text-brand-900 md:hidden">verami</span>
+              <img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0 md:hidden" />
               <span className="hidden text-sm text-slate-500 md:inline">Connection, with intention.</span>
             </Link>
             <Link to="/dashboard/settings" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm text-slate-600">

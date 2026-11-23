@@ -117,12 +117,7 @@ export function IntakeLayout() {
         <header className="mb-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-            <img
-              src="/media/verami/verami_logo_mark.svg"
-              alt="Verami logo"
-              className="h-9 w-9"
-            />
-            <span className="text-lg font-semibold tracking-tight text-brand-900">verami</span>
+              <img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" />
             </div>
             <Link to="/dashboard" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">Your account →</Link>
           </div>

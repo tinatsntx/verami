@@ -3,7 +3,7 @@ export function HomeScreenHelp() {
     <details className="rounded-2xl border border-slate-200 bg-white/60 p-4 text-sm text-slate-600">
       <summary className="min-h-11 cursor-pointer py-1 font-medium">Add Verami to your Home Screen</summary>
       <div className="mt-3 flex items-center gap-3">
-        <img src="/media/verami/verami_logo_mark.svg" alt="Verami icon" className="h-14 w-14 shrink-0 rounded-xl border border-brand-100 bg-white p-2" />
+        <img src="/media/verami/brand-2026-11/verami-icon-flat.svg" alt="Verami icon" className="h-14 w-14 shrink-0 rounded-xl border border-brand-100 bg-white p-2" />
         <p>One tap to come back. No more searching your email.</p>
       </div>
       <p className="mt-4">On iPhone, open <strong className="break-all">intake.verami.app</strong> in Safari, then:</p>
