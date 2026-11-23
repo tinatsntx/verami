@@ -66,9 +66,10 @@ assert.match(text(landing, "index.html"), /brand-2026-11\/verami-wordmark\.svg/)
 assert.match(text(landing, "index.html"), /property="og:image" content="https:\/\/www\.verami\.app\/brand-2026-11\/social-preview\.png"/);
 assert.match(text(web, "index.html"), /sizes="180x180" href="\/media\/verami\/brand-2026-11\/apple-touch-icon-180\.png"/);
 const manifest = JSON.parse(text(web, "public/manifest.webmanifest"));
+assert.deepEqual(dimensions(read(web, `public/${webRelease}/verami-icon-flat-192.png`)), [192, 192]);
 assert.equal(manifest.theme_color, "#46273F");
 assert.equal(manifest.background_color, "#FEFAF1");
-assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["512x512", "1024x1024"]);
+assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512", "1024x1024"]);
 for (const icon of manifest.icons) {
   assert(icon.src.startsWith(`/${webRelease}/`));
   assert.equal(icon.purpose, "any");
