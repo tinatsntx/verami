@@ -834,7 +834,7 @@ export function DashboardMessagesPage() {
         createdAt: message.createdAt,
         direction: message.role === 'assistant' ? 'incoming' : 'outgoing',
         senderName: message.role === 'assistant' ? 'Verami Concierge' : 'You',
-        avatarUrl: message.role === 'assistant' ? '/media/verami/verami_logo_mark.svg' : null,
+        avatarUrl: message.role === 'assistant' ? '/media/verami/brand-2026-11/verami-icon-flat.svg' : null,
       }));
     }
     return selectedMatchMessages.map((message) => ({

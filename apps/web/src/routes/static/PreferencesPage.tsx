@@ -13,8 +13,7 @@ export function PreferencesPage() {
           to="/launch-gate"
           className="inline-flex min-h-11 items-center gap-2 text-lg font-semibold text-brand-900"
         >
-          <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-8 w-8" />
-          verami
+          <img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" />
         </Link>
         <h1 className="mt-6 text-3xl font-semibold tracking-tight">
           Stay in touch, on your terms.

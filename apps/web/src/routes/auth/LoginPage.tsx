@@ -231,7 +231,7 @@ export function LoginPage() {
         <div className="spark-login-grid grid w-full lg:grid-cols-[1.1fr_0.9fr]">
           <section className="spark-login-form flex flex-col justify-center gap-6 bg-white p-6 sm:p-10">
             <div className="space-y-3">
-              <Link to="/launch-gate" aria-label="Verami home" className="mb-6 inline-flex min-h-11 items-center gap-2"><img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" /><span className="text-xl font-semibold tracking-tight text-brand-900">verami</span></Link>
+              <Link to="/launch-gate" aria-label="Verami home" className="mb-6 inline-flex min-h-11 items-center gap-2"><img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" /></Link>
               <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Good to have you here.</h1>
               <p className="text-sm text-slate-600 sm:text-base">
                 Create your account or log in to continue your next chapter.

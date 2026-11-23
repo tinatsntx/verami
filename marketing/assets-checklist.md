@@ -1,9 +1,9 @@
 # Verami Directory Assets Checklist
 
-- [ ] Logo SVG
-- [ ] Logo PNG transparent
-- [ ] Square app icon 1024x1024
-- [ ] Favicon assets
+- [x] Logo SVG: [approved wordmark](../landing/brand-2026-11/verami-wordmark.svg) and [reversed wordmark](../landing/brand-2026-11/verami-wordmark-reverse.svg)
+- [x] [Transparent wordmark PNG](../landing/brand-2026-11/verami-wordmark.png)
+- [x] [Square app icon 1024x1024](../landing/brand-2026-11/verami-icon-flat-1024.png)
+- [x] [Approved favicon assets](../landing/brand-2026-11/)
 - [ ] Product screenshots desktop
 - [ ] Product screenshots mobile/responsive
 - [ ] Guided intake screenshot

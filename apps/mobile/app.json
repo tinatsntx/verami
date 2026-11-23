@@ -5,6 +5,7 @@
     "scheme": "verami",
     "version": "0.0.1",
     "orientation": "portrait",
+    "icon": "./assets/verami-icon-flat-1024.png",
     "platforms": ["ios", "android"],
     "assetBundlePatterns": ["**/*"]
   }

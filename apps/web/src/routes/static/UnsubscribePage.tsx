@@ -35,7 +35,7 @@ export function UnsubscribePage() {
   return (
     <main className="verami-canvas min-h-screen px-4 py-8">
       <section className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-        <img src="/media/verami/verami_logo_mark.svg" alt="Verami" className="mb-6 h-10 w-10" />
+        <img src="/media/verami/brand-2026-11/verami-icon-flat.svg" alt="Verami" className="mb-6 h-10 w-10" />
         <h1 className="text-3xl font-semibold tracking-tight">
           {done ? 'Your email choice is saved' : 'Unsubscribe from email'}
         </h1>

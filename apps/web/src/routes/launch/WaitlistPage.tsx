@@ -73,8 +73,7 @@ export function WaitlistPage() {
     <main className="warm-spark spark-waitlist min-h-screen px-4 py-10 sm:px-8">
       <div className="spark-entry-panel mx-auto flex w-full max-w-3xl flex-col gap-8 bg-white p-8 sm:p-12">
         <Link to="/launch-gate" aria-label="Verami home" className="inline-flex w-fit min-h-11 items-center gap-2">
-          <img src="/media/verami/verami_logo_mark.svg" alt="" className="h-9 w-9" />
-          <span className="text-xl font-semibold text-brand-900">verami</span>
+          <img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" />
         </Link>
         <div className="space-y-3">
           <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.waitlist.header.title}</h1>

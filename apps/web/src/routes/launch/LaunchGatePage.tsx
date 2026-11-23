@@ -426,7 +426,7 @@ export function LaunchGatePage() {
     <main className="verami-canvas verami-form min-h-screen px-4 py-5 sm:px-8 sm:py-12">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_20px_70px_rgba(30,27,75,0.06)] sm:p-10">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2"><img src="/media/verami/verami_logo_mark.svg" alt="" className="h-8 w-8" /><span className="text-lg font-semibold tracking-tight text-brand-900">verami</span></div>
+          <div className="flex items-center gap-2"><img src="/media/verami/brand-2026-11/verami-wordmark.svg" alt="Verami" width={128} height={33} className="h-auto w-28 shrink-0" /></div>
           <button
             type="button"
             className="text-sm font-semibold text-brand-700 underline underline-offset-2"

@@ -34,7 +34,7 @@ export function MessageBubble({
       {!outgoing ? (
         showAvatar ? (
           <img
-            src={avatarUrl ?? "/media/verami/verami_logo_mark.svg"}
+            src={avatarUrl ?? "/media/verami/brand-2026-11/verami-icon-flat.svg"}
             alt={senderName ?? "Match"}
             className="h-7 w-7 rounded-full border border-slate-200 object-cover"
             loading="lazy"

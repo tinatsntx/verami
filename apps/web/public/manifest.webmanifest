@@ -5,11 +5,17 @@
   "start_url": "/login",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fff8f2",
-  "theme_color": "#755281",
+  "background_color": "#FEFAF1",
+  "theme_color": "#46273F",
   "icons": [
     {
-      "src": "/media/verami/verami_app_icon_1024.png",
+      "src": "/media/verami/brand-2026-11/verami-icon-flat-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/media/verami/brand-2026-11/verami-icon-flat-1024.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
