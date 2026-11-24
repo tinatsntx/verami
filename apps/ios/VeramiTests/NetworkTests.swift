@@ -231,4 +231,71 @@ final class NetworkTests: XCTestCase {
         do { let _ = try await pending.value; XCTFail("A signed-out request succeeded") } catch {}
         XCTAssertNil(try keychain.read())
     }
+    func testServerRejectedTokenRefreshesOnceAndRetries() async throws {
+        // The device clock is behind, so the app still thinks "stale" is valid; the server does not.
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "stale", refreshToken: "refresh", expiresAt: .distantFuture))
+        NetworkFixture.shared.reset { request in
+            if request.url!.path == "/v1/auth/native/refresh" {
+                return (200, Data(#"{"accessToken":"fresh","refreshToken":"next","expiresIn":900}"#.utf8), 0)
+            }
+            return request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh" ? (200, Data(#"{"ok":true}"#.utf8), 0) : (401, Data(), 0)
+        }
+        let api = client(keychain)
+        let result: OKResponse = try await api.request("/private", method: "POST", body: Data("{}".utf8))
+        XCTAssertTrue(result.ok)
+        let recorded = NetworkFixture.shared.recorded
+        XCTAssertEqual(recorded.map { $0.url!.path }, ["/private", "/v1/auth/native/refresh", "/private"])
+        XCTAssertEqual(try keychain.read()?.refreshToken, "next")
+    }
+    func testRejectionAfterRefreshStillEndsTheSession() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        try keychain.save(.init(accessToken: "stale", refreshToken: "refresh", expiresAt: .distantFuture))
+        NetworkFixture.shared.reset { request in
+            request.url!.path == "/v1/auth/native/refresh"
+                ? (200, Data(#"{"accessToken":"fresh","refreshToken":"next","expiresIn":900}"#.utf8), 0)
+                : (401, Data(), 0)
+        }
+        let api = client(keychain)
+        do { let _: OKResponse = try await api.request("/private"); XCTFail("Accepted a repeated 401") } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
+        XCTAssertEqual(NetworkFixture.shared.recorded.filter { $0.url!.path == "/v1/auth/native/refresh" }.count, 1)
+    }
+    @MainActor func testFreshInstallStartsSignedOutAndRevokesTheLeftoverSession() async throws {
+        let keychain = KeychainStore(service: "verami.tests.\(UUID().uuidString)"); defer { try? keychain.clear() }
+        let suite = "verami.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        try keychain.save(.init(accessToken: "left-behind", refreshToken: "old-refresh", expiresAt: .distantFuture))
+        let body = LockedData()
+        NetworkFixture.shared.reset { request in
+            if request.url!.path == "/v1/auth/native/logout", let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+                while stream.hasBytesAvailable { let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }; data.append(buffer, count: count) }
+                body.value = data
+                return (200, Data(#"{"ok":true}"#.utf8), 0)
+            }
+            return (500, Data(), 0)
+        }
+        let store = AppStore(api: client(keychain), keychain: keychain, defaults: defaults)
+        await store.restore()
+        XCTAssertEqual(store.phase, .welcome)
+        XCTAssertNil(try keychain.read())
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(body.value)) as? [String: String])
+        XCTAssertEqual(sent["refreshToken"], "old-refresh")
+        // Later launches keep a session the member signed in to after installing.
+        try keychain.save(.init(accessToken: "member", refreshToken: "refresh", expiresAt: .distantFuture))
+        let relaunched = AppStore(api: client(keychain), keychain: keychain, defaults: defaults)
+        await relaunched.restore()
+        XCTAssertEqual(relaunched.phase, .member)
+        XCTAssertNotNil(try keychain.read())
+    }
+    func testServerTimestampsParseWithAndWithoutFractionalSeconds() throws {
+        XCTAssertEqual(try XCTUnwrap("2026-09-10T09:00:00.250Z".isoDate).timeIntervalSince1970, 1_789_030_800.25, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap("2026-09-10T09:00:00Z".isoDate).timeIntervalSince1970, 1_789_030_800, accuracy: 0.001)
+        XCTAssertNil("not a date".isoDate)
+        let merged = Message.merging(
+            [Message(id: "b", text: "", isYou: true, createdAt: "2026-09-10T09:00:01.000Z")],
+            [Message(id: "c", text: "", isYou: true, createdAt: "2026-09-10T09:00:00Z"), Message(id: "a", text: "", isYou: true, createdAt: "2026-09-10T09:00:01Z")])
+        XCTAssertEqual(merged.map(\.id), ["c", "a", "b"])
+    }
 }

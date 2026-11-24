@@ -60,15 +60,26 @@ actor APIClient {
     }
     func data(_ path: String, method: String = "GET", body: Data? = nil, authenticated: Bool = true, headers: [String: String] = [:]) async throws -> Data {
         let generation = sessionGeneration
-        let token = authenticated ? try await validToken() : nil
+        var token = authenticated ? try await validToken() : nil
         if authenticated && generation != sessionGeneration { throw CancellationError() }
-        let request = try Self.makeRequest(baseURL: baseURL, path: path, method: method, body: body, token: token, headers: headers)
-        let (data, response) = try await session.data(for: request)
-        if authenticated && generation != sessionGeneration { throw CancellationError() }
-        guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
-        if response.statusCode == 401 { throw APIError.unauthorized }
-        guard (200..<300).contains(response.statusCode) else { throw Self.responseError(status: response.statusCode, data: data) }
-        return data
+        var refreshedAfterRejection = false
+        while true {
+            let request = try Self.makeRequest(baseURL: baseURL, path: path, method: method, body: body, token: token, headers: headers)
+            let (data, response) = try await session.data(for: request)
+            if authenticated && generation != sessionGeneration { throw CancellationError() }
+            guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+            if response.statusCode == 401 {
+                // This device's clock can disagree with the server's. Refresh once before treating the
+                // session as ended; the server rejected the request before acting on it, so a retry is safe.
+                guard let rejected = token, !refreshedAfterRejection else { throw APIError.unauthorized }
+                refreshedAfterRejection = true
+                token = try await validToken(replacing: rejected)
+                if generation != sessionGeneration { throw CancellationError() }
+                continue
+            }
+            guard (200..<300).contains(response.statusCode) else { throw Self.responseError(status: response.statusCode, data: data) }
+            return data
+        }
     }
     static func responseError(status: Int, data: Data) -> APIError {
         // Only present explicit public messages. Never expose server internals or response bodies.
@@ -78,9 +89,12 @@ actor APIClient {
         let message = envelope?["userMessage"] as? String ?? (envelope?["error"] as? [String: Any])?["message"] as? String
         return .server(status, message ?? (status == 429 ? "Please pause a moment before trying again." : status == 403 ? "This feature isn’t available for your account yet." : "Something went wrong. Please try again."))
     }
-    private func validToken() async throws -> String {
+    /// `rejected` is an access token the server just answered with 401: refresh it even if the local
+    /// expiry says it is still valid, unless another request has already replaced it.
+    private func validToken(replacing rejected: String? = nil) async throws -> String {
         guard let credentials = try rotatedCredentials ?? keychain.read() else { throw APIError.unauthorized }
-        if credentials.expiresAt > Date().addingTimeInterval(60) { return credentials.accessToken }
+        if let rejected { if credentials.accessToken != rejected { return credentials.accessToken } }
+        else if credentials.expiresAt > Date().addingTimeInterval(60) { return credentials.accessToken }
         if let refreshTask { return try await refreshTask.value.accessToken }
         let generation = sessionGeneration
         let task = Task<SessionCredentials, Error> {
@@ -99,14 +113,29 @@ actor APIClient {
     }
     func consumeChanges(after cursor: String?, receive: @escaping @Sendable (String, MobileChange) async -> Void) async throws {
         let generation = sessionGeneration
-        let token = try await validToken()
+        var token = try await validToken()
         var headers = ["Accept": "text/event-stream"]
         if let cursor { headers["Last-Event-ID"] = cursor }
-        var request = try Self.makeRequest(baseURL: baseURL, path: "/v1/mobile/events", token: token, headers: headers)
-        request.timeoutInterval = 45
-        let (bytes, response) = try await streamSession.bytes(for: request)
-        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
-        if http.statusCode == 401 { throw APIError.unauthorized }
+        var refreshedAfterRejection = false
+        var opened: (URLSession.AsyncBytes, HTTPURLResponse)
+        while true {
+            var request = try Self.makeRequest(baseURL: baseURL, path: "/v1/mobile/events", token: token, headers: headers)
+            request.timeoutInterval = 45
+            let (bytes, response) = try await streamSession.bytes(for: request)
+            guard generation == sessionGeneration else { throw CancellationError() }
+            guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+            if http.statusCode == 401 {
+                // Same single refresh as `data(_:)`: a skewed clock must not end the session.
+                guard !refreshedAfterRejection else { throw APIError.unauthorized }
+                refreshedAfterRejection = true
+                token = try await validToken(replacing: token)
+                guard generation == sessionGeneration else { throw CancellationError() }
+                continue
+            }
+            opened = (bytes, http)
+            break
+        }
+        let (bytes, http) = opened
         guard http.statusCode == 200 else { throw APIError.unavailable }
         var eventID = ""
         for try await line in bytes.lines {

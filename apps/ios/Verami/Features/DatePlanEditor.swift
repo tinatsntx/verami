@@ -55,7 +55,7 @@ struct DateCalendarEditor: UIViewControllerRepresentable {
         return controller
     }
     func updateUIViewController(_ controller: EKEventEditViewController, context: Context) {}
-    final class Coordinator: NSObject, EKEventEditViewDelegate {
+    @MainActor final class Coordinator: NSObject, @preconcurrency EKEventEditViewDelegate {
         let dismiss: DismissAction
         init(dismiss: DismissAction) { self.dismiss = dismiss }
         func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) { dismiss() }

@@ -36,9 +36,14 @@ final class AppStore {
     private var connectionGeneration = 0
     private var eventCursor: String?
     let api: APIClient
-    let keychain = KeychainStore()
+    let keychain: KeychainStore
+    private let defaults: UserDefaults
     private var generation = 0
-    init(api: APIClient = APIClient()) { self.api = api }
+    init(api: APIClient = APIClient(), keychain: KeychainStore = .init(), defaults: UserDefaults = .standard) {
+        self.api = api; self.keychain = keychain; self.defaults = defaults
+    }
+    /// Stored in app data, which is deleted with the app; Keychain items are not.
+    static let installMarkerKey = "verami.installMarker"
 
     func restore() async {
         if ProcessInfo.processInfo.arguments.contains("--preview") {
@@ -49,6 +54,16 @@ final class AppStore {
             return
         }
         do {
+            if !defaults.bool(forKey: Self.installMarkerKey) {
+                // A fresh install (or a reinstall) starts signed out, even if an older session is still in the Keychain.
+                let leftover = try? keychain.read()
+                try keychain.clear()
+                defaults.set(true, forKey: Self.installMarkerKey)
+                if let leftover {
+                    let _: OKResponse? = try? await api.request("/v1/auth/native/logout", method: "POST", body: APIClient.json(["refreshToken": leftover.refreshToken]), authenticated: false)
+                }
+                return
+            }
             guard try keychain.read() != nil else { return }
             phase = .member
             await refresh()
@@ -230,6 +245,16 @@ final class AppStore {
             do { try await Task.sleep(for: .seconds(retry)) } catch { return }
             retry = min(retry * 2, 30)
         }
+    }
+    /// The server lowers its unread count when a conversation is marked read, but the dashboard only
+    /// shows it on the next load. Reload once when this marks an unread conversation as read.
+    func conversationRead(_ matchID: String) async {
+        guard !isPreview else { return }
+        let wasUnread = connectionItems.contains { $0.id == matchID && $0.unread }
+            || dashboard?.messages.matches.contains { $0.id == matchID && $0.unread } == true
+        guard wasUnread else { return }
+        if let index = connectionItems.firstIndex(where: { $0.id == matchID }) { connectionItems[index].unread = false }
+        await refresh()
     }
     private func changed(cursor: String?, generation revision: Int) async {
         guard revision == generation, !Task.isCancelled else { return }

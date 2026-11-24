@@ -15,6 +15,8 @@ struct ConversationView: View {
     @State private var cards: [VeraActionCard] = []
     @State private var chosenCard: VeraActionCard?
     @State private var chosenConnectionID = ""
+    /// The connection Vera's current cards were written for; the picker may have moved on since.
+    @State private var cardsConnectionID = ""
     @Environment(AppStore.self) private var store
     @State private var messages: [Message] = []
     @State private var savedDraft = ConversationDrafts.Draft()
@@ -75,7 +77,10 @@ struct ConversationView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Waiting to send").font(.headline)
                             Text(savedDraft.pendingText ?? "").font(.subheadline)
-                            Button("Retry this message") { Task { await send() } }.disabled(!canCompose)
+                            HStack(spacing: 18) {
+                                Button("Retry this message") { Task { await send() } }.disabled(!canCompose).frame(minHeight: 44)
+                                Button("Don’t send", role: .destructive) { discardPending() }.frame(minHeight: 44)
+                            }
                             Text("Retry keeps the same message identifier, so it won’t send twice.").font(.caption).foregroundStyle(Palette.secondary)
                         }.padding(18).card()
                     }
@@ -107,7 +112,7 @@ struct ConversationView: View {
                 await load()
             }
             .sheet(item: $chosenCard) { card in
-                VeraCardReview(card: card, connection: contextConnection ?? store.connections.first(where: { $0.id == chosenConnectionID }))
+                VeraCardReview(card: card, connection: contextConnection ?? store.connections.first(where: { $0.id == cardsConnectionID }))
             }
             .onChange(of: savedDraft) { _, _ in persistDraft() }
             .onChange(of: store.liveRevision) { _, _ in Task { await load() } }
@@ -179,13 +184,14 @@ struct ConversationView: View {
                 messages = Message.merging(messages, result.messages)
                 if older || nextCursor == nil && messages.count <= 100 { nextCursor = result.thread.nextCursor }
             } else if case .connection(let connection) = destination {
-                let path = "/v1/matches/chat/messages?email=\(APIClient.segment(store.email))&matchId=\(APIClient.segment(connection.id))&limit=100" + (older ? "&before=\(APIClient.segment(nextCursor ?? ""))" : "")
+                let path = "/v1/matches/chat/messages?matchId=\(APIClient.segment(connection.id))&limit=100" + (older ? "&before=\(APIClient.segment(nextCursor ?? ""))" : "")
                 let result: ChatEnvelope = try await store.api.request(path)
                 guard store.accountID == account, store.phase == .member, !Task.isCancelled else { return }
                 messages = Message.merging(messages, result.messages.map(\.message)); chat = result.chat
                 if older || nextCursor == nil && messages.count <= 100 { nextCursor = result.nextCursor }
                 if !older && !scrolledBack, let newest = result.messages.last {
-                    let _: OKResponse? = try? await store.api.request("/v1/me/matches/\(connection.id)/read", method: "POST", body: APIClient.json(["messageId": newest.id]))
+                    let marked: OKResponse? = try? await store.api.request("/v1/me/matches/\(connection.id)/read", method: "POST", body: APIClient.json(["messageId": newest.id]))
+                    if marked?.ok == true { await store.conversationRead(connection.id) }
                 }
             }
             if !scrolledBack { scrollRevision += 1 }
@@ -201,6 +207,7 @@ struct ConversationView: View {
         let account = store.accountID
         if savedDraft.pendingText == nil { savedDraft.pendingMode = mode.rawValue; savedDraft.pendingConnectionID = chosenConnectionID }
         guard let (text, requestID) = savedDraft.prepare() else { return }
+        let requestConnectionID = savedDraft.pendingConnectionID ?? ""
         if !store.isPreview {
             do { try store.drafts.save(savedDraft, account: store.accountID, conversation: conversationID) }
             catch { self.error = "Your message couldn’t be saved for retry. Please try again."; return }
@@ -211,13 +218,14 @@ struct ConversationView: View {
             if store.isPreview {
                 messages.append(Message(id: UUID().uuidString, text: text, isYou: true, createdAt: Date().ISO8601Format()))
                 if destination.isVera {
+                    cardsConnectionID = requestConnectionID
                     cards = [.init(id: UUID().uuidString, kind: mode == .comms ? "message_draft" : mode == .planner ? "plan_idea" : mode == .profile ? "profile_draft" : "reflection", text: mode == .planner ? "A relaxed coffee and a browse around a local bookshop." : mode == .profile ? "Curious about the world, happiest with a good book and an unhurried walk." : "What’s a little thing that made your week better?", trackingId: "preview", requiresConfirm: true)]
                     messages.append(Message(id: UUID().uuidString, text: "Here’s an example of the kind of guidance I can offer: start with something you’re genuinely curious about. A small, specific question often feels warmer than a perfect opening line. What caught your attention?", isYou: false, createdAt: Date().ISO8601Format())) }
             } else if destination.isVera {
                 struct Request: Encodable { let text: String; let mode: String; let clientRequestId: String; let context: [String: String] }
                 let result: ConciergeReply = try await store.api.request("/v1/concierge/message", method: "POST", body: APIClient.json(Request(text: text, mode: savedDraft.pendingMode ?? mode.rawValue, clientRequestId: requestID, context: (savedDraft.pendingConnectionID ?? "").isEmpty ? [:] : ["matchId": savedDraft.pendingConnectionID!])))
                 guard account == store.accountID, store.phase == .member else { return }
-                cards = result.actionCards ?? []
+                cards = result.actionCards ?? []; cardsConnectionID = requestConnectionID
                 let sentMessage = Message(id: result.requestMessage?.id ?? UUID().uuidString, text: text, isYou: true, createdAt: result.requestMessage?.createdAt ?? Date().ISO8601Format())
                 messages = Message.merging(messages, [sentMessage, Message(id: result.threadMessage.id, text: result.assistantText, isYou: false, createdAt: result.threadMessage.createdAt)])
             } else if case .connection(let connection) = destination {
@@ -228,11 +236,19 @@ struct ConversationView: View {
             savedDraft.sent(); composing = false; scrolledBack = false; scrollRevision += 1; persistDraft()
         } catch {
             guard account == store.accountID else { return }
-            if case APIError.server(let status, _) = error, [400, 403, 404, 422].contains(status) {
-                savedDraft.pendingText = nil; savedDraft.requestID = nil; savedDraft.pendingMode = nil; savedDraft.pendingConnectionID = nil; persistDraft()
-            }
+            // These will fail the same way on every retry: the chat window closed (410) or Vera already
+            // used this request id (409). Release the message so the composer isn't stuck behind it.
+            if case APIError.server(let status, _) = error, [400, 403, 404, 409, 410, 422].contains(status) { clearPending() }
             self.error = error.localizedDescription
         }
+    }
+    private func clearPending() {
+        savedDraft.pendingText = nil; savedDraft.requestID = nil; savedDraft.pendingMode = nil; savedDraft.pendingConnectionID = nil; persistDraft()
+    }
+    /// Gives up on a message that is waiting to send. Its text goes back to the composer if that is empty.
+    private func discardPending() {
+        if draft.nonEmpty == nil, let pending = savedDraft.pendingText { draft = pending }
+        clearPending()
     }
     private func consent() async {
         guard case .connection(let connection) = destination else { return }

@@ -26,7 +26,7 @@ struct Connection: Decodable, Identifiable, Hashable, Sendable {
     let partnerName: String
     let status: String
     let introWindowClosed: Bool
-    let unread: Bool
+    var unread: Bool
     var lastMessage: LastMessage?
     let warmIntro: WarmIntro?
     let plan: DatePlan?
@@ -156,8 +156,12 @@ enum PreviewContent {
 
 extension String {
     var nonEmpty: String? { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : self }
-    var isoDate: Date? { ISO8601DateFormatter().date(from: self) ?? { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: self) }() }
+    /// Server timestamps carry milliseconds, so that form is tried first. Format styles are values,
+    /// so parsing allocates no formatter.
+    var isoDate: Date? { (try? Date(self, strategy: isoWithFractionalSeconds)) ?? (try? Date(self, strategy: isoWithoutFractionalSeconds)) }
 }
+private let isoWithFractionalSeconds = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+private let isoWithoutFractionalSeconds = Date.ISO8601FormatStyle()
 
 struct NextBestAction: Decodable, Identifiable, Sendable {
     var id: String { key }
@@ -191,10 +195,9 @@ extension Message {
     static func merging(_ existing: [Message], _ incoming: [Message]) -> [Message] {
         var unique = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         for message in incoming { unique[message.id] = message }
-        return unique.values.sorted {
-            let first = $0.createdAt.isoDate ?? .distantPast, second = $1.createdAt.isoDate ?? .distantPast
-            return first == second ? $0.id < $1.id : first < second
-        }
+        // Parse each timestamp once, not on every comparison.
+        let dated = unique.values.map { ($0, $0.createdAt.isoDate ?? .distantPast) }
+        return dated.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 < $1.1 }.map(\.0)
     }
 }
 

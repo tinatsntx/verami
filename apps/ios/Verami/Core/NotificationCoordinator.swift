@@ -17,7 +17,7 @@ import Observation
         let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         await refresh(); return granted
     }
-    func clear() { openedMatchID = nil; UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UIApplication.shared.applicationIconBadgeNumber = 0 }
+    func clear() { openedMatchID = nil; UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().setBadgeCount(0) }
 }
 
 final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
