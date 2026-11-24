@@ -169,6 +169,8 @@ function formatCommandFailure(label, result) {
 const MIGRATION_ONLY_SCHEMA_SQL = `
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+${fs.readFileSync(path.join(migrationsPath, '20260915005500_restore_match_metrics_projections', 'migration.sql'), 'utf8')}
+
 CREATE OR REPLACE FUNCTION set_account_deletion_updated_at()
 RETURNS TRIGGER AS $trigger$
 BEGIN

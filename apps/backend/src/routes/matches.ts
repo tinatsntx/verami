@@ -1,3 +1,6 @@
+import { AppError } from '../middleware/errors';
+import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
+import { excludedMemberIds, memberPairIsBlocked, lockMemberPair } from "../services/memberBlocks";
 import { Router } from "express";
 import { z } from "zod";
 
@@ -81,6 +84,7 @@ const chatMessagesQuerySchema = z
     email: z.string().trim().min(1).email().optional(),
     matchId: z.string().trim().min(1),
     limit: z.coerce.number().int().min(1).max(200).optional(),
+    before: z.string().max(300).optional(),
   })
   .strict();
 
@@ -89,6 +93,7 @@ const chatMessageSendSchema = z
     email: z.string().trim().min(1).email(),
     matchId: z.string().trim().min(1),
     body: z.string().trim().min(1).max(1000),
+    clientRequestId: z.string().uuid().optional(),
     riskAcknowledged: z.boolean().optional(),
     riskDecisionId: z.string().uuid().optional(),
   })
@@ -738,6 +743,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       return;
     }
 
+    const excluded = new Set(await excludedMemberIds(seeker.id));
     const requestedLimit = limit ?? 20;
     const seekerChemistryInsights = (seeker as any).chemistryInsightsJson ?? null;
     const seekerTier = resolveMembershipTier({
@@ -790,6 +796,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       }
       res.json({
         ...cachedPayload,
+        items: cachedPayload.items.filter((item: any) => !excluded.has(item.id)),
         meta: buildMatchDropMeta(cadence, existingSlate.generatedAt, existingSlate.nextDropAt, true),
       });
       return;
@@ -810,7 +817,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     const ranker = getRankerForVariant(experiment.variant);
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
     const ranked = await ranker.rank(snapshots, rankerContext, requestedLimit);
-    const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
+    const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id && !excluded.has(entry.candidate.id));
     const rankedCandidateIds = rankedItems.map((entry) => entry.candidate.id);
     const queryableCandidateIds = rankedCandidateIds.filter((candidateId) => isUuidLike(candidateId));
 
@@ -1269,8 +1276,9 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
       return;
     }
 
+    const excluded = new Set(await excludedMemberIds(user.id));
     const dropCount = chemistryDropCount();
-    const items = payload.items.slice(0, dropCount).map((entry: any) => {
+    const items = payload.items.filter((item: any) => !excluded.has(item.id)).slice(0, dropCount).map((entry: any) => {
       const chemistryRerankApplied = Boolean(entry?.chemistryRerank?.applied);
       const existingWhy = Array.isArray(entry?.whyYoureSeeingThis)
         ? entry.whyYoureSeeingThis.filter((item: unknown) => typeof item === "string")
@@ -1470,9 +1478,11 @@ router.post(
       updateData.chatOpenedAt = null;
     }
 
-    match = await prisma.match.update({
-      where: { id: match.id },
-      data: updateData,
+    const consentMatchId = match.id;
+    match = await prisma.$transaction(async tx => {
+      await lockMemberPair(tx, viewer.id, target.id);
+      if (await memberPairIsBlocked(viewer.id, target.id, tx)) throw new Error("connection_unavailable");
+      return tx.match.update({ where: { id: consentMatchId }, data: updateData });
     });
 
     if (openedNow) {
@@ -1516,13 +1526,16 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       return;
     }
 
+    const pageSize = payload.limit ?? 100;
+    const cursor = decodeHistoryCursor(payload.before);
     const match = await prisma.match.findUnique({
       where: { id: payload.matchId },
       include: {
         // Newest `limit` messages (id breaks createdAt ties); reversed below to oldest-first.
         messages: {
+          where: beforeCursor(cursor),
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          take: payload.limit ?? 100,
+          take: pageSize + 1,
         },
       },
     });
@@ -1537,9 +1550,11 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       return;
     }
 
+    const hasOlder = match.messages.length > pageSize;
+    const page = match.messages.slice(0, pageSize);
     const windowClosed = isIntroWindowClosed(match, match.messages.length > 0);
     const chat = buildChatState(match, viewer.id, { hasMessages: match.messages.length > 0 });
-    const messages = [...match.messages].reverse().map((message) => ({
+    const messages = [...page].reverse().map((message) => ({
       id: message.id,
       senderId: message.senderId,
       body: message.body,
@@ -1555,8 +1570,10 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
         windowClosed,
       },
       messages,
+      nextCursor: hasOlder && page.length ? encodeHistoryCursor(page[page.length - 1]) : null,
     });
   } catch (error) {
+    if (error instanceof AppError) { res.status(error.statusCode).json({ userMessage: error.message }); return; }
     console.error("chat messages fetch error", error);
     res.status(500).json({ ok: false, error: "chat_messages_failed" });
   }
@@ -1807,6 +1824,10 @@ router.post(
 
     const now = new Date();
     const sendResult = await prisma.$transaction(async (tx) => {
+      const otherMemberId = match.a === viewer.id ? match.b : match.a;
+      if (!otherMemberId) return { error: "not_part_of_match" as const };
+      await lockMemberPair(tx, viewer.id, otherMemberId);
+      if (await memberPairIsBlocked(viewer.id, otherMemberId, tx)) return { error: "chat_not_ready" as const };
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "matches" WHERE "id" = ${match.id}::uuid FOR UPDATE
       `;
@@ -1825,6 +1846,13 @@ router.post(
         return { error: "chat_not_ready" as const };
       }
 
+      if (payload.clientRequestId) {
+        const existing = await tx.matchMessage.findUnique({ where: { matchId_senderId_clientRequestId: { matchId: currentMatch.id, senderId: viewer.id, clientRequestId: payload.clientRequestId } } });
+        if (existing) {
+          if (existing.body !== trimmedBody) return { error: "request_id_reused" as const };
+          return { message: existing, isFirstMessage: false };
+        }
+      }
       const currentPriorCount = await tx.matchMessage.count({ where: { matchId: currentMatch.id } });
       if (isIntroWindowClosed(currentMatch, currentPriorCount > 0, now)) {
         if (currentMatch.status !== "chat_closed") {
@@ -1851,6 +1879,7 @@ router.post(
           matchId: currentMatch.id,
           senderId: viewer.id,
           body: trimmedBody,
+          clientRequestId: payload.clientRequestId,
           createdAt: now,
         },
       });
@@ -1921,6 +1950,7 @@ router.post(
     });
 
     if ("error" in sendResult) {
+      if (sendResult.error === "request_id_reused") { res.status(409).json({ userMessage: "This send request was already used. Please send your edited message again." }); return; }
       if (sendResult.error === "chat_window_closed") {
         res.status(410).json({
           ok: false,

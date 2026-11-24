@@ -150,7 +150,7 @@ describe("authenticated durable intake", () => {
       }
       return callback({
         $queryRaw: txQueryRawMock,
-        user: { update: txUserUpdateMock },
+        user: { update: txUserUpdateMock, findUnique: userFindUniqueMock },
         profile: { findUnique: txProfileFindMock },
         intakeDraft: { upsert: txDraftUpsertMock },
       });
@@ -288,6 +288,7 @@ describe("authenticated durable intake", () => {
           $queryRaw: txQueryRawMock,
           profile: { findUnique: txProfileFindMock },
           user: {
+            findUnique: userFindUniqueMock,
             update: vi.fn().mockImplementation(async () => {
               intakeComplete = true;
               return { id: USER_ID };

@@ -2,6 +2,8 @@ import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
+import type { Prisma } from "../prismaClient";
+import { mobileEnabled, recordMobileEvent } from "../services/mobileEvents";
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
@@ -20,6 +22,11 @@ import {
   resolveCredentialVerifyBaseUrl,
   sendCredentialVerificationEmail
 } from "../services/credentialClaims";
+
+async function auditCredential(tx: Prisma.TransactionClient, userId: string, claimId: string, action: string) {
+  const audit = await tx.adminAudit.create({ data: { actor: `member:${userId}`, action: `member.credential.${action}`, entityType: 'credential', entityId: claimId } });
+  if (mobileEnabled()) await recordMobileEvent(tx, { userId, kind: 'sync', dedupeKey: `credential:${audit.id}` });
+}
 
 const credentialsEnabled = (): boolean => process.env.CREDENTIALS_ENABLED === "1";
 
@@ -112,6 +119,7 @@ const serializeClaim = (claim: CredentialClaimRecord) => ({
 });
 
 const publicRouter = Router();
+publicRouter.use((_req, res, next) => { res.setHeader("Cache-Control", "no-store"); res.setHeader("Referrer-Policy", "no-referrer"); next(); });
 
 publicRouter.get(
   "/verify",
@@ -146,20 +154,22 @@ publicRouter.get(
       return res.redirect(buildCredentialRedirectUrl(redirectBase, false, "expired"));
     }
 
-    await prisma.credentialClaim.update({
-      where: { id: claim.id },
-      data: {
-        status: "verified",
-        verifiedAt: new Date()
-      }
+    const verified = await prisma.$transaction(async tx => {
+      const result = await tx.credentialClaim.updateMany({
+        where: { id: claim.id, verificationTokenHash: tokenHash, verificationTokenExpiresAt: { gt: new Date() }, status: { in: ['unverified', 'pending'] }, method: 'domain_email' },
+        data: { status: 'verified', verifiedAt: new Date() }
+      });
+      if (result.count) await auditCredential(tx, claim.userId, claim.id, 'verified');
+      return result.count;
     });
+    if (!verified) return res.redirect(buildCredentialRedirectUrl(redirectBase, false, 'invalid_token'));
 
     return res.redirect(buildCredentialRedirectUrl(redirectBase, true));
   })
 );
 
 const router = Router();
-router.use(requireCredentialsEnabled);
+router.use(requireCredentialsEnabled, (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 
 router.post(
   "/",
@@ -196,7 +206,8 @@ router.post(
       }
     }
 
-    const claim = await prisma.credentialClaim.create({
+    const claim = await prisma.$transaction(async tx => {
+      const created = await tx.credentialClaim.create({
       data: {
         userId,
         type: payload.type,
@@ -208,6 +219,9 @@ router.post(
         method,
         meta: payload.meta ?? undefined
       }
+    });
+      await auditCredential(tx, userId, created.id, "added");
+      return created;
     });
 
     res.json({ ok: true, claim: serializeClaim(claim as CredentialClaimRecord) });
@@ -238,7 +252,11 @@ router.delete(
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
     }
     const { id } = req.params as z.infer<typeof claimIdParamsSchema>;
-    const result = await prisma.credentialClaim.deleteMany({ where: { id, userId } });
+    const result = await prisma.$transaction(async tx => {
+      const deleted = await tx.credentialClaim.deleteMany({ where: { id, userId } });
+      if (deleted.count) await auditCredential(tx, userId, id, 'removed');
+      return deleted;
+    });
     if (!result.count) {
       throw new AppError(404, "NOT_FOUND", "Claim not found", { reason: "claim_not_found" });
     }
@@ -307,7 +325,7 @@ router.post(
     if (claim.verificationEmailSentAt) {
       const elapsed = Date.now() - claim.verificationEmailSentAt.getTime();
       if (elapsed < cooldownMs) {
-        throw new AppError(429, "RATE_LIMITED", "Verification email recently sent", {
+        throw new AppError(429, "RATE_LIMITED", `Verification email recently sent. Try again in ${Math.ceil((cooldownMs - elapsed) / 1000)} seconds.`, {
           reason: "cooldown_active",
           retryInMs: cooldownMs - elapsed
         });
@@ -320,8 +338,9 @@ router.post(
     const verifyUrl = buildCredentialVerifyUrl(verifyBaseUrl, tokenPayload.token);
     const ttlMinutes = credentialTokenTtlMinutes();
 
-    await prisma.credentialClaim.update({
-      where: { id: claim.id },
+    const reserved = await prisma.$transaction(async tx => {
+      const result = await tx.credentialClaim.updateMany({
+      where: { id: claim.id, userId, status: claim.status, verificationEmailSentAt: claim.verificationEmailSentAt },
       data: {
         domain: claimDomain,
         verificationEmail: normalizedEmail,
@@ -331,6 +350,10 @@ router.post(
         status: "pending"
       }
     });
+      if (result.count) await auditCredential(tx, userId, claim.id, 'verification_requested');
+      return result.count;
+    });
+    if (!reserved) throw new AppError(409, "CONFLICT", "This claim changed. Refresh it before requesting another email.");
 
     try {
       await sendCredentialVerificationEmail({
@@ -340,9 +363,9 @@ router.post(
         verifyUrl,
         ttlMinutes
       });
-    } catch (error) {
-      await prisma.credentialClaim.update({
-        where: { id: claim.id },
+    } catch {
+      await prisma.credentialClaim.updateMany({
+        where: { id: claim.id, status: "pending", verificationTokenHash: tokenPayload.tokenHash },
         data: {
           verificationTokenHash: null,
           verificationTokenExpiresAt: null,
@@ -351,7 +374,7 @@ router.post(
         }
       });
       throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Verification email unavailable", {
-        reason: (error as any)?.code ?? "send_failed",
+        reason: "send_failed",
         retryable: true
       });
     }

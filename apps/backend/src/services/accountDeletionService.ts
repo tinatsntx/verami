@@ -1303,6 +1303,14 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
   // Existing keys win so the added sections can never rename or replace them.
   const payload = { ...sections, ...basePayload };
 
+  const credentials = await prisma.credentialClaim.findMany({ where: { userId }, select: { id: true, type: true, label: true, domain: true, licenseState: true, licenseNumber: true, status: true, method: true, verificationEmail: true, verificationEmailSentAt: true, verifiedAt: true, createdAt: true, updatedAt: true } });
+  const memberBlocks = await prisma.memberBlock.findMany({ where: { blockerId: userId }, select: { blockedId: true, createdAt: true } });
+  const nativeSessions = await prisma.nativeSession.findMany({ where: { userId }, select: { id: true, createdAt: true, expiresAt: true, revokedAt: true } });
+  const mobileDevices = await prisma.mobileDevice.findMany({ where: { userId }, select: { id: true, environment: true, enabled: true, updatedAt: true } });
+  const notificationPreferences = await prisma.notificationPreference.findUnique({ where: { userId } });
+  const matchReadStates = await prisma.matchReadState.findMany({ where: { userId } });
+  const mobileDeliveries = await prisma.mobileDelivery.findMany({ where: { event: { userId } }, select: { id: true, status: true, attempts: true, deliveredAt: true, lastErrorCode: true } });
+  const mobileEvents = await prisma.mobileEvent.findMany({ where: { userId }, select: { id: true, kind: true, matchId: true, createdAt: true } });
   const job = await prisma.accountDataExportJob.create({
     data: {
       userId,
@@ -1310,7 +1318,16 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       requestedAt: now,
       expiresAt,
       downloadToken,
-      payload: payload as any,
+      payload: { ...payload,
+        credentials: credentials.map(claim => ({ ...claim, verificationEmailSentAt: claim.verificationEmailSentAt?.toISOString() ?? null, verifiedAt: claim.verifiedAt?.toISOString() ?? null, createdAt: claim.createdAt.toISOString(), updatedAt: claim.updatedAt.toISOString() })),
+        mobileDeliveries: mobileDeliveries.map(delivery => ({ ...delivery, deliveredAt: delivery.deliveredAt?.toISOString() ?? null })),
+        mobileDevices: mobileDevices.map(device => ({ ...device, updatedAt: device.updatedAt.toISOString() })),
+        notificationPreferences,
+        matchReadStates: matchReadStates.map(state => ({ ...state, readThroughAt: state.readThroughAt.toISOString() })),
+        mobileEvents: mobileEvents.map(event => ({ ...event, id: event.id.toString(), createdAt: event.createdAt.toISOString() })),
+        nativeSessions: nativeSessions.map(session => ({ ...session, createdAt: session.createdAt.toISOString(), expiresAt: session.expiresAt.toISOString(), revokedAt: session.revokedAt?.toISOString() ?? null })),
+        memberBlocks: memberBlocks.map(block => ({ ...block, createdAt: block.createdAt.toISOString() })),
+      } as any,
     },
     select: {
       id: true,

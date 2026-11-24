@@ -1,0 +1,5 @@
+// Replace only in the git-ignored Local.xcconfig after Render assigns the origins.
+// The empty build setting preserves // in an xcconfig URL (otherwise it begins a comment).
+VERAMI_STAGING_API_ORIGIN = https:/$()/unconfigured.invalid
+VERAMI_STAGING_WEB_ORIGIN = https:/$()/unconfigured.invalid
+#include? "../Local.xcconfig"

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   readInviteToken: vi.fn(),
   writeInviteToken: vi.fn(),
   writeLaunchGateState: vi.fn(),
+  authSession: null as { user: { id: string; email: string } } | null,
 }));
 
 vi.mock("../../api/launch", () => ({
@@ -23,7 +24,7 @@ vi.mock("../../api/intakeStatus", () => ({
 
 vi.mock("../../hooks/useAuthSession", () => ({
   useAuthSession: () => ({
-    session: null,
+    session: mocks.authSession,
     loading: false,
   }),
 }));
@@ -55,6 +56,7 @@ function LocationProbe() {
 describe("LaunchGatePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.authSession = null;
     mocks.readInviteToken.mockReturnValue(null);
     mocks.checkLaunchStatus.mockResolvedValue({
       allowed: true,
@@ -75,6 +77,22 @@ describe("LaunchGatePage", () => {
         },
       },
     });
+  });
+
+  it("shows progress and prevents repeated Continue requests while finding the member's next step", async () => {
+    mocks.authSession = { user: { id: 'member-1', email: 'member@example.com' } };
+    let finish!: (value: { isComplete: boolean; nextStepPath: string }) => void;
+    mocks.fetchIntakeStatus.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<MemoryRouter initialEntries={["/launch-gate?state=TX"]}>
+      <LaunchGatePage /><LocationProbe />
+    </MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    const pending = screen.getByRole('button', { name: 'Opening your account…' });
+    expect(pending).toBeDisabled();
+    fireEvent.click(pending);
+    expect(mocks.fetchIntakeStatus).toHaveBeenCalledTimes(1);
+    finish({ isComplete: false, nextStepPath: '/intake/basics' });
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/intake/basics?state=TX'));
   });
 
   it("consumes a coarse Texas state handoff and preserves it through login", async () => {

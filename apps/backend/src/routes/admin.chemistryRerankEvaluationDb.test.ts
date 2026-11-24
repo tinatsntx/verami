@@ -86,13 +86,13 @@ describeDb('admin chemistry rerank evaluation db integration', () => {
     await seedUser(MEMBER_C_ID, 'chemistry-evaluation-c@example.com');
     await seedUser(MEMBER_D_ID, 'chemistry-evaluation-d@example.com');
 
-    const now = new Date('2026-04-21T12:00:00.000Z');
+    const now = new Date();
     const experiment = await prisma.experiment.create({
       data: {
         key: CHEMISTRY_EXPERIMENT_KEY,
         description: 'DB integration seed for chemistry rerank evaluation',
         active: true,
-        startAt: new Date('2026-04-01T00:00:00.000Z'),
+        startAt: new Date(now.getTime() - 20 * 86400_000),
         allocation: [
           { variant: 'control', weight: 50 },
           { variant: 'assist', weight: 50 },

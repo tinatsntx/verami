@@ -20,6 +20,7 @@ async function fetchAccessToken(signal?: AbortSignal): Promise<string> {
 
   const response = await fetch(`${baseUrl}/v1/oauth2/token`, {
     method: "POST",
+    signal,
     headers: {
       Authorization: "Basic " + Buffer.from(`${clientId}:${clientSecret}`).toString("base64"),
       "Content-Type": "application/x-www-form-urlencoded",
@@ -40,7 +41,7 @@ async function fetchAccessToken(signal?: AbortSignal): Promise<string> {
 }
 
 async function paypalRequest<TResponse>(path: string, init: RequestInit = {}): Promise<TResponse> {
-  const token = await fetchAccessToken();
+  const token = await fetchAccessToken(init.signal ?? undefined);
   const { baseUrl } = paymentsConfig.paypal;
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
@@ -111,8 +112,8 @@ export async function createPaypalSubscription(input: {
   });
 }
 
-export async function fetchPaypalSubscription(subscriptionId: string): Promise<PaypalSubscriptionDetail> {
-  return paypalRequest<PaypalSubscriptionDetail>(`/v1/billing/subscriptions/${subscriptionId}`, { method: "GET" });
+export async function fetchPaypalSubscription(subscriptionId: string, signal?: AbortSignal): Promise<PaypalSubscriptionDetail> {
+  return paypalRequest<PaypalSubscriptionDetail>(`/v1/billing/subscriptions/${subscriptionId}`, { method: "GET", signal });
 }
 
 /** Bound on each PayPal call made while deleting an account (token request included). */

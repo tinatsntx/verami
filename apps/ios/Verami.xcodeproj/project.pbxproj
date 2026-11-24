@@ -1,0 +1,1031 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		07E174D485C53791F7CD9C90 /* PhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3911A43824F2259F2E8B6487 /* PhotosView.swift */; };
+		087D606A53E451DAF8243832 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F973AD1608896ED63E124B89 /* RootView.swift */; };
+		0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 393F435922DA076FFBADB326 /* MemberBrowser.swift */; };
+		1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */; };
+		25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34BD22B698B641159CF0E97F /* IntakeDraft.swift */; };
+		2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */; };
+		33C2C47A146BAECB708B59CA /* ConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */; };
+		40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8493162F76B976C87DA3AA /* IntakeTests.swift */; };
+		4990B85990536AF2C271D459 /* DateReflection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90EF6CBD825657032DDEBD77 /* DateReflection.swift */; };
+		4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70CB3EFF6F8449232FC2A98 /* AppStore.swift */; };
+		507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */; };
+		618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65CA87200D69231D722057E /* SignInView.swift */; };
+		72B8DBAB6AEAB192B8F38B12 /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F402949E56F9A715DEE6DEA /* PreferencesView.swift */; };
+		7B6B30AA556DBA6B43612A27 /* MemberAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2426FFA25E1010B5E4CE26D /* MemberAccount.swift */; };
+		8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B37832A7C61472BE84F827A /* ConversationView.swift */; };
+		85629FA79121272BB180295E /* MemberPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F568BED91172F22DFA6D1F91 /* MemberPreferencesTests.swift */; };
+		8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */; };
+		89BBC1DA2DF76D1F62286796 /* CredentialsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D914FFC00ED5FD776359FC1 /* CredentialsView.swift */; };
+		8DD4BEC8B5892F914B421889 /* ConversationDrafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */; };
+		8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04397B086B98A56E24CEE002 /* MemberPhoto.swift */; };
+		8FE8F9ACBB3E07ED5FD975D3 /* MembershipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B551C6E20ACD965ECE178D0 /* MembershipView.swift */; };
+		94279224BA0FFDBD5779D17E /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A7762D3D5BCA037EFC1109 /* YouView.swift */; };
+		9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */; };
+		994337D93176B6B73ECEA7B8 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED90DC0D1B34BB1C751E9A2C /* Models.swift */; };
+		A09CEF6C965A465AA45E50DC /* DatePlanEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */; };
+		A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB0FB60DC980F97D079751B /* OnboardingView.swift */; };
+		A5FD96ACFFCAF621FD70C027 /* DateJourney.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD85425CB498B039712BF170 /* DateJourney.swift */; };
+		B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D96B7ABD3E60D14015EADB /* PrivacyView.swift */; };
+		B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */; };
+		C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */; };
+		CDB0F08BDD06DBFB9791199A /* NetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA8630258921DBC1D74196C /* NetworkTests.swift */; };
+		CE522EBB1C466B208939745B /* NotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */; };
+		D39D0D909C4C4F42887CDFBC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 989DE2417F42A2C2E5529EC9 /* Assets.xcassets */; };
+		D3F9CFE9909F39262F523F0B /* VeraCardReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */; };
+		D9C087420BF54C9FDF62BF9E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372EB28A16EDEFBF74408690 /* APIClient.swift */; };
+		DA329E5FA329F0DD6624B502 /* CommunicationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31ED80A6A7329C96A1410834 /* CommunicationSettingsView.swift */; };
+		DC22C2ED90670E90CD509F5A /* VeramiUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CED3C023B7A3AFBE4B0086A /* VeramiUITests.swift */; };
+		E0B555463EEB2ABC08AEA7CD /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */; };
+		E1FABF619113BD9219C54B3C /* MemberCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD9906E038DBD4D2985870F /* MemberCredentials.swift */; };
+		E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */; };
+		F05D61D88775BED547B0F58C /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7788150058E80AF52DBDC527 /* TodayView.swift */; };
+		F35FE8B6F66992DFCDF56F94 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */; };
+		F5EDB7F1E5233026E8C0A38F /* MemberPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33574C7C47FB0C8EF9807766 /* MemberPreferences.swift */; };
+		FC8B0133267566BC6BDC8D90 /* DateJourneyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E551FC93636D8206B8930E22 /* DateJourneyView.swift */; };
+		FD5878F7C3713BA41FAB0174 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5B1BADE6FA4EFA7D34B732FF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E843C04930C88407A62B9CE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A4DBFF95937185AC4041004A;
+			remoteInfo = Verami;
+		};
+		A016A950110D948114140DD7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E843C04930C88407A62B9CE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A4DBFF95937185AC4041004A;
+			remoteInfo = Verami;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		04397B086B98A56E24CEE002 /* MemberPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberPhoto.swift; sourceTree = "<group>"; };
+		130A9520283AA69B8D01ABD3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockedMembersView.swift; sourceTree = "<group>"; };
+		1B37832A7C61472BE84F827A /* ConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationView.swift; sourceTree = "<group>"; };
+		1B551C6E20ACD965ECE178D0 /* MembershipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipView.swift; sourceTree = "<group>"; };
+		1CED3C023B7A3AFBE4B0086A /* VeramiUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiUITests.swift; sourceTree = "<group>"; };
+		1D914FFC00ED5FD776359FC1 /* CredentialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialsView.swift; sourceTree = "<group>"; };
+		214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiDesign.swift; sourceTree = "<group>"; };
+		2DD9906E038DBD4D2985870F /* MemberCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberCredentials.swift; sourceTree = "<group>"; };
+		31ED80A6A7329C96A1410834 /* CommunicationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunicationSettingsView.swift; sourceTree = "<group>"; };
+		33574C7C47FB0C8EF9807766 /* MemberPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberPreferences.swift; sourceTree = "<group>"; };
+		34BD22B698B641159CF0E97F /* IntakeDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeDraft.swift; sourceTree = "<group>"; };
+		372EB28A16EDEFBF74408690 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		3911A43824F2259F2E8B6487 /* PhotosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosView.swift; sourceTree = "<group>"; };
+		393F435922DA076FFBADB326 /* MemberBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberBrowser.swift; sourceTree = "<group>"; };
+		3F402949E56F9A715DEE6DEA /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
+		4CA8630258921DBC1D74196C /* NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTests.swift; sourceTree = "<group>"; };
+		5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Staging.xcconfig; sourceTree = "<group>"; };
+		5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatePlanEditor.swift; sourceTree = "<group>"; };
+		675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiApp.swift; sourceTree = "<group>"; };
+		68D96B7ABD3E60D14015EADB /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
+		6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationDrafts.swift; sourceTree = "<group>"; };
+		7788150058E80AF52DBDC527 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		78A00BFA5217DB0D19840F67 /* Verami.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Verami.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7EB0FB60DC980F97D079751B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationTests.swift; sourceTree = "<group>"; };
+		90EF6CBD825657032DDEBD77 /* DateReflection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateReflection.swift; sourceTree = "<group>"; };
+		96A7762D3D5BCA037EFC1109 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
+		989DE2417F42A2C2E5529EC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeramiTests.swift; sourceTree = "<group>"; };
+		A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionsView.swift; sourceTree = "<group>"; };
+		BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeraCardReview.swift; sourceTree = "<group>"; };
+		BD85425CB498B039712BF170 /* DateJourney.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateJourney.swift; sourceTree = "<group>"; };
+		BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssessmentView.swift; sourceTree = "<group>"; };
+		D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthentication.swift; sourceTree = "<group>"; };
+		D51461D7EAC7750DD4184837 /* VeramiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeramiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		E551FC93636D8206B8930E22 /* DateJourneyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateJourneyView.swift; sourceTree = "<group>"; };
+		E65CA87200D69231D722057E /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		E70CB3EFF6F8449232FC2A98 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		E99C14BB66682943C9D2F787 /* Verami.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Verami.entitlements; sourceTree = "<group>"; };
+		ED90DC0D1B34BB1C751E9A2C /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		EE8493162F76B976C87DA3AA /* IntakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntakeTests.swift; sourceTree = "<group>"; };
+		F2426FFA25E1010B5E4CE26D /* MemberAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberAccount.swift; sourceTree = "<group>"; };
+		F568BED91172F22DFA6D1F91 /* MemberPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberPreferencesTests.swift; sourceTree = "<group>"; };
+		F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationCoordinator.swift; sourceTree = "<group>"; };
+		F973AD1608896ED63E124B89 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0DF619805ECAF6EB694A3142 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				393F435922DA076FFBADB326 /* MemberBrowser.swift */,
+				04397B086B98A56E24CEE002 /* MemberPhoto.swift */,
+				2813F8FB2EB1E244C2242B5E /* VeramiDesign.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		1CEACD85A5F02E6897D6EED5 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				675D0B0496D3D8DDAEC040EF /* VeramiApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		2C9DC5BD1E15C776C51E3876 /* Verami */ = {
+			isa = PBXGroup;
+			children = (
+				1CEACD85A5F02E6897D6EED5 /* App */,
+				B9251BC1E997E0BFA3922D67 /* Core */,
+				0DF619805ECAF6EB694A3142 /* Design */,
+				38D8FE93D102B9A82F0E3513 /* Features */,
+				FB61D82A14713AF5D5591FC6 /* Resources */,
+			);
+			path = Verami;
+			sourceTree = "<group>";
+		};
+		38D8FE93D102B9A82F0E3513 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				BFDF5A47F35D6CDEA8780DA0 /* AssessmentView.swift */,
+				1729AC2A7B8E2C3CC177B30B /* BlockedMembersView.swift */,
+				31ED80A6A7329C96A1410834 /* CommunicationSettingsView.swift */,
+				A1D752F309F7F7CD5E7F26EF /* ConnectionsView.swift */,
+				1B37832A7C61472BE84F827A /* ConversationView.swift */,
+				1D914FFC00ED5FD776359FC1 /* CredentialsView.swift */,
+				E551FC93636D8206B8930E22 /* DateJourneyView.swift */,
+				61CEF6FCCE38FEE7AAB1A580 /* DatePlanEditor.swift */,
+				90EF6CBD825657032DDEBD77 /* DateReflection.swift */,
+				1B551C6E20ACD965ECE178D0 /* MembershipView.swift */,
+				7EB0FB60DC980F97D079751B /* OnboardingView.swift */,
+				3911A43824F2259F2E8B6487 /* PhotosView.swift */,
+				3F402949E56F9A715DEE6DEA /* PreferencesView.swift */,
+				68D96B7ABD3E60D14015EADB /* PrivacyView.swift */,
+				F973AD1608896ED63E124B89 /* RootView.swift */,
+				E65CA87200D69231D722057E /* SignInView.swift */,
+				7788150058E80AF52DBDC527 /* TodayView.swift */,
+				BAAA93528DCD0EC79FD01170 /* VeraCardReview.swift */,
+				F64DD6FB6F4A320FDE78A70C /* WelcomeView.swift */,
+				96A7762D3D5BCA037EFC1109 /* YouView.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		5C24D750FC7D80105ADD4C89 = {
+			isa = PBXGroup;
+			children = (
+				DE0A7CF7BCFA4BFF97087A19 /* Config */,
+				2C9DC5BD1E15C776C51E3876 /* Verami */,
+				F967CF515281E3C15796D615 /* VeramiTests */,
+				6AA5B0FE855C6BF24FADE4C8 /* VeramiUITests */,
+				738C4FC508BD7DD46381E88D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6AA5B0FE855C6BF24FADE4C8 /* VeramiUITests */ = {
+			isa = PBXGroup;
+			children = (
+				1CED3C023B7A3AFBE4B0086A /* VeramiUITests.swift */,
+			);
+			path = VeramiUITests;
+			sourceTree = "<group>";
+		};
+		738C4FC508BD7DD46381E88D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				78A00BFA5217DB0D19840F67 /* Verami.app */,
+				5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */,
+				D51461D7EAC7750DD4184837 /* VeramiUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B9251BC1E997E0BFA3922D67 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				372EB28A16EDEFBF74408690 /* APIClient.swift */,
+				9CDBF2D2496FFFC6B21E3107 /* AppEnvironment.swift */,
+				E70CB3EFF6F8449232FC2A98 /* AppStore.swift */,
+				6D869220FFB5E8644D2C569C /* ConversationDrafts.swift */,
+				BD85425CB498B039712BF170 /* DateJourney.swift */,
+				34BD22B698B641159CF0E97F /* IntakeDraft.swift */,
+				E3BF690E5B4EA7D17DD607B4 /* KeychainStore.swift */,
+				F2426FFA25E1010B5E4CE26D /* MemberAccount.swift */,
+				2DD9906E038DBD4D2985870F /* MemberCredentials.swift */,
+				33574C7C47FB0C8EF9807766 /* MemberPreferences.swift */,
+				ED90DC0D1B34BB1C751E9A2C /* Models.swift */,
+				F89DEDC97F8BA4CA34F70BFF /* NotificationCoordinator.swift */,
+				D0DE656E6DA27DA24DE07C36 /* WebAuthentication.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		DE0A7CF7BCFA4BFF97087A19 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		F967CF515281E3C15796D615 /* VeramiTests */ = {
+			isa = PBXGroup;
+			children = (
+				8EA901E246E6AB3AABB79A91 /* ConversationTests.swift */,
+				EE8493162F76B976C87DA3AA /* IntakeTests.swift */,
+				F568BED91172F22DFA6D1F91 /* MemberPreferencesTests.swift */,
+				4CA8630258921DBC1D74196C /* NetworkTests.swift */,
+				9CE7B83CA204F1D9AAE781C2 /* VeramiTests.swift */,
+			);
+			path = VeramiTests;
+			sourceTree = "<group>";
+		};
+		FB61D82A14713AF5D5591FC6 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				989DE2417F42A2C2E5529EC9 /* Assets.xcassets */,
+				130A9520283AA69B8D01ABD3 /* Info.plist */,
+				214CBF551BA3B5ABDDF328F0 /* PrivacyInfo.xcprivacy */,
+				E99C14BB66682943C9D2F787 /* Verami.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6636B747A7D31CD77C586C1C /* VeramiTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E93C36F27C964AF8ADE269F5 /* Build configuration list for PBXNativeTarget "VeramiTests" */;
+			buildPhases = (
+				CDEE1AE164BAF81AAE310E43 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6591AD2DB2ABA61B4B0DC87B /* PBXTargetDependency */,
+			);
+			name = VeramiTests;
+			packageProductDependencies = (
+			);
+			productName = VeramiTests;
+			productReference = 5DF6FECD7F641C6AEA6E3983 /* VeramiTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A4DBFF95937185AC4041004A /* Verami */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DDB17074FF8A1946D45BA1A7 /* Build configuration list for PBXNativeTarget "Verami" */;
+			buildPhases = (
+				3C160F015CC1E9AC07FF6641 /* Validate environment isolation */,
+				F125468A8468DB0DD1019073 /* Sources */,
+				000D525840C865FE8FEE60A2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Verami;
+			packageProductDependencies = (
+			);
+			productName = Verami;
+			productReference = 78A00BFA5217DB0D19840F67 /* Verami.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B4F516A2177837C73AE4C297 /* VeramiUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 94D78803AD0CC7BD7CEEB658 /* Build configuration list for PBXNativeTarget "VeramiUITests" */;
+			buildPhases = (
+				B323F56618B0476A1DD142D8 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4BDD49B55C869458FDF0C18E /* PBXTargetDependency */,
+			);
+			name = VeramiUITests;
+			packageProductDependencies = (
+			);
+			productName = VeramiUITests;
+			productReference = D51461D7EAC7750DD4184837 /* VeramiUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4E843C04930C88407A62B9CE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					6636B747A7D31CD77C586C1C = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					A4DBFF95937185AC4041004A = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					B4F516A2177837C73AE4C297 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = A4DBFF95937185AC4041004A;
+					};
+				};
+			};
+			buildConfigurationList = A2F75BAC4132DAFB9F55AB55 /* Build configuration list for PBXProject "Verami" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 5C24D750FC7D80105ADD4C89;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 738C4FC508BD7DD46381E88D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A4DBFF95937185AC4041004A /* Verami */,
+				6636B747A7D31CD77C586C1C /* VeramiTests */,
+				B4F516A2177837C73AE4C297 /* VeramiUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000D525840C865FE8FEE60A2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D39D0D909C4C4F42887CDFBC /* Assets.xcassets in Resources */,
+				E0B555463EEB2ABC08AEA7CD /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		3C160F015CC1E9AC07FF6641 /* Validate environment isolation */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/validate-environment.py",
+			);
+			name = "Validate environment isolation";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/python3 \"$SRCROOT/scripts/validate-environment.py\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B323F56618B0476A1DD142D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DC22C2ED90670E90CD509F5A /* VeramiUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CDEE1AE164BAF81AAE310E43 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				33C2C47A146BAECB708B59CA /* ConversationTests.swift in Sources */,
+				40DFFF22F41878E91581D034 /* IntakeTests.swift in Sources */,
+				85629FA79121272BB180295E /* MemberPreferencesTests.swift in Sources */,
+				CDB0F08BDD06DBFB9791199A /* NetworkTests.swift in Sources */,
+				B8F5391E2CD22F64DE681C53 /* VeramiTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F125468A8468DB0DD1019073 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D9C087420BF54C9FDF62BF9E /* APIClient.swift in Sources */,
+				FD5878F7C3713BA41FAB0174 /* AppEnvironment.swift in Sources */,
+				4E6F22ADAD0C6EA46B320B5F /* AppStore.swift in Sources */,
+				8696F37154386AFAF772A46A /* AssessmentView.swift in Sources */,
+				2676E9CA61B8EA39E5BBD781 /* BlockedMembersView.swift in Sources */,
+				DA329E5FA329F0DD6624B502 /* CommunicationSettingsView.swift in Sources */,
+				E6F03D64764562D7F4BC67D4 /* ConnectionsView.swift in Sources */,
+				8DD4BEC8B5892F914B421889 /* ConversationDrafts.swift in Sources */,
+				8395DB77FABDD2BC65FF30A0 /* ConversationView.swift in Sources */,
+				89BBC1DA2DF76D1F62286796 /* CredentialsView.swift in Sources */,
+				A5FD96ACFFCAF621FD70C027 /* DateJourney.swift in Sources */,
+				FC8B0133267566BC6BDC8D90 /* DateJourneyView.swift in Sources */,
+				A09CEF6C965A465AA45E50DC /* DatePlanEditor.swift in Sources */,
+				4990B85990536AF2C271D459 /* DateReflection.swift in Sources */,
+				25BF49D81F13DC0A41733948 /* IntakeDraft.swift in Sources */,
+				1752626C283326EFBD4E5E62 /* KeychainStore.swift in Sources */,
+				7B6B30AA556DBA6B43612A27 /* MemberAccount.swift in Sources */,
+				0B2186672AFEBB89692889F3 /* MemberBrowser.swift in Sources */,
+				E1FABF619113BD9219C54B3C /* MemberCredentials.swift in Sources */,
+				8E4FB5B496ADA8C5AF146619 /* MemberPhoto.swift in Sources */,
+				F5EDB7F1E5233026E8C0A38F /* MemberPreferences.swift in Sources */,
+				8FE8F9ACBB3E07ED5FD975D3 /* MembershipView.swift in Sources */,
+				994337D93176B6B73ECEA7B8 /* Models.swift in Sources */,
+				CE522EBB1C466B208939745B /* NotificationCoordinator.swift in Sources */,
+				A2B87E5F83FE1BD8C523F119 /* OnboardingView.swift in Sources */,
+				07E174D485C53791F7CD9C90 /* PhotosView.swift in Sources */,
+				72B8DBAB6AEAB192B8F38B12 /* PreferencesView.swift in Sources */,
+				B5436A9D78D671A36F9D3193 /* PrivacyView.swift in Sources */,
+				087D606A53E451DAF8243832 /* RootView.swift in Sources */,
+				618FD4CBF16F2F3FAD256AD6 /* SignInView.swift in Sources */,
+				F05D61D88775BED547B0F58C /* TodayView.swift in Sources */,
+				D3F9CFE9909F39262F523F0B /* VeraCardReview.swift in Sources */,
+				C6C2BCD77D94DF5A541DA209 /* VeramiApp.swift in Sources */,
+				9451987BBDB239D69945924A /* VeramiDesign.swift in Sources */,
+				507B600D316449FA23F14A8C /* WebAuthentication.swift in Sources */,
+				F35FE8B6F66992DFCDF56F94 /* WelcomeView.swift in Sources */,
+				94279224BA0FFDBD5779D17E /* YouView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4BDD49B55C869458FDF0C18E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A4DBFF95937185AC4041004A /* Verami */;
+			targetProxy = A016A950110D948114140DD7 /* PBXContainerItemProxy */;
+		};
+		6591AD2DB2ABA61B4B0DC87B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A4DBFF95937185AC4041004A /* Verami */;
+			targetProxy = 5B1BADE6FA4EFA7D34B732FF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04D42944CA3AB234B0B128D9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APNS_ENVIRONMENT = development;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Verami;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "https://api.verami.app";
+				VERAMI_CALLBACK_SCHEME = verami;
+				VERAMI_ENVIRONMENT = production;
+				VERAMI_WEB_ORIGIN = "https://intake.verami.app";
+			};
+			name = Debug;
+		};
+		14E87E56B013F94A8A591B44 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = Staging;
+		};
+		2C115D7BBC85FBDB0013EAC5 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = StagingDebug;
+		};
+		3E7BC9A4FB1287EB40551A9F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = Debug;
+		};
+		429B2CD3046D470EF30C5463 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = Release;
+		};
+		436443203FC5E6992A5D27A5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		44FA7B75EB92AE81F4F01F74 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Verami;
+			};
+			name = Release;
+		};
+		4EF54DBCE22D049887BFFAC2 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */;
+			buildSettings = {
+				APNS_ENVIRONMENT = development;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Verami Staging";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios.staging;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "$(VERAMI_STAGING_API_ORIGIN)";
+				VERAMI_CALLBACK_SCHEME = "verami-staging";
+				VERAMI_ENVIRONMENT = staging;
+				VERAMI_WEB_ORIGIN = "$(VERAMI_STAGING_WEB_ORIGIN)";
+			};
+			name = StagingDebug;
+		};
+		61A79CE47CCB126DA973FB28 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APNS_ENVIRONMENT = production;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Verami;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "https://api.verami.app";
+				VERAMI_CALLBACK_SCHEME = verami;
+				VERAMI_ENVIRONMENT = production;
+				VERAMI_WEB_ORIGIN = "https://intake.verami.app";
+			};
+			name = Release;
+		};
+		67090B539A6B485E883031E6 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5ACFABE7CA1ACD8D21F6F9BD /* Staging.xcconfig */;
+			buildSettings = {
+				APNS_ENVIRONMENT = production;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verami/Resources/Verami.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Verami/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Verami Staging";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.ios.staging;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERAMI_API_ORIGIN = "$(VERAMI_STAGING_API_ORIGIN)";
+				VERAMI_CALLBACK_SCHEME = "verami-staging";
+				VERAMI_ENVIRONMENT = staging;
+				VERAMI_WEB_ORIGIN = "$(VERAMI_STAGING_WEB_ORIGIN)";
+			};
+			name = Staging;
+		};
+		7AF7B820E0C56E26CA878C15 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		8169924F266951D8D95AC773 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = StagingDebug;
+		};
+		8EA903CC27BE004872026CED /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = Staging;
+		};
+		C591CCF7BBF062F9D4D85627 /* StagingDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = StagingDebug;
+		};
+		D9DFAED41E04030636DE7B42 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.verami.VeramiTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Verami.app/Verami";
+			};
+			name = Debug;
+		};
+		F8AA3E58D1C16323E2272EA2 /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Staging;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		94D78803AD0CC7BD7CEEB658 /* Build configuration list for PBXNativeTarget "VeramiUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3E7BC9A4FB1287EB40551A9F /* Debug */,
+				44FA7B75EB92AE81F4F01F74 /* Release */,
+				14E87E56B013F94A8A591B44 /* Staging */,
+				2C115D7BBC85FBDB0013EAC5 /* StagingDebug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A2F75BAC4132DAFB9F55AB55 /* Build configuration list for PBXProject "Verami" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				436443203FC5E6992A5D27A5 /* Debug */,
+				7AF7B820E0C56E26CA878C15 /* Release */,
+				F8AA3E58D1C16323E2272EA2 /* Staging */,
+				C591CCF7BBF062F9D4D85627 /* StagingDebug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DDB17074FF8A1946D45BA1A7 /* Build configuration list for PBXNativeTarget "Verami" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04D42944CA3AB234B0B128D9 /* Debug */,
+				61A79CE47CCB126DA973FB28 /* Release */,
+				67090B539A6B485E883031E6 /* Staging */,
+				4EF54DBCE22D049887BFFAC2 /* StagingDebug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E93C36F27C964AF8ADE269F5 /* Build configuration list for PBXNativeTarget "VeramiTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9DFAED41E04030636DE7B42 /* Debug */,
+				429B2CD3046D470EF30C5463 /* Release */,
+				8EA903CC27BE004872026CED /* Staging */,
+				8169924F266951D8D95AC773 /* StagingDebug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4E843C04930C88407A62B9CE /* Project object */;
+}

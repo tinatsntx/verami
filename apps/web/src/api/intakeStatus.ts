@@ -32,8 +32,10 @@ export async function fetchIntakeStatus(params: {
   userId?: string | null;
   email?: string | null;
 }): Promise<IntakeStatus> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const data = await backendRequest<BackendStatusResponse>('/v1/intake/status');
+    const data = await backendRequest<BackendStatusResponse>('/v1/intake/status', { signal: controller.signal });
     const progressPercent = Math.min(100, Math.max(0, data.progressPercent ?? 0));
     const isComplete = Boolean(data.isComplete);
     const nextStepPath = data.nextStepPath ?? defaultStatus().nextStepPath;
@@ -76,6 +78,8 @@ export async function fetchIntakeStatus(params: {
       };
     }
     return defaultStatus();
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

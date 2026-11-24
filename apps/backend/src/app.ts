@@ -1,3 +1,6 @@
+import { memberSettingsRouter } from "./routes/memberSettings";
+import { dateJourneyRouter } from "./routes/dateJourney";
+import { mobileRouter } from './routes/mobile';
 import express, { Express } from "express";
 import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
@@ -15,6 +18,9 @@ import { requireStepUpVerification } from "./middleware/requireStepUpVerificatio
 import { trackUserActivity } from "./middleware/trackUserActivity";
 import { asyncHandler, errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
+import { memberBlocksRouter } from "./routes/memberBlocks";
+import { memberInteractionGuard } from "./middleware/memberInteraction";
+import { nativeAuthRouter } from "./routes/nativeAuth";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
 import { router as onboarding } from "./routes/onboarding";
@@ -130,6 +136,10 @@ export function createApp(): Express {
     });
 
     const csrfExemptPaths = new Set<string>([
+      // Proof-bearing native endpoints do not use browser cookies.
+      "/v1/auth/native/exchange",
+      "/v1/auth/native/refresh",
+      "/v1/auth/native/logout",
       "/v1/email-preferences/unsubscribe",
       "/v1/launch/geo-check",
       "/v1/launch/waitlist",
@@ -198,6 +208,7 @@ export function createApp(): Express {
 
   app.use("/health", health);
   app.use("/healthz", health);
+  app.use("/v1/auth/native", nativeAuthRouter);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
   app.use("/onboarding", authGuard, trackActivity, launchGate, onboarding);
@@ -229,8 +240,11 @@ export function createApp(): Express {
     launchGate,
     requireRcfaComplete(),
     stepUp,
+    memberInteractionGuard,
     matches,
   );
+  app.use("/v1/mobile", authGuard, mobileRouter);
+  app.use("/v1/member-blocks", authGuard, memberBlocksRouter);
   app.use("/v1/reports", authGuard, trackActivity, launchGate, reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, safetySignals);
   app.use("/v1/verification", verification);
@@ -239,7 +253,7 @@ export function createApp(): Express {
   app.use("/v1/credentials", credentialsPublic);
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
-  app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
+  app.use("/v1/me", authGuard, trackActivity, launchGate, memberInteractionGuard, memberSettingsRouter, dateJourneyRouter, dashboardRouter);
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
   app.use("/v1/account", authGuard, emailPreferencesRouter);
   app.use("/v1/email-preferences", emailUnsubscribeRouter);

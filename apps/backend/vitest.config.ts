@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    // DB suites use shared fixture IDs and cleanup tables; serialize their files.
+    fileParallelism: false,
     setupFiles: ["./test/setup.ts"],
     reporters: "default",
     poolOptions: {

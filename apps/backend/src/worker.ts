@@ -1,3 +1,4 @@
+import { startMobilePushWorker } from './services/mobilePush';
 import "dotenv/config";
 
 import { assertRuntimeSafety } from "./bootstrap/runtimeSafety";
@@ -22,9 +23,11 @@ function registerShutdown(stop: () => void) {
 
 assertRuntimeSafety();
 
+const mobilePushWorker = startMobilePushWorker();
 const domainEventPublisher = startDomainEventPublisher();
 const faceCheckQueueRecovery = startFaceCheckQueueRecovery();
 registerShutdown(() => {
   domainEventPublisher.stop();
+  mobilePushWorker.stop();
   faceCheckQueueRecovery.stop();
 });

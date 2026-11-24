@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // No database: prisma is replaced by an in-memory fake. Auth (JWT), the launch/step-up gates
 // and requireFaceCheck("messaging") all run for real against that fake; Face Check is set to
-// required_for_messaging and the fake reports the members as passed.
+// required_for_messaging and the fake reports the members as passed. The member-block guard
+// also runs for real and the fake reports no blocks between the members.
 vi.mock("../db/prisma", () => ({
   prisma: {
     user: { findUnique: vi.fn() },
     match: { findUnique: vi.fn() },
     faceCheckAttempt: { findFirst: vi.fn() },
+    memberBlock: { findFirst: vi.fn() },
   },
 }));
 
@@ -30,6 +32,7 @@ type FakeMessage = { id: string; matchId: string; senderId: string; body: string
 const userFindUnique = prisma.user.findUnique as unknown as ReturnType<typeof vi.fn>;
 const matchFindUnique = prisma.match.findUnique as unknown as ReturnType<typeof vi.fn>;
 const attemptFindFirst = prisma.faceCheckAttempt.findFirst as unknown as ReturnType<typeof vi.fn>;
+const blockFindFirst = prisma.memberBlock.findFirst as unknown as ReturnType<typeof vi.fn>;
 
 let messages: FakeMessage[] = [];
 let matchRow: Record<string, unknown> | null = null;
@@ -122,6 +125,7 @@ describe("GET /v1/matches/chat/messages", () => {
       };
     });
     attemptFindFirst.mockResolvedValue(null);
+    blockFindFirst.mockResolvedValue(null);
     matchFindUnique.mockImplementation(async (args: any) => {
       if (!matchRow || args?.where?.id !== matchRow.id) return null;
       return { ...matchRow, messages: selectMessages(args?.include?.messages) };
@@ -220,6 +224,7 @@ describe("GET /v1/matches/chat/messages", () => {
         windowClosed: true,
       },
       messages: [],
+      nextCursor: null,
     });
   });
 
@@ -269,7 +274,9 @@ describe("GET /v1/matches/chat/messages", () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe("VALIDATION_ERROR");
       expect(Object.keys(res.body.error.details.fields)).toEqual(["email"]);
-      expect(matchFindUnique).not.toHaveBeenCalled();
+      // The member-block guard reads only the match's two member ids before validation runs;
+      // the route itself must reject the request without loading any messages.
+      expect(matchFindUnique.mock.calls.some(([args]) => args?.include?.messages)).toBe(false);
     });
 
     it("still requires matchId", async () => {

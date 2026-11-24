@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { SessionProvider } from "./hooks/useSession";
 import { AuthSessionProvider } from "./hooks/useAuthSession";
@@ -15,6 +15,7 @@ import { RcfaStep } from "./routes/intake/RcfaStep";
 import { ChemistryStep } from "./routes/intake/ChemistryStep";
 import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
+import { NativeSignInPage } from "./routes/auth/NativeSignInPage";
 import { LoginPage } from "./routes/auth/LoginPage";
 import { DashboardLayout } from "./routes/dashboard/DashboardLayout";
 import { DashboardOverviewPage } from "./routes/dashboard/DashboardOverviewPage";
@@ -59,17 +60,21 @@ export function App() {
   return (
     <AuthSessionProvider>
       <SessionProvider>
-        <IntakeWizardProvider>
           <AppErrorBoundary>
           <Routes>
             <Route path="/" element={<Navigate to="/launch-gate" replace />} />
             <Route path="/launch-gate" element={<LaunchGatePage />} />
             <Route path="/not-live-here-yet" element={<LaunchGuardPage />} />
             <Route path="/waitlist" element={<WaitlistPage />} />
+            <Route path="/native/sign-in" element={<NativeSignInPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
-              <Route element={<RequireLaunchGate />}>
+              <Route element={
+                <RequireLaunchGate>
+                  <IntakeWizardProvider><Outlet /></IntakeWizardProvider>
+                </RequireLaunchGate>
+              }>
                 <Route element={<RequireIntakeComplete />}>
                   <Route path="/dashboard" element={<DashboardLayout />}>
                     <Route index element={<DashboardOverviewPage />} />
@@ -124,7 +129,6 @@ export function App() {
             <Route path="*" element={<Navigate to="/intake/account" replace />} />
           </Routes>
           </AppErrorBoundary>
-        </IntakeWizardProvider>
       </SessionProvider>
     </AuthSessionProvider>
   );
