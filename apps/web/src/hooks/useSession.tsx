@@ -19,6 +19,7 @@ import {
   verifyEmail as apiVerifyEmail,
   verifySmsCode,
   type SessionResponse,
+  type StartEmailVerificationResponse,
   type StartSmsResponse,
   type SubmitIntakeResponse,
 } from '../api/session';
@@ -36,7 +37,7 @@ type SessionContextValue = {
   session: SessionResponse | null;
   error: string | null;
   refresh: () => Promise<void>;
-  startEmail: (email: string, turnstileToken?: string | null) => Promise<void>;
+  startEmail: (email: string, turnstileToken?: string | null) => Promise<StartEmailVerificationResponse>;
   verifyEmail: (token: string) => Promise<void>;
   startSms: (phone: string) => Promise<StartSmsResponse>;
   verifySms: (phone: string, code: string) => Promise<void>;
@@ -101,7 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const startEmail = useCallback(async (email: string, turnstileToken?: string | null) => {
     setError(null);
     try {
-      await startEmailVerification(email, turnstileToken);
+      return await startEmailVerification(email, turnstileToken);
     } catch (err) {
       if (err instanceof HttpError) {
         let cooldownMs: number | null = null;

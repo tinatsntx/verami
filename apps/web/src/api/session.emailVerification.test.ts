@@ -79,6 +79,27 @@ describe("startEmailVerification", () => {
     expect(fetchMock.mock.calls.some((call) => urlOf(call).includes("/auth/start-email"))).toBe(false);
   });
 
+  it("returns alreadyVerified from a 200 body so callers do not claim an email was sent", async () => {
+    stubFetch(() => jsonResponse(200, { ok: true, alreadyVerified: true }));
+
+    await expect(startEmailVerification(SYNTHETIC_EMAIL)).resolves.toEqual({ ok: true, alreadyVerified: true });
+  });
+
+  it("returns the normal ok body without alreadyVerified", async () => {
+    stubFetch(() => jsonResponse(200, { ok: true }));
+
+    const result = await startEmailVerification(SYNTHETIC_EMAIL);
+
+    expect(result).toEqual({ ok: true });
+    expect(result.alreadyVerified).toBeUndefined();
+  });
+
+  it("normalizes an empty response body to an empty object", async () => {
+    stubFetch(() => new Response(null, { status: 204 }));
+
+    await expect(startEmailVerification(SYNTHETIC_EMAIL)).resolves.toEqual({});
+  });
+
   it("forwards the turnstile token header when one is provided", async () => {
     const fetchMock = stubFetch(() => jsonResponse(200, { ok: true }));
 

@@ -178,7 +178,7 @@ export function IntakeLayout() {
                     ? "Sending…"
                     : sessionReauthStatus === "sent"
                       ? "Send again"
-                      : "Send a new sign-in link"}
+                      : "Send verification email"}
                 </button>
                 <button
                   type="button"
