@@ -78,6 +78,61 @@ describe("auth email routes", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["unset", undefined],
+    ["staging", "staging"],
+  ])("does not mount the debug email sender when NODE_ENV is %s", async (_label, nodeEnv) => {
+    if (nodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = nodeEnv;
+    }
+
+    const { mountEmailRoutes } = await import("./authEmail.js");
+    const app = express();
+    mountEmailRoutes(app);
+
+    await request(app).get("/api/_debug/ping-email").query({ to: "debug@example.com" }).expect(404);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("mounts the debug email sender when NODE_ENV is test", async () => {
+    process.env.NODE_ENV = "test";
+
+    const { mountEmailRoutes } = await import("./authEmail.js");
+    const app = express();
+    mountEmailRoutes(app);
+
+    await request(app).get("/api/_debug/ping-email").query({ to: "debug@example.com" }).expect(200);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not leak transport error details from the debug email sender", async () => {
+    process.env.NODE_ENV = "test";
+    sendMock.mockRejectedValueOnce(
+      Object.assign(new Error("connect ECONNREFUSED"), {
+        code: "ECONNREFUSED",
+        config: { headers: { Authorization: "Bearer SG.synthetic-secret" } },
+      }),
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { mountEmailRoutes } = await import("./authEmail.js");
+      const app = express();
+      mountEmailRoutes(app);
+
+      const response = await request(app).get("/api/_debug/ping-email").query({ to: "debug@example.com" });
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({ error: "send_failed" });
+      expect(response.text).not.toContain("SG.synthetic-secret");
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain("SG.synthetic-secret");
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it("does not derive verification links from the request host", async () => {
     process.env.NODE_ENV = "test";
     delete process.env.VERIFY_BASE_URL;

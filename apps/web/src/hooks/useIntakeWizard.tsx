@@ -32,7 +32,10 @@ type SaveDraftOptions = {
   currentStep?: string;
 };
 
-type SessionReauthStatus = "idle" | "pending" | "sent" | "error";
+type SessionReauthStatus = "idle" | "pending" | "sent" | "already-verified" | "error";
+
+const ALREADY_VERIFIED_MESSAGE =
+  "This email is already verified, so we didn't send a new link. Sign in the way you did before.";
 
 export type IntakeWizardContextValue = {
   draft: IntakeDraft;
@@ -545,20 +548,21 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       return sessionMessageOverride;
     }
     if (sessionReauthStatus === "pending") {
-      return "Sending you a new sign-in link...";
+      return "Sending a verification email...";
     }
     if (sessionReauthStatus === "sent") {
       return accountEmail
-        ? `We just emailed ${accountEmail}. Follow the link to sign back in.`
-        : "We just emailed you a new sign-in link.";
+        ? `We sent a link to ${accountEmail} to confirm your email address.`
+        : "We sent you a link to confirm your email address.";
+    }
+    if (sessionReauthStatus === "already-verified") {
+      return ALREADY_VERIFIED_MESSAGE;
     }
     if (sessionReauthStatus === "error") {
-      return sessionError ?? "We couldn't send the sign-in link. Please try again in a moment.";
+      return sessionError ?? "We couldn't send the verification email. Please try again in a moment.";
     }
     if (sessionError) {
-      return accountEmail
-        ? `${sessionError} Send yourself a new sign-in link to continue.`
-        : `${sessionError} Add your email on the Account step to request a new sign-in link.`;
+      return `${sessionError} Sign in again from the login page to keep going.`;
     }
     return null;
   }, [accountEmail, sessionError, sessionMessageOverride, sessionReauthStatus]);
@@ -567,22 +571,41 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     if (!accountEmail) {
       setValidationErrors((prev) => ({
         ...prev,
-        account: "Add an email on the Account step to request a new sign-in link.",
+        account: "Add an email on the Account step to send a verification email.",
       }));
-      setSessionMessageOverride("Add your email below to request a new sign-in link.");
+      setSessionMessageOverride("Add your email below to send a verification email.");
       setSessionReauthStatus("error");
       return;
     }
     try {
       setSessionReauthStatus("pending");
       setSessionMessageOverride(null);
-      await resendSignInLink(accountEmail);
+      const result = await resendSignInLink(accountEmail);
+      if (result?.alreadyVerified === true) {
+        // The backend returns 200 without sending anything for verified emails.
+        setSessionReauthStatus("already-verified");
+        setSessionMessageOverride(ALREADY_VERIFIED_MESSAGE);
+        return;
+      }
+      if (result?.ok !== true) {
+        // A 2xx without an explicit ok:true body doesn't confirm anything was sent.
+        setSessionReauthStatus("error");
+        setSessionMessageOverride(
+          "We couldn't confirm the verification email was sent. Please try again in a moment.",
+        );
+        return;
+      }
       setSessionReauthStatus("sent");
-      setSessionMessageOverride(`We just emailed ${accountEmail}. Follow the link to sign back in.`);
+      setSessionMessageOverride(`We sent a link to ${accountEmail} to confirm your email address.`);
     } catch (error) {
       console.error("resend sign-in link error", error);
       setSessionReauthStatus("error");
-      setSessionMessageOverride("We couldn't send the sign-in link. Please try again in a moment.");
+      const cooldownMs = (error as { cooldownMs?: unknown } | null)?.cooldownMs;
+      setSessionMessageOverride(
+        typeof cooldownMs === "number" && error instanceof Error && error.message
+          ? error.message
+          : "We couldn't send the verification email. Please try again in a moment.",
+      );
     }
   }, [accountEmail, resendSignInLink]);
 

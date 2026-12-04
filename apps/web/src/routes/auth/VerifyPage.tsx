@@ -36,7 +36,7 @@ export function VerifyPage() {
       <div className="h-12 w-12 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" aria-hidden="true" />
       <h1 className="text-2xl font-semibold text-slate-900">Verifying your email…</h1>
       <p className="text-sm text-slate-600">
-        Hang tight! This only takes a moment. We'll redirect you as soon as the magic link is confirmed.
+        Hang tight! This only takes a moment. We'll redirect you as soon as your email is confirmed.
       </p>
     </div>
   );
