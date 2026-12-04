@@ -94,16 +94,7 @@ export async function startEmailVerification(email: string, turnstileToken?: str
         },
       }
     : undefined;
-  try {
-    await postJSON<void>("/auth/start-email", { email }, init);
-    return;
-  } catch (error) {
-    if (error instanceof HttpError && error.response.status === 404) {
-      await postJSON<void>("/api/auth/request-email", { email }, init);
-      return;
-    }
-    throw error;
-  }
+  await postJSON<void>("/api/auth/request-email", { email }, init);
 }
 
 export type StartSmsResponse = {

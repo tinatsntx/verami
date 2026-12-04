@@ -2,7 +2,6 @@ import express from "express";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app";
-import { mountEmailRoutes } from "./server/authEmail";
 import { router as stripeRouter } from "./routes/stripe";
 
 // Express 4 does not catch a rejected promise returned by a handler, so every
@@ -79,8 +78,8 @@ function routerStack(app: express.Express): Layer[] {
 
 describe("async handler guard", () => {
   it("registers no native async route handler or middleware without asyncHandler", () => {
+    // createApp() mounts the email routes itself (server/authEmail).
     const app = createApp();
-    mountEmailRoutes(app);
 
     // The Stripe router is only mounted when Stripe is enabled; check it anyway.
     const stripeApp = express();

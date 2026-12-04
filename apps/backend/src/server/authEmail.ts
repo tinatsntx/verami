@@ -154,8 +154,18 @@ function remainingCooldownMs(lastSentAt: Date | null | undefined, now: Date) {
   return diff >= EMAIL_COOLDOWN_MS ? 0 : EMAIL_COOLDOWN_MS - diff;
 }
 
+// Log-safe summary of a send failure. Never log the raw error: transport
+// errors (e.g. AxiosError) carry request config, including the SendGrid
+// Authorization header.
+function summarizeSendError(err: unknown) {
+  const e = err as { response?: { body?: unknown }; message?: unknown; code?: unknown } | null | undefined;
+  if (e?.response?.body) return e.response.body;
+  return { message: typeof e?.message === "string" ? e.message : "unknown_error", code: e?.code };
+}
+
 export function mountEmailRoutes(app: express.Express) {
-  if ((process.env.NODE_ENV ?? "development") !== "production") {
+  const nodeEnv = process.env.NODE_ENV;
+  if (nodeEnv === "development" || nodeEnv === "test") {
     app.get("/api/_debug/ping-email", asyncHandler(async (req, res) => {
       const testTo = String(req.query.to || "").trim();
       if (!testTo) {
@@ -178,9 +188,8 @@ export function mountEmailRoutes(app: express.Express) {
         });
         return res.json({ ok: true, to: testTo, from: MAIL_FROM });
       } catch (err) {
-        const detail = (err as any)?.response?.body || err;
-        console.error("DEBUG SEND ERROR", detail);
-        return res.status(500).json({ error: "send_failed", detail });
+        console.error("DEBUG SEND ERROR", summarizeSendError(err));
+        return res.status(500).json({ error: "send_failed" });
       }
     }));
   }
@@ -232,9 +241,8 @@ export function mountEmailRoutes(app: express.Express) {
 
       return res.json({ ok: true });
     } catch (err) {
-      const detail = (err as any)?.response?.body || err;
-      console.error("REQUEST SEND ERROR", detail);
-      return res.status(500).json({ error: "send_failed", detail });
+      console.error("REQUEST SEND ERROR", summarizeSendError(err));
+      return res.status(500).json({ error: "send_failed" });
     }
   }));
 
@@ -275,9 +283,8 @@ export function mountEmailRoutes(app: express.Express) {
 
       return res.json({ ok: true });
     } catch (err) {
-      const detail = (err as any)?.response?.body || err;
-      console.error("RESEND SEND ERROR", detail);
-      return res.status(500).json({ error: "send_failed", detail });
+      console.error("RESEND SEND ERROR", summarizeSendError(err));
+      return res.status(500).json({ error: "send_failed" });
     }
   }));
 
