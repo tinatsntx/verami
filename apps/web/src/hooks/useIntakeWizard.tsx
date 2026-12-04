@@ -562,9 +562,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       return sessionError ?? "We couldn't send the verification email. Please try again in a moment.";
     }
     if (sessionError) {
-      return accountEmail
-        ? `${sessionError} Send yourself a verification email to continue.`
-        : `${sessionError} Add your email on the Account step to send a verification email.`;
+      return `${sessionError} Sign in again from the login page to keep going.`;
     }
     return null;
   }, [accountEmail, sessionError, sessionMessageOverride, sessionReauthStatus]);
@@ -589,12 +587,25 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         setSessionMessageOverride(ALREADY_VERIFIED_MESSAGE);
         return;
       }
+      if (result?.ok !== true) {
+        // A 2xx without an explicit ok:true body doesn't confirm anything was sent.
+        setSessionReauthStatus("error");
+        setSessionMessageOverride(
+          "We couldn't confirm the verification email was sent. Please try again in a moment.",
+        );
+        return;
+      }
       setSessionReauthStatus("sent");
       setSessionMessageOverride(`We sent a link to ${accountEmail} to confirm your email address.`);
     } catch (error) {
       console.error("resend sign-in link error", error);
       setSessionReauthStatus("error");
-      setSessionMessageOverride("We couldn't send the verification email. Please try again in a moment.");
+      const cooldownMs = (error as { cooldownMs?: unknown } | null)?.cooldownMs;
+      setSessionMessageOverride(
+        typeof cooldownMs === "number" && error instanceof Error && error.message
+          ? error.message
+          : "We couldn't send the verification email. Please try again in a moment.",
+      );
     }
   }, [accountEmail, resendSignInLink]);
 
