@@ -19,6 +19,7 @@ import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord, submitIntak
 import { setLocalIntakeProgress } from "../api/intakeStatus";
 import { writeLocalIntakeDraft } from "../api/intakeStorage";
 import { HttpError } from "../api/http";
+import { getTurnstileToken, isTurnstileConfigured } from "../lib/turnstile";
 import {
   isRetryableError,
   logRequestId,
@@ -32,10 +33,29 @@ type SaveDraftOptions = {
   currentStep?: string;
 };
 
-type SessionReauthStatus = "idle" | "pending" | "sent" | "already-verified" | "error";
+type SessionReauthStatus = "idle" | "pending" | "sent" | "error";
 
-const ALREADY_VERIFIED_MESSAGE =
-  "This email is already verified, so we didn't send a new link. Sign in the way you did before.";
+const EMAIL_VERIFICATION_TURNSTILE_ACTION = "email_verification";
+const TURNSTILE_SERVER_MESSAGE = "Complete the security check and try again.";
+const TURNSTILE_CLIENT_MESSAGE = "Security check failed. Please disable blockers/VPN and try again.";
+const TURNSTILE_SERVER_REASONS = new Set(["turnstile_required", "turnstile_failed"]);
+
+// The backend answers the same way for new, unverified and already-verified
+// addresses, so the copy must not claim an email was definitely sent.
+function sessionLinkSentMessage(email: string | null | undefined) {
+  return email
+    ? `If ${email} needs verifying, we've sent a link to confirm your email address.`
+    : "If your email needs verifying, we've sent a link to confirm it.";
+}
+
+async function isTurnstileRejection(error: unknown): Promise<boolean> {
+  if (!(error instanceof HttpError) || error.response.status !== 400) {
+    return false;
+  }
+  const envelope = await readErrorEnvelope(error);
+  const reason = envelope?.details?.reason;
+  return typeof reason === "string" && TURNSTILE_SERVER_REASONS.has(reason);
+}
 
 export type IntakeWizardContextValue = {
   draft: IntakeDraft;
@@ -551,12 +571,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       return "Sending a verification email...";
     }
     if (sessionReauthStatus === "sent") {
-      return accountEmail
-        ? `We sent a link to ${accountEmail} to confirm your email address.`
-        : "We sent you a link to confirm your email address.";
-    }
-    if (sessionReauthStatus === "already-verified") {
-      return ALREADY_VERIFIED_MESSAGE;
+      return sessionLinkSentMessage(accountEmail);
     }
     if (sessionReauthStatus === "error") {
       return sessionError ?? "We couldn't send the verification email. Please try again in a moment.";
@@ -577,16 +592,21 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       setSessionReauthStatus("error");
       return;
     }
-    try {
-      setSessionReauthStatus("pending");
-      setSessionMessageOverride(null);
-      const result = await resendSignInLink(accountEmail);
-      if (result?.alreadyVerified === true) {
-        // The backend returns 200 without sending anything for verified emails.
-        setSessionReauthStatus("already-verified");
-        setSessionMessageOverride(ALREADY_VERIFIED_MESSAGE);
+    setSessionReauthStatus("pending");
+    setSessionMessageOverride(null);
+    let turnstileToken: string | null = null;
+    if (isTurnstileConfigured()) {
+      try {
+        turnstileToken = await getTurnstileToken(EMAIL_VERIFICATION_TURNSTILE_ACTION);
+      } catch (error) {
+        console.warn("Turnstile token unavailable for email_verification", error);
+        setSessionReauthStatus("error");
+        setSessionMessageOverride(TURNSTILE_CLIENT_MESSAGE);
         return;
       }
+    }
+    try {
+      const result = await resendSignInLink(accountEmail, turnstileToken);
       if (result?.ok !== true) {
         // A 2xx without an explicit ok:true body doesn't confirm anything was sent.
         setSessionReauthStatus("error");
@@ -596,10 +616,14 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         return;
       }
       setSessionReauthStatus("sent");
-      setSessionMessageOverride(`We sent a link to ${accountEmail} to confirm your email address.`);
+      setSessionMessageOverride(sessionLinkSentMessage(accountEmail));
     } catch (error) {
       console.error("resend sign-in link error", error);
       setSessionReauthStatus("error");
+      if (await isTurnstileRejection(error)) {
+        setSessionMessageOverride(TURNSTILE_SERVER_MESSAGE);
+        return;
+      }
       const cooldownMs = (error as { cooldownMs?: unknown } | null)?.cooldownMs;
       setSessionMessageOverride(
         typeof cooldownMs === "number" && error instanceof Error && error.message

@@ -6,10 +6,19 @@ import { createEmptyDraft } from "../schemas/intake";
 
 const SYNTHETIC_EMAIL = "synthetic-member@example.com";
 
+const SENT_MESSAGE = `If ${SYNTHETIC_EMAIL} needs verifying, we've sent a link to confirm your email address.`;
+
 const mocks = vi.hoisted(() => ({
   fetchDraft: vi.fn(),
   startEmail: vi.fn(),
   sessionError: null as string | null,
+  isTurnstileConfigured: vi.fn(),
+  getTurnstileToken: vi.fn(),
+}));
+
+vi.mock("../lib/turnstile", () => ({
+  isTurnstileConfigured: mocks.isTurnstileConfigured,
+  getTurnstileToken: mocks.getTurnstileToken,
 }));
 
 vi.mock("./useSession", () => ({
@@ -48,7 +57,25 @@ vi.mock("../api/intakeStorage", () => ({
   writeLocalIntakeDraft: vi.fn(),
 }));
 
+import { HttpError } from "../api/http";
 import { IntakeWizardProvider, useIntakeWizard } from "./useIntakeWizard";
+
+function turnstileRejection(reason: "turnstile_required" | "turnstile_failed") {
+  const message = "Complete the security check and try again.";
+  return new HttpError(
+    new Response(
+      JSON.stringify({
+        error: {
+          code: "VALIDATION_ERROR",
+          message,
+          requestId: null,
+          details: { reason, retryable: false, fields: { turnstileToken: [message] } },
+        },
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+}
 
 function Probe() {
   const wizard = useIntakeWizard();
@@ -86,42 +113,110 @@ describe("IntakeWizardProvider resendSessionLink", () => {
     mocks.fetchDraft.mockReset().mockResolvedValue(createEmptyDraft());
     mocks.startEmail.mockReset();
     mocks.sessionError = null;
+    mocks.isTurnstileConfigured.mockReset().mockReturnValue(false);
+    mocks.getTurnstileToken.mockReset();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("does not claim a link was sent when the email is already verified", async () => {
-    mocks.startEmail.mockResolvedValue({ ok: true, alreadyVerified: true });
-    const user = await renderWithEmail();
-
-    await user.click(screen.getByRole("button", { name: "Resend" }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("message")).toHaveTextContent(
-        "This email is already verified, so we didn't send a new link. Sign in the way you did before.",
-      );
-    });
-    expect(mocks.startEmail).toHaveBeenCalledWith(SYNTHETIC_EMAIL);
-    expect(screen.getByTestId("status")).toHaveTextContent("already-verified");
-    expect(screen.getByTestId("message")).not.toHaveTextContent("We just emailed");
-    expect(screen.getByTestId("message")).not.toHaveTextContent("We sent a link");
-  });
-
-  it("confirms the verification email was sent on the normal path", async () => {
+  it("shows non-committal sent copy on the normal path", async () => {
     mocks.startEmail.mockResolvedValue({ ok: true });
     const user = await renderWithEmail();
 
     await user.click(screen.getByRole("button", { name: "Resend" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("message")).toHaveTextContent(
-        `We sent a link to ${SYNTHETIC_EMAIL} to confirm your email address.`,
-      );
+      expect(screen.getByTestId("message")).toHaveTextContent(SENT_MESSAGE);
     });
     expect(screen.getByTestId("status")).toHaveTextContent("sent");
     expect(screen.getByTestId("message")).not.toHaveTextContent(/sign/i);
+    expect(screen.getByTestId("message")).not.toHaveTextContent("We sent a link");
+    expect(screen.getByTestId("message")).not.toHaveTextContent(/already verified/i);
+  });
+
+  it("calls startEmail without a token when Turnstile isn't configured", async () => {
+    mocks.startEmail.mockResolvedValue({ ok: true });
+    const user = await renderWithEmail();
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("sent"));
+    expect(mocks.getTurnstileToken).not.toHaveBeenCalled();
+    expect(mocks.startEmail).toHaveBeenCalledWith(SYNTHETIC_EMAIL, null);
+  });
+
+  it("obtains a Turnstile token and passes it to startEmail", async () => {
+    mocks.isTurnstileConfigured.mockReturnValue(true);
+    mocks.getTurnstileToken.mockResolvedValue("synthetic-turnstile-token");
+    mocks.startEmail.mockResolvedValue({ ok: true });
+    const user = await renderWithEmail();
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() => expect(screen.getByTestId("message")).toHaveTextContent(SENT_MESSAGE));
+    expect(mocks.getTurnstileToken).toHaveBeenCalledWith("email_verification");
+    expect(mocks.startEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.startEmail).toHaveBeenCalledWith(SYNTHETIC_EMAIL, "synthetic-turnstile-token");
+  });
+
+  it("shows the security-check message and skips the API when token acquisition fails", async () => {
+    mocks.isTurnstileConfigured.mockReturnValue(true);
+    mocks.getTurnstileToken.mockRejectedValue(new Error("turnstile_timeout"));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const user = await renderWithEmail();
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("message")).toHaveTextContent(
+        "Security check failed. Please disable blockers/VPN and try again.",
+      );
+    });
+    expect(screen.getByTestId("status")).toHaveTextContent("error");
+    expect(mocks.startEmail).not.toHaveBeenCalled();
+  });
+
+  it.each(["turnstile_required", "turnstile_failed"] as const)(
+    "shows the security-check message when the server rejects the token (%s)",
+    async (reason) => {
+      mocks.isTurnstileConfigured.mockReturnValue(true);
+      mocks.getTurnstileToken.mockResolvedValue("synthetic-turnstile-token");
+      mocks.startEmail.mockRejectedValue(turnstileRejection(reason));
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const user = await renderWithEmail();
+
+      await user.click(screen.getByRole("button", { name: "Resend" }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("message")).toHaveTextContent("Complete the security check and try again.");
+      });
+      expect(screen.getByTestId("status")).toHaveTextContent("error");
+      expect(screen.getByTestId("message")).not.toHaveTextContent("We couldn't send");
+    },
+  );
+
+  it("keeps the generic failure copy for a 400 that isn't a Turnstile rejection", async () => {
+    mocks.startEmail.mockRejectedValue(
+      new HttpError(
+        new Response(JSON.stringify({ error: "valid_email_required" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const user = await renderWithEmail();
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("message")).toHaveTextContent(
+        "We couldn't send the verification email. Please try again in a moment.",
+      );
+    });
+    expect(screen.getByTestId("message")).not.toHaveTextContent("security check");
   });
 
   it.each([
