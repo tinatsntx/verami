@@ -178,7 +178,7 @@ export function IntakeLayout() {
                     ? "Sending…"
                     : sessionReauthStatus === "sent"
                       ? "Send again"
-                      : "Send a new sign-in link"}
+                      : "Send verification email"}
                 </button>
                 <button
                   type="button"
@@ -187,6 +187,15 @@ export function IntakeLayout() {
                 >
                   Update email
                 </button>
+                {sessionErrorMessage && (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/login")}
+                    className="inline-flex items-center justify-center rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600"
+                  >
+                    Go to login
+                  </button>
+                )}
               </div>
             )}
           </div>

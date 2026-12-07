@@ -3,7 +3,6 @@ import "dotenv/config";
 import { createApp } from "./app";
 import { assertRuntimeSafety } from "./bootstrap/runtimeSafety";
 import { logUnhandledRejection } from "./bootstrap/unhandledRejection";
-import { mountEmailRoutes } from "./server/authEmail";
 import { getRegionLaunchConfig } from "./services/launchConfig";
 import { startDomainEventPublisher } from "./services/domainEventPublisher";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
@@ -25,8 +24,6 @@ const app = createApp();
 void seedGodModeUsers().catch((error) => {
   console.error("[god-mode] failed to seed test accounts", error);
 });
-
-mountEmailRoutes(app);
 
 app.get("/", (_req, res) => {
   res

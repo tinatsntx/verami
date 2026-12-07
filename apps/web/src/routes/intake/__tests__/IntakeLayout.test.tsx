@@ -1,11 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IntakeLayout } from "../IntakeLayout";
 
 const { state, rcfaStatus, setCurrentStep } = vi.hoisted(() => ({
-  state: { submitted: true }, rcfaStatus: vi.fn(), setCurrentStep: vi.fn(),
+  state: { submitted: true, sessionErrorMessage: null as string | null }, rcfaStatus: vi.fn(), setCurrentStep: vi.fn(),
 }));
 vi.mock("../../../api/rcfa", () => ({ getRcfaStatus: rcfaStatus }));
 vi.mock("../../../config/featureFlags", () => ({ FEATURE_RCFA_ENABLED: true }));
@@ -13,11 +14,36 @@ vi.mock("../../../hooks/useSession", () => ({ useSession: () => ({ session: { us
 vi.mock("../../../hooks/useAuthSession", () => ({ useAuthSession: () => ({ session: { user: { id: "synthetic" } } }) }));
 vi.mock("../../../hooks/useIntakeWizard", () => ({ useIntakeWizard: () => ({
   setCurrentStep, currentStep: "account", validationErrors: {}, sessionReauthStatus: "idle", saveDraft: vi.fn(), saving: false, loadingDraft: false,
+  sessionErrorMessage: state.sessionErrorMessage, resendSessionLink: vi.fn(),
 }) }));
 vi.mock("../../../components/SignedInBar", () => ({ SignedInBar: () => null }));
 
 describe("IntakeLayout saved progress", () => {
-  beforeEach(() => { state.submitted = true; rcfaStatus.mockReset(); window.scrollTo = vi.fn(); });
+  beforeEach(() => { state.submitted = true; state.sessionErrorMessage = null; rcfaStatus.mockReset(); window.scrollTo = vi.fn(); });
+
+  it("offers a way back to the login page when the session has an error", async () => {
+    state.submitted = false;
+    state.sessionErrorMessage = "Your session expired. Sign in again from the login page to keep going.";
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/intake/account"]}>
+        <Routes>
+          <Route path="/intake/*" element={<IntakeLayout />} />
+          <Route path="/login" element={<p>Synthetic login page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("button", { name: "Send verification email" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update email" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go to login" }));
+    expect(await screen.findByText("Synthetic login page")).toBeInTheDocument();
+  });
+
+  it("hides the login button when there is no session error", () => {
+    state.submitted = false;
+    render(<MemoryRouter initialEntries={["/intake/account"]}><IntakeLayout /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: "Go to login" })).not.toBeInTheDocument();
+  });
 
   it("shows submitted progress without telling a returning member to start over", async () => {
     rcfaStatus.mockResolvedValue({ latest: { completedAt: "2026-09-25T12:00:00.000Z" } });

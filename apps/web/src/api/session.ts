@@ -86,7 +86,16 @@ export async function fetchSession(): Promise<SessionResponse | null> {
   }
 }
 
-export async function startEmailVerification(email: string, turnstileToken?: string | null): Promise<void> {
+export type StartEmailVerificationResponse = {
+  ok?: boolean;
+  /** The backend skips sending when the email is already verified. */
+  alreadyVerified?: boolean;
+};
+
+export async function startEmailVerification(
+  email: string,
+  turnstileToken?: string | null,
+): Promise<StartEmailVerificationResponse> {
   const init = turnstileToken
     ? {
         headers: {
@@ -94,16 +103,12 @@ export async function startEmailVerification(email: string, turnstileToken?: str
         },
       }
     : undefined;
-  try {
-    await postJSON<void>("/auth/start-email", { email }, init);
-    return;
-  } catch (error) {
-    if (error instanceof HttpError && error.response.status === 404) {
-      await postJSON<void>("/api/auth/request-email", { email }, init);
-      return;
-    }
-    throw error;
-  }
+  const body = await postJSON<StartEmailVerificationResponse | null | undefined>(
+    "/api/auth/request-email",
+    { email },
+    init,
+  );
+  return body && typeof body === "object" ? body : {};
 }
 
 export type StartSmsResponse = {

@@ -49,6 +49,7 @@ import { emailPreferencesRouter, emailUnsubscribeRouter } from "./routes/emailPr
 import { router as photos } from "./routes/photos";
 import { publicRouter as calendarPublic, router as calendar } from "./routes/calendar";
 import { agentRouter } from "./routes/agent";
+import { mountEmailRoutes } from "./server/authEmail";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -199,6 +200,7 @@ export function createApp(): Express {
   app.use("/health", health);
   app.use("/healthz", health);
   app.use("/v1/auth", auth);
+  mountEmailRoutes(app);
   app.use("/v1/launch", launch);
   app.use("/onboarding", authGuard, trackActivity, launchGate, onboarding);
   app.use("/v1/onboarding", authGuard, trackActivity, launchGate, onboarding);
