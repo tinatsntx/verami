@@ -1,0 +1,5 @@
+// Copy to apps/ios/Local.xcconfig. Use the actual isolated Render staging origins.
+VERAMI_STAGING_API_ORIGIN = https:/$()/your-staging-api.onrender.com
+VERAMI_STAGING_WEB_ORIGIN = https:/$()/your-staging-web.onrender.com
+// Set the Apple team only after confirming the account in Xcode.
+// DEVELOPMENT_TEAM = YOUR_TEAM_ID

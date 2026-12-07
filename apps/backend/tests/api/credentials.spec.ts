@@ -22,7 +22,8 @@ const credentialCreateMock = vi.spyOn(prisma.credentialClaim, "create");
 const credentialFindManyMock = vi.spyOn(prisma.credentialClaim, "findMany");
 const credentialFindUniqueMock = vi.spyOn(prisma.credentialClaim, "findUnique");
 const credentialFindFirstMock = vi.spyOn(prisma.credentialClaim, "findFirst");
-const credentialUpdateMock = vi.spyOn(prisma.credentialClaim, "update");
+const credentialUpdateMock = vi.spyOn(prisma.credentialClaim, "updateMany");
+const transactionMock = vi.spyOn(prisma, "$transaction");
 const credentialDeleteManyMock = vi.spyOn(prisma.credentialClaim, "deleteMany");
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
 const userUpdateMock = vi.spyOn(prisma.user, "update");
@@ -33,6 +34,10 @@ const authToken = jwt.sign({ sub: userId }, JWT_SECRET);
 
 describe("credentials API", () => {
   beforeEach(() => {
+    transactionMock.mockImplementation(async (callback: any) => callback({
+      credentialClaim: { create: credentialCreateMock, updateMany: credentialUpdateMock, deleteMany: credentialDeleteManyMock },
+      adminAudit: { create: vi.fn().mockResolvedValue({ id: "audit" }) },
+    }));
     setApiKeyMock.mockClear();
     sendEmailMock.mockClear();
     credentialCreateMock.mockReset();
@@ -119,14 +124,14 @@ describe("credentials API", () => {
       verificationTokenHash: tokenHash,
       verificationTokenExpiresAt: new Date(Date.now() + 60_000),
     } as any);
-    credentialUpdateMock.mockResolvedValue({ id: "claim-3" } as any);
+    credentialUpdateMock.mockResolvedValue({ count: 1 });
 
     const res = await request(app).get(`/v1/credentials/verify?token=${token}`).expect(302);
 
     expect(res.header.location).toContain("verified=1");
     expect(credentialUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "claim-3" },
+        where: expect.objectContaining({ id: "claim-3", verificationTokenHash: tokenHash }),
         data: expect.objectContaining({ status: "verified" }),
       }),
     );

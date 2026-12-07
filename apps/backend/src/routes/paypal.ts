@@ -1,3 +1,5 @@
+import { AppError } from "../middleware/errors";
+import { readPaypalMembership } from "../services/paypalMembership";
 import { TRIAL_DAYS } from "@duet/shared";
 import type { MembershipSource } from "../prismaClient";
 import { Router, type RequestHandler } from "express";
@@ -15,7 +17,6 @@ import {
 } from "../services/paypalClient.js";
 import {
   applyMembershipStatus,
-  normalizeMembershipStatus,
   type MembershipStatus,
 } from "../services/membershipService";
 import {
@@ -72,24 +73,6 @@ const withRequestId = <T extends Record<string, unknown>>(req: unknown, payload:
 };
 
 type CheckoutTier = Exclude<MembershipTier, "FREE">;
-type PaypalMembershipResponse = {
-  ok: true;
-  membership: {
-    planStatus: MembershipStatus;
-    tier: MembershipTier;
-    membershipSource: MembershipSource | null;
-    subscription: {
-      id: string;
-      status: string;
-      planId: string | null;
-      payerId: string | null;
-      nextBillingTime: string | null;
-      tier: MembershipTier;
-      membershipSource: MembershipSource | null;
-    } | null;
-  };
-};
-
 type RouteErrorPayload = {
   status: number;
   error: string;
@@ -563,133 +546,12 @@ router.get("/subscriptions/user/:userId", paypalSubscriptionLimiter, asyncHandle
     );
   }
   try {
-    const user = await prisma.user.findUnique({ where: { id: authUserId } });
-    if (!user) {
-      return res.status(404).json({ ok: false, error: "user_not_found" });
-    }
-
-    const subscriptionId = user.paypalSubscriptionId;
-    let subscriptionPayload: {
-      id: string;
-      status: string | null;
-      planId: string | null;
-      payerId: string | null;
-      nextBillingTime: Date | string | null;
-      tier: MembershipTier;
-      membershipSource: MembershipSource | null;
-    } | null = null;
-
-    let planStatus = normalizeMembershipStatus(user.planStatus);
-    let membershipSource: MembershipSource | null = user.membershipSource ?? null;
-    let membershipTier = resolveTierForMembership({
-      planStatus,
-      membershipActiveUntil: user.membershipActiveUntil,
-      membershipSource,
-      paypalPlanId: null,
-    });
-
-    if (subscriptionId) {
-      const existing = await prisma.paypalSubscription.findUnique({ where: { subscriptionId } });
-      if (existing) {
-        membershipTier = resolveTierForMembership({
-          planStatus,
-          membershipActiveUntil: user.membershipActiveUntil,
-          membershipSource,
-          paypalPlanId: existing.planId,
-        });
-        subscriptionPayload = {
-          id: existing.subscriptionId,
-          status: existing.status,
-          planId: existing.planId ?? null,
-          payerId: existing.payerId ?? null,
-          nextBillingTime: existing.nextBillingTime ?? null,
-          tier: membershipTier,
-          membershipSource,
-        };
-      }
-    }
-
-    if (subscriptionId) {
-      try {
-        const details = await fetchPaypalSubscription(subscriptionId);
-        const membership = deriveMembershipFromPaypalDetail(details);
-        membershipSource = resolveMembershipSourceFromPlan(details.plan_id, membership.planStatus);
-
-        await prisma.paypalSubscription.upsert({
-          where: { subscriptionId },
-          create: {
-            userId: user.id,
-            subscriptionId,
-            payerId: details.subscriber?.payer_id ?? null,
-            status: details.status,
-            planId: details.plan_id,
-            nextBillingTime: membership.nextBillingTime,
-            raw: details as any,
-          },
-          update: {
-            payerId: details.subscriber?.payer_id ?? null,
-            status: details.status,
-            planId: details.plan_id,
-            nextBillingTime: membership.nextBillingTime,
-            raw: details as any,
-          },
-        });
-
-        await applyMembershipStatus(user.id, membership.planStatus, {
-          paypalSubscriptionId: subscriptionId,
-          paypalPayerId: details.subscriber?.payer_id ?? null,
-          membershipSource,
-        });
-
-        planStatus = membership.planStatus;
-        membershipTier = resolveTierForMembership({
-          planStatus,
-          membershipActiveUntil: membership.nextBillingTime ?? user.membershipActiveUntil,
-          membershipSource,
-          paypalPlanId: details.plan_id,
-        });
-        subscriptionPayload = {
-          id: subscriptionId,
-          payerId: details.subscriber?.payer_id ?? null,
-          status: details.status,
-          planId: details.plan_id ?? null,
-          nextBillingTime: membership.nextBillingTime ?? null,
-          tier: membershipTier,
-          membershipSource,
-        };
-      } catch (lookupError: any) {
-        console.warn("[paypal] membership status refresh failed:", lookupError?.message || lookupError);
-      }
-    }
-
-    const subscription = subscriptionPayload
-      ? {
-          id: subscriptionPayload.id,
-          status: subscriptionPayload.status ?? "",
-          planId: subscriptionPayload.planId ?? null,
-          payerId: subscriptionPayload.payerId ?? null,
-          nextBillingTime: subscriptionPayload.nextBillingTime
-            ? new Date(subscriptionPayload.nextBillingTime).toISOString()
-            : null,
-          tier: subscriptionPayload.tier,
-          membershipSource: subscriptionPayload.membershipSource,
-        }
-      : null;
-
-    const payload: PaypalMembershipResponse = {
-      ok: true,
-      membership: {
-        planStatus,
-        tier: membershipTier,
-        membershipSource,
-        subscription,
-      },
-    };
-
+    const { membership } = await readPaypalMembership(authUserId);
+    const payload = { ok: true, membership };
     res.json(payload);
   } catch (error: any) {
-    console.error("[paypal] membership status error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "membership_status_failed" });
+    console.warn("[paypal] membership status unavailable");
+    res.status(error instanceof AppError ? error.statusCode : 500).json({ ok: false, error: error instanceof AppError ? error.code.toLowerCase() : "membership_status_failed" });
   }
 }));
 

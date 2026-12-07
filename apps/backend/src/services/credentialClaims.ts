@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import type { Request } from "express";
 import sg from "@sendgrid/mail";
 
-const DOMAIN_PATTERN = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const TOKEN_BYTES = 32;
 const DEFAULT_TTL_MINUTES = 30;
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
@@ -190,7 +190,7 @@ function buildCredentialVerifyHtml(params: {
       <p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0F172A;color:#fff;text-decoration:none;border-radius:8px">Verify credential</a></p>
       <p style="color:#6B7280;font-size:14px">This link expires in ${ttlMinutes} minutes.</p>
       <p style="color:#6B7280;font-size:14px">If you did not request this, you can ignore this email.</p>
-      <p style="color:#6B7280;font-size:14px">Verification only confirms access to the email domain, not employment or enrollment.</p>
+      <p style="color:#6B7280;font-size:14px">Verification only confirms access to the email domain, not employment, enrollment, or licensing.</p>
       <p style="color:#6B7280;font-size:14px">If the button doesn't work, paste this link into your browser:<br>${verifyUrl}</p>
     </div>
   `;

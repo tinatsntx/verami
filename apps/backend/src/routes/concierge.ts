@@ -1,3 +1,6 @@
+import { recordConciergeActionCards } from "../services/agentPersonas";
+import { mobileEventVisible } from "../services/mobileEvents";
+import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from "../services/historyCursor";
 import { Router, type RequestHandler } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
@@ -232,12 +235,14 @@ const conciergeSnapshotUpdateSchema = z
 const conciergeThreadQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).optional(),
+    before: z.string().max(300).optional(),
   })
   .strict();
 
 const conciergeThreadMessageSchema = z
   .object({
     text: z.string().trim().min(1).max(3000),
+    clientRequestId: z.string().uuid().optional(),
     mode: dashboardConciergeModeSchema.optional().default("coach"),
     context: z.record(z.unknown()).optional(),
     selectedActionKey: z.string().trim().min(1).max(120).optional(),
@@ -297,13 +302,13 @@ router.get("/thread", validate(conciergeThreadQuerySchema, "query"), asyncHandle
   }
 
   try {
-    const { limit } = req.query as z.infer<typeof conciergeThreadQuerySchema>;
+    const { limit, before } = req.query as z.infer<typeof conciergeThreadQuerySchema>;
     const thread = await ensureConciergeThread(userId);
     const maxItems = limit ?? 60;
     const messages = await prisma.conversationMessage.findMany({
-      where: { threadId: thread.id },
-      orderBy: { createdAt: "asc" },
-      take: maxItems,
+      where: { threadId: thread.id, ...beforeCursor(decodeHistoryCursor(before)) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: maxItems + 1,
       select: {
         id: true,
         role: true,
@@ -316,7 +321,8 @@ router.get("/thread", validate(conciergeThreadQuerySchema, "query"), asyncHandle
       ok: true,
       thread: {
         id: thread.id,
-        messages: messages.map((message) => ({
+        nextCursor: messages.length > maxItems ? encodeHistoryCursor(messages[maxItems - 1]) : null,
+        messages: messages.slice(0, maxItems).reverse().map((message) => ({
           id: message.id,
           role: message.role,
           text: message.text,
@@ -347,8 +353,21 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
     const mode = payload.mode ?? "coach";
     const context = payload.context ?? null;
     const thread = await ensureConciergeThread(userId);
+    const matchId = typeof context?.matchId === 'string' ? context.matchId : undefined;
+    if (matchId && (!(z.string().uuid().safeParse(matchId).success) || !(await mobileEventVisible(userId, matchId)))) throw new AppError(404, 'CONNECTION_UNAVAILABLE');
+    await prisma.$transaction(async tx => {
+    if (payload.clientRequestId) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`concierge:${userId}`}, 0))::text`;
+      const previous = await tx.conversationMessage.findFirst({ where: { threadId: thread.id, role: 'assistant', metadata: { path: ['clientRequestId'], equals: payload.clientRequestId } } });
+      if (previous) {
+        const metadata = asObject(previous.metadata);
+        if (metadata?.requestText !== text || metadata?.mode !== mode || (metadata?.requestMatchId ?? null) !== (matchId ?? null)) throw new AppError(409, 'REQUEST_ID_REUSED');
+        const requestMessage = typeof metadata?.requestMessageId === 'string' ? await tx.conversationMessage.findFirst({ where: { id: metadata.requestMessageId, threadId: thread.id, role: 'user' }, select: { id: true, createdAt: true } }) : null;
+        res.json({ ok: true, assistantText: previous.text, actionCards: metadata?.actionCards ?? [], threadMessage: { id: previous.id, text: previous.text, role: 'assistant', createdAt: previous.createdAt.toISOString() }, requestMessage: requestMessage ? { id: requestMessage.id, createdAt: requestMessage.createdAt.toISOString() } : null }); return;
+      }
+    }
 
-    await prisma.conversationMessage.create({
+    const requestMessage = await tx.conversationMessage.create({
       data: {
         threadId: thread.id,
         role: "user",
@@ -360,9 +379,9 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       },
     });
 
-    const recent = await prisma.conversationMessage.findMany({
+    const recent = await tx.conversationMessage.findMany({
       where: { threadId: thread.id },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 14,
       select: {
         role: true,
@@ -382,29 +401,45 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       console.warn("concierge operator context unavailable", error);
     }
 
+    let connectionContext: Record<string, unknown> | undefined;
+    if (matchId) {
+      const match = await tx.match.findFirst({ where: { id: matchId, OR: [{ a: userId }, { b: userId }] }, include: {
+        userA: { select: { profile: { select: { displayName: true, bio: true } } } },
+        userB: { select: { profile: { select: { displayName: true, bio: true } } } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 6, select: { senderId: true, body: true } },
+      } });
+      if (match) connectionContext = { matchId, yourProfile: match.a === userId ? match.userA?.profile : match.userB?.profile, memberProfile: match.a === userId ? match.userB?.profile : match.userA?.profile, recentConversation: match.messages.reverse().map(message => ({ speaker: message.senderId === userId ? 'you' : 'connection', text: message.body.slice(0, 240) })) };
+    }
     const assistant = await generateDashboardConciergeReply({
       mode,
       text,
       context:
-        operatorContext || context
+        operatorContext || context || connectionContext
           ? {
+              ...(connectionContext ? { connection: connectionContext } : {}),
               ...(context ? { clientContext: context } : {}),
               ...(operatorContext ?? {}),
             }
           : undefined,
-      history: recent.map((entry) => ({
+      history: recent.reverse().map((entry) => ({
         role: entry.role === "assistant" ? "assistant" : "user",
         text: entry.text,
       })),
     });
 
-    const threadMessage = await prisma.conversationMessage.create({
+    const actionCards = await recordConciergeActionCards({ memberId: userId, mode, texts: assistant.suggestions ?? [], matchId }, tx);
+    const threadMessage = await tx.conversationMessage.create({
       data: {
         threadId: thread.id,
         role: "assistant",
         text: assistant.assistantText,
         metadata: {
           mode,
+          clientRequestId: payload.clientRequestId ?? null,
+          requestMessageId: requestMessage.id,
+          requestText: text,
+          requestMatchId: matchId ?? null,
+          actionCards,
           source: assistant.source,
           fallbackReason: assistant.fallbackReason ?? null,
           latencyMs: assistant.latencyMs,
@@ -423,6 +458,7 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       ok: true,
       assistantText: assistant.assistantText,
       suggestions: assistant.suggestions ?? [],
+      actionCards,
       source: assistant.source,
       fallbackReason: assistant.fallbackReason ?? null,
       threadMessage: {
@@ -431,7 +467,12 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
         text: threadMessage.text,
         createdAt: threadMessage.createdAt.toISOString(),
       },
+      requestMessage: {
+        id: requestMessage.id,
+        createdAt: requestMessage.createdAt.toISOString(),
+      },
     });
+    }, { timeout: 30_000, maxWait: 10_000 });
   } catch (err: any) {
     console.error("concierge message error:", err?.message || err);
     if (err instanceof AppError) {

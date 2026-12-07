@@ -80,13 +80,13 @@ describeDb('admin journey experiment readout db integration', () => {
     await seedUser(MEMBER_B_ID, 'journey-readout-b@example.com');
     await seedUser(MEMBER_C_ID, 'journey-readout-c@example.com');
 
-    const now = new Date('2026-04-21T12:00:00.000Z');
+    const now = new Date();
     const warmIntro = await prisma.experiment.create({
       data: {
         key: 'warm_intro_guidance_v1',
         description: 'DB integration seed for journey experiment readout',
         active: true,
-        startAt: new Date('2026-04-01T00:00:00.000Z'),
+        startAt: new Date(now.getTime() - 20 * 86400_000),
         allocation: [
           { variant: 'control', weight: 50 },
           { variant: 'affirming_bridge', weight: 50 },
@@ -99,7 +99,7 @@ describeDb('admin journey experiment readout db integration', () => {
         key: 'concierge_queue_strategy_v1',
         description: 'DB integration seed for journey experiment readout',
         active: true,
-        startAt: new Date('2026-04-01T00:00:00.000Z'),
+        startAt: new Date(now.getTime() - 20 * 86400_000),
         allocation: [
           { variant: 'control', weight: 50 },
           { variant: 'follow_through_priority', weight: 50 },
@@ -112,7 +112,7 @@ describeDb('admin journey experiment readout db integration', () => {
         key: 'conversation_reengagement_v1',
         description: 'Inactive DB integration seed for journey experiment readout',
         active: false,
-        startAt: new Date('2026-04-01T00:00:00.000Z'),
+        startAt: new Date(now.getTime() - 20 * 86400_000),
         allocation: [
           { variant: 'control', weight: 100 },
           { variant: 'gentle_reconnect', weight: 0 },

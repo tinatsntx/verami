@@ -30,7 +30,7 @@ function requireUserId(req: Request): string {
 }
 
 const submitHandler = asyncHandler(async (req: Request, res) => {
-  const result = await submitIntakeSubmission(requireUserId(req), req.body as IntakeSubmitInput);
+  const result = await submitIntakeSubmission(requireUserId(req), req.body as IntakeSubmitInput, req.header("If-Match"));
   res.json(result);
 });
 

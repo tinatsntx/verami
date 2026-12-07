@@ -1,3 +1,9 @@
+import { getProfilePhotoLimit } from "../services/memberBenefits";
+import { lockMemberSettings } from "../services/memberPreferences";
+import { actOnDateJourney } from '../services/dateJourney';
+import { mobileEnabled, recordMobileEvent } from '../services/mobileEvents';
+import { encodeHistoryCursor, decodeHistoryCursor, beforeCursor } from '../services/historyCursor';
+import { excludedMemberIds } from "../services/memberBlocks";
 import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 import multer from 'multer';
@@ -114,6 +120,8 @@ const matchProfileParamSchema = z
 
 const matchPlanCreateSchema = z
   .object({
+    planId: z.string().uuid().optional().nullable(),
+    updatedAt: z.string().datetime().optional().nullable(),
     activity: z.string().trim().min(1).max(120),
     venue: z.string().trim().min(1).max(160),
     startsAt: z.string().trim().min(1).max(64),
@@ -132,6 +140,8 @@ const matchPlanFeedbackSchema = z
 
 const matchPlanResponseSchema = z
   .object({
+    planId: z.string().uuid().optional().nullable(),
+    updatedAt: z.string().datetime().optional().nullable(),
     intent: z.enum([
       'confirm_interest',
       'need_different_time',
@@ -407,11 +417,7 @@ type DemoSeedMatch = {
   messageCount: number;
 };
 
-const DEFAULT_PROFILE_PHOTO_LIMITS: Record<TierLabel, number> = {
-  FREE_CORE: 3,
-  FOUNDING: 6,
-  MEMBER: 9,
-};
+
 
 type JsonRecord = Record<string, unknown>;
 
@@ -440,20 +446,6 @@ function asStringArray(value: unknown): string[] {
     .filter((item) => item.length > 0);
 }
 
-function parsePositiveInt(value: string | undefined): number | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (!trimmed.length) {
-    return null;
-  }
-  const parsed = Number.parseInt(trimmed, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
-}
 
 function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof getChemistryState>>) {
   return {
@@ -473,19 +465,6 @@ function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof ge
   };
 }
 
-function getProfilePhotoLimit(tierLabel: TierLabel): number {
-  const envValue =
-    tierLabel === 'FREE_CORE'
-      ? process.env.PROFILE_PHOTO_LIMIT_FREE
-      : tierLabel === 'FOUNDING'
-        ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
-        : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
-  const parsed = parsePositiveInt(envValue);
-  if (parsed !== null) {
-    return parsed;
-  }
-  return DEFAULT_PROFILE_PHOTO_LIMITS[tierLabel];
-}
 
 function normalizeProfilePhotoUrl(value: string): string | null {
   const trimmed = value.trim();
@@ -1517,7 +1496,7 @@ async function loadLatestDashboardPlans(
     where: {
       matchId: { in: matchIds },
     },
-    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       matchId: true,
@@ -1755,7 +1734,7 @@ async function loadLatestDashboardPlans(
 async function loadLatestPlanRecordForMatch(matchId: string) {
   return prisma.datePlan.findFirst({
     where: { matchId },
-    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       matchId: true,
@@ -2386,9 +2365,11 @@ dashboardRouter.get(
       selfieApproved: selfieStatus === 'approved',
     });
 
+    const excluded = await excludedMemberIds(userId);
     const matchRows = await prisma.match.findMany({
       where: {
         OR: [{ a: userId }, { b: userId }],
+        AND: [{ a: { notIn: excluded } }, { b: { notIn: excluded } }],
       },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -2516,6 +2497,8 @@ dashboardRouter.get(
       }
     }
 
+    const readStates = await prisma.matchReadState.findMany({ where: { userId, matchId: { in: matchRows.map(match => match.id) } } });
+    const readByMatch = new Map(readStates.map(state => [state.matchId, state.readThroughAt]));
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
       const partnerId = match.a === userId ? match.b : match.a;
@@ -2530,7 +2513,7 @@ dashboardRouter.get(
         viewer: lastMessage?.senderId === userId ? 1 : 0,
         other: lastMessage && lastMessage.senderId !== userId ? 1 : 0,
       };
-      const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
+      const unread = Boolean(lastMessage && lastMessage.senderId !== userId && (!readByMatch.get(match.id) || lastMessage.createdAt > readByMatch.get(match.id)!));
       const introWindowClosed = Boolean(
         match.closesAt && match.closesAt <= new Date() && !lastMessage,
       );
@@ -3621,12 +3604,23 @@ dashboardRouter.post(
       throw new AppError(403, 'forbidden', 'You do not have access to that match.');
     }
 
+    if (mobileEnabled()) {
+      const current = await prisma.datePlan.findFirst({ where: { matchId: match.id }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
+      await actOnDateJourney(userId, match.id, {
+        ...payload, action: 'propose',
+        planId: payload.planId === undefined ? current?.id ?? null : payload.planId,
+        updatedAt: payload.updatedAt === undefined ? current?.updatedAt.toISOString() ?? null : payload.updatedAt,
+      });
+      res.json({ ok: true, plan: await serializeLatestPlanForUser({ matchId: match.id, userId, matchStatus: match.status }) });
+      return;
+    }
+
     const actor = `member:${userId}`;
     let recordedPlanId: string | null = null;
     try {
       const latestExistingPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
-        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           activity: true,
@@ -4386,6 +4380,17 @@ dashboardRouter.post(
       throw new AppError(403, 'forbidden', 'You do not have access to that match.');
     }
 
+    if (mobileEnabled()) {
+      const current = await prisma.datePlan.findFirst({ where: { matchId: match.id }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
+      await actOnDateJourney(userId, match.id, {
+        ...payload, action: 'respond',
+        planId: payload.planId === undefined ? current?.id ?? null : payload.planId,
+        updatedAt: payload.updatedAt === undefined ? current?.updatedAt.toISOString() ?? null : payload.updatedAt,
+      });
+      res.json({ ok: true, plan: await serializeLatestPlanForUser({ matchId: match.id, userId, matchStatus: match.status }) });
+      return;
+    }
+
     const actor = `member:${userId}`;
     let latestPlan: {
       id: string;
@@ -4591,7 +4596,7 @@ dashboardRouter.post(
     try {
       latestPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
-        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           activity: true,
@@ -5806,7 +5811,9 @@ dashboardRouter.patch(
 
     const payload = quickProfileUpdateSchema.parse(req.body);
 
-    const existing = await prisma.user.findUnique({
+    const updated = await prisma.$transaction(async (tx) => {
+    await lockMemberSettings(tx, userId);
+    const existing = await tx.user.findUnique({
       where: { id: userId },
       select: {
         email: true,
@@ -5849,7 +5856,6 @@ dashboardRouter.patch(
     if (payload.headline !== undefined) nextMap.headline = payload.headline;
     if (payload.lookingFor !== undefined) nextMap.looking_for = payload.lookingFor;
 
-    await prisma.$transaction(async (tx) => {
       if (Object.keys(profileUpdateData).length) {
         await tx.profile.update({
           where: { userId },
@@ -5870,9 +5876,8 @@ dashboardRouter.patch(
           },
         });
       }
-    });
 
-    const updated = await prisma.user.findUnique({
+    return tx.user.findUnique({
       where: { id: userId },
       select: {
         email: true,
@@ -5893,6 +5898,8 @@ dashboardRouter.patch(
           },
         },
       },
+    });
+
     });
 
     if (!updated || !updated.profile) {
@@ -6486,3 +6493,54 @@ dashboardRouter.delete(
     );
   }),
 );
+
+// A complete member-owned connection list; the dashboard remains a compact preview.
+dashboardRouter.get('/connections', asyncHandler(async (req, res) => {
+  const parsed = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20), before: z.string().max(300).optional(), search: z.string().trim().max(80).optional(), matchId: z.string().uuid().optional() }).safeParse(req.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_QUERY', 'Please refresh your connections.');
+  const { limit, before, search, matchId } = parsed.data, userId = req.user!.id;
+  const excluded = await excludedMemberIds(userId);
+  const rows = await prisma.match.findMany({
+    where: { ...(matchId ? { id: matchId } : {}), OR: [{ a: userId }, { b: userId }], AND: [
+      { a: { notIn: excluded } }, { b: { notIn: excluded } },
+      { a: { not: null } }, { b: { not: null } }, beforeCursor(decodeHistoryCursor(before)),
+      ...(search ? [{ OR: [{ a: userId, userB: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }, { b: userId, userA: { profile: { displayName: { contains: search, mode: 'insensitive' as const } } } }] }] : []),
+    ] },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit + 1,
+    include: {
+      userA: { select: { profile: { select: { displayName: true, photos: true } } } },
+      userB: { select: { profile: { select: { displayName: true, photos: true } } } },
+      messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
+      readStates: { where: { userId } },
+    },
+  });
+  const page = rows.slice(0, limit);
+  const [plans, intros] = await Promise.all([loadLatestDashboardPlans(page, userId), loadLatestDashboardWarmIntroPackets(page, userId)]);
+  const items = await Promise.all(page.map(async match => {
+    const partner = match.a === userId ? match.userB : match.userA, last = match.messages[0];
+    return {
+      matchId: match.id, partnerId: match.a === userId ? match.b : match.a,
+      partnerName: partner?.profile?.displayName?.trim() || 'Your connection', status: match.status || 'unknown',
+      photos: await resolvePhotoUrlsForResponse(asProfilePhotos(partner?.profile?.photos), resolveRequestOrigin(req)),
+      introWindowClosed: Boolean(match.closesAt && match.closesAt <= new Date() && !last),
+      unread: Boolean(last && last.senderId !== userId && (!match.readStates[0] || last.createdAt > match.readStates[0].readThroughAt)),
+      warmIntro: intros.get(match.id) ?? null, plan: plans.get(match.id) ?? null,
+      lastMessage: last ? { id: last.id, text: last.body, createdAt: last.createdAt.toISOString(), isYou: last.senderId === userId } : null,
+    };
+  }));
+  res.json({ connections: items, nextCursor: rows.length > limit && page.length ? encodeHistoryCursor(page[page.length - 1]) : null });
+}));
+
+dashboardRouter.post('/matches/:matchId/read', asyncHandler(async (req, res) => {
+  const matchId = z.string().uuid().safeParse(req.params.matchId), messageId = z.string().uuid().safeParse(req.body.messageId), userId = req.user!.id;
+  if (!matchId.success || !messageId.success) throw new AppError(400, 'INVALID_MESSAGE');
+  const match = await prisma.match.findFirst({ where: { id: matchId.data, OR: [{ a: userId }, { b: userId }] } });
+  if (!match) throw new AppError(404, 'MATCH_UNAVAILABLE');
+  const message = await prisma.matchMessage.findFirst({ where: { id: messageId.data, matchId: match.id } });
+  if (!message) throw new AppError(404, 'MESSAGE_UNAVAILABLE');
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`INSERT INTO match_read_states (user_id, match_id, read_through_at) VALUES (${userId}::uuid, ${match.id}::uuid, (${message.createdAt.toISOString()}::timestamptz AT TIME ZONE 'UTC')) ON CONFLICT (user_id, match_id) DO UPDATE SET read_through_at = GREATEST(match_read_states.read_through_at, EXCLUDED.read_through_at)`;
+    if (mobileEnabled()) await recordMobileEvent(tx, { userId, matchId: match.id, kind: 'sync', dedupeKey: `read:${match.id}:${message.id}` });
+  });
+  res.json({ ok: true });
+}));

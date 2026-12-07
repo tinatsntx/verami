@@ -28,10 +28,12 @@ const matchCreateMock = vi.spyOn(prisma.match, "create");
 const matchUpdateMock = vi.spyOn(prisma.match, "update");
 const matchSlateFindUniqueMock = vi.spyOn(prisma.matchSlate, "findUnique");
 const matchSlateUpsertMock = vi.spyOn(prisma.matchSlate, "upsert");
+const memberBlocksMock = vi.spyOn(prisma.memberBlock, "findMany");
 const loadSnapshotsMock = vi.spyOn(candidateRepository, "loadCandidateSnapshots");
 
 describe("matches API", () => {
   beforeEach(() => {
+    memberBlocksMock.mockReset().mockResolvedValue([]);
     userUpsertMock.mockReset();
     userFindUniqueMock.mockReset();
     userFindManyMock.mockReset();
@@ -121,9 +123,9 @@ describe("matches API", () => {
       selfieStatus: "approved",
     } as any);
     const transactionMock = vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (callback: any) => callback({
-      $queryRaw: vi.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "seeker-1" }]),
       profile: { findUnique: vi.fn().mockResolvedValue({ photos: [] }) },
-      user: { update: vi.fn().mockResolvedValue({ id: "seeker-1" }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: "seeker-1", email, intakeComplete: false, valuesMap: { map: {} } }), update: vi.fn().mockResolvedValue({ id: "seeker-1" }) },
       intakeDraft: { upsert: vi.fn().mockResolvedValue({}) },
     }));
     const submitRes = await request(app)

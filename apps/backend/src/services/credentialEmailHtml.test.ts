@@ -2,11 +2,16 @@ import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { send, create, find, update } = vi.hoisted(() => ({
-  send: vi.fn(), create: vi.fn(), find: vi.fn(), update: vi.fn(),
+const { send, create, find, update, updateMany, auditCreate } = vi.hoisted(() => ({
+  send: vi.fn(), create: vi.fn(), find: vi.fn(), update: vi.fn(), updateMany: vi.fn(), auditCreate: vi.fn(),
 }));
 vi.mock('@sendgrid/mail', () => ({ default: { setApiKey: vi.fn(), send } }));
-vi.mock('../db/prisma', () => ({ prisma: { credentialClaim: { create, findUnique: find, update } } }));
+vi.mock('../db/prisma', () => {
+  // Credential writes run in a transaction with an audit row; the mock transaction reuses this client.
+  const prisma: any = { credentialClaim: { create, findUnique: find, update, updateMany }, adminAudit: { create: auditCreate } };
+  prisma.$transaction = (fn: (tx: unknown) => unknown) => fn(prisma);
+  return { prisma };
+});
 vi.mock('./godMode', () => ({ isGodModeRequest: vi.fn().mockResolvedValue(false) }));
 
 import { sendCredentialVerificationEmail } from './credentialClaims';
@@ -43,6 +48,13 @@ beforeEach(() => {
   create.mockImplementation(async ({ data }) => { claim = { ...claim, ...data }; return claim; });
   find.mockImplementation(async () => claim);
   update.mockImplementation(async ({ data }) => { claim = { ...claim, ...data }; return claim; });
+  // Conditional writes apply only when every `where` value still matches the stored claim.
+  const same = (a: unknown, b: unknown) => a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : (a ?? null) === (b ?? null);
+  updateMany.mockImplementation(async ({ where, data }) => {
+    if (!Object.entries(where).every(([key, value]) => same(claim[key], value))) return { count: 0 };
+    claim = { ...claim, ...data }; return { count: 1 };
+  });
+  auditCreate.mockImplementation(async () => ({ id: 'synthetic-audit' }));
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 

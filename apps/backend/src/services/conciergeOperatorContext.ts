@@ -1,3 +1,4 @@
+import { getProfilePhotoLimit } from "./memberBenefits";
 import { prisma } from "../db/prisma";
 import { resolveMembershipTier } from "./membershipTier";
 import { isPhoneVerified } from "./phoneVerificationState";
@@ -114,32 +115,7 @@ function formatTierLabel(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED"): TierL
   return "FREE_CORE";
 }
 
-function parsePositiveInt(value: string | undefined): number | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-  const parsed = Number.parseInt(value.trim(), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
-}
 
-function getProfilePhotoLimit(tierLabel: TierLabel): number {
-  const envValue =
-    tierLabel === "FREE_CORE"
-      ? process.env.PROFILE_PHOTO_LIMIT_FREE
-      : tierLabel === "FOUNDING"
-      ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
-      : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
-  const parsed = parsePositiveInt(envValue);
-  if (parsed != null) {
-    return parsed;
-  }
-  if (tierLabel === "FREE_CORE") return 3;
-  if (tierLabel === "FOUNDING") return 6;
-  return 9;
-}
 
 function asProfilePhotos(value: unknown): string[] {
   if (!Array.isArray(value)) {

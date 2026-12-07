@@ -369,3 +369,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - PayPal alternative: `POST /api/paypal/subscriptions` starts checkout for `FOUNDING_VERIFIED` (seat-capped, if configured) or `VERIFIED` (default). PayPal sends the member back to `/subscribe/success?subscription_id=...`, where the frontend calls `GET /api/paypal/subscriptions/:id` to finalize and persist status.
 - Plan bootstrap: run `tsx scripts/paypal/createPlan.ts` to create both Founding (`$7`) and Verified (`$19`) plans. The script prints exact env var assignments (`PAYPAL_PLAN_ID_FOUNDING_VERIFIED`, `PAYPAL_PLAN_ID_VERAMI_MONTHLY`) you should copy into Render. Plan IDs must be real PayPal IDs (`P-...`), not labels.
 - Webhooks: point PayPal sandbox webhooks at `https://<api>/api/paypal/webhook`. Events are signature-verified (`PAYPAL_WEBHOOK_ID`) and update `plan_status` automatically (Activated → trial/paid, Cancelled → canceled, Suspended/Payment failures → past_due). All payloads are logged in `paypal_events` for debugging/idempotency.
+
+## Native iPhone app
+
+[Verami for iPhone](apps/ios/README.md) is the SwiftUI client in `apps/ios`. Open its checked-in Xcode project to run the labeled preview, or see its release guide for the new native sign-in deployment requirements.
